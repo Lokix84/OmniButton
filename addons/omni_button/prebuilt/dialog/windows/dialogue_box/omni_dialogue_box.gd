@@ -20,6 +20,12 @@ class_name OmniDialogueBox
 ## the column on the right for answers. it shows for the whole line if the line has answers, so nothing moves when they pop in, and it scrolls if there's more than fit.
 @onready var options_column: Control = %OptionsColumn
 
+@export_group("Portraits")
+## keeps each side's portrait up until someone else speaks on that side, so two people can be on screen at once. whoever isn't talking gets dimmed with [member listener_modulate]. off means only the speaker's portrait shows. portraits clear when the box closes, or call [method clear_portraits].
+@export var keep_portraits: bool = false
+## what the portrait of whoever isn't talking gets multiplied by while [member keep_portraits] is on. white leaves it alone.
+@export var listener_modulate: Color = Color(0.5, 0.5, 0.5, 1.0)
+
 ## shows one line, then closes unless another line comes right after (so a bunch of [method say] calls in a row reads as one conversation). [param portrait] is a [Texture2D] or a resource path, [param side] is [code]"left"[/code] or [code]"right"[/code].
 func say(speaker: String, text: String, portrait: Variant = null, side: String = "left") -> void:
 	await show_line(speaker, text, portrait, side)
@@ -38,13 +44,40 @@ func show_line(speaker: String, text: String, portrait: Variant = null, side: St
 func _layout_for_line(has_options: bool) -> void:
 	options_column.visible = has_options
 
+## takes the portrait off [param side]: [code]"left"[/code], [code]"right"[/code] or [code]"both"[/code]. handy with [member keep_portraits] when someone leaves the scene.
+func clear_portraits(side: String = "both") -> void:
+	side = side.to_lower()
+	if side != "right":
+		portrait_left.texture = null
+		portrait_left.visible = false
+	if side != "left":
+		portrait_right.texture = null
+		portrait_right.visible = false
+
+func _on_close() -> void:
+	super()
+	clear_portraits()
+
 func _set_speaker(speaker: String, portrait: Variant, side: String) -> void:
 	name_label.text = speaker
 	name_label.visible = speaker != ""
 	var tex := to_texture(portrait)
 	var right := side.to_lower() == "right"
-	portrait_left.texture = tex if not right else null
-	portrait_right.texture = tex if right else null
-	portrait_left.visible = tex != null and not right
-	portrait_right.visible = tex != null and right
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if right else HORIZONTAL_ALIGNMENT_LEFT
+	if not keep_portraits:
+		portrait_left.texture = tex if not right else null
+		portrait_right.texture = tex if right else null
+		portrait_left.visible = tex != null and not right
+		portrait_right.visible = tex != null and right
+		portrait_left.self_modulate = Color.WHITE
+		portrait_right.self_modulate = Color.WHITE
+		return
+	# the speaker's portrait takes its side, the other side stays up but dimmed. a line with no
+	# portrait (like narration in the box) dims both.
+	var speaking: TextureRect = null
+	if tex != null:
+		speaking = portrait_right if right else portrait_left
+		speaking.texture = tex
+	for p: TextureRect in [portrait_left, portrait_right]:
+		p.visible = p.texture != null
+		p.self_modulate = Color.WHITE if p == speaking else listener_modulate

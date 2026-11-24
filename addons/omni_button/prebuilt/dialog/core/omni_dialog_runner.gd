@@ -280,6 +280,11 @@ func _run_line(line: Dictionary, given: Dictionary) -> String:
 ## a dialogue or narration line, maybe with answers.
 func _run_text_line(line: Dictionary, given: Dictionary, kind: String) -> String:
 	var group := _choices(line)
+	# runs even while skipping, so the portraits are right when the skip stops.
+	if kind == "dialogue_box" and line.has("clear_portraits"):
+		var box := _get_window(kind, false) as OmniDialogueBox
+		if box != null:
+			box.clear_portraits(str(line["clear_portraits"]))
 	if _skipping:
 		if group["options"].is_empty():
 			return ""

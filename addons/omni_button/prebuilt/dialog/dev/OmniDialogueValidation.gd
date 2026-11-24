@@ -72,6 +72,33 @@ func _run() -> void:
 	await process_frame
 	_check(done[0] and not box.is_open() and opened_count[0] == 1, "a three-line conversation opens the box once")
 
+	# --- keep_portraits: both sides stay up, the listener is dimmed
+	box.keep_portraits = true
+	done[0] = false
+	var two_people := func():
+		await dlg.say("Gate Guard", "Halt!", PORTRAIT, "left")
+		await dlg.say("Mira", "Easy.", BG, "right")
+		await dlg.say("", "(The guard squints.)")
+		done[0] = true
+	two_people.call()
+	await process_frame
+	box.advance(); box.advance()
+	await process_frame
+	await process_frame
+	_check(box.portrait_left.visible and box.portrait_right.visible, "keep_portraits shows both speakers")
+	_check(box.portrait_right.self_modulate == Color.WHITE and box.portrait_left.self_modulate == box.listener_modulate, "the speaker is bright and the listener is dimmed")
+	box.advance(); box.advance()
+	await process_frame
+	await process_frame
+	_check(box.portrait_left.visible and box.portrait_right.visible and box.portrait_left.self_modulate == box.listener_modulate and box.portrait_right.self_modulate == box.listener_modulate, "a line with no portrait keeps both up and dims both")
+	box.clear_portraits("left")
+	_check(not box.portrait_left.visible and box.portrait_right.visible, "clear_portraits takes one side off")
+	box.advance(); box.advance()
+	await process_frame
+	await process_frame
+	_check(done[0] and not box.is_open() and box.portrait_right.texture == null, "closing the box clears the portraits")
+	box.keep_portraits = false
+
 	# --- ui_accept moves on while the body has focus
 	done[0] = false
 	say_one.call()

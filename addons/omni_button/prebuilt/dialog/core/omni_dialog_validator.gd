@@ -17,7 +17,7 @@ class_name OmniDialogValidator
 
 ## the fields each line type uses (on top of [constant COMMON_FIELDS]).
 const LINE_FIELDS := {
-	"say": ["name", "text", "portrait", "side", "choices", "speed"],
+	"say": ["name", "text", "portrait", "side", "clear_portraits", "choices", "speed"],
 	"narrate": ["text", "background", "choices", "speed"],
 	"toast": ["text", "duration"],
 	"alert": ["text", "title", "button"],
@@ -128,6 +128,8 @@ static func _check_line(problems: Array[Dictionary], entries: Dictionary, stored
 				_check_jump(problems, entries, key, n, line.get("next"), "next")
 	if line.has("side") and not str(line["side"]) in ["left", "right"]:
 		_add(problems, "error", key, n, "\"side\" must be \"left\" or \"right\".")
+	if line.has("clear_portraits") and not str(line["clear_portraits"]) in ["left", "right", "both"]:
+		_add(problems, "error", key, n, "\"clear_portraits\" must be \"left\", \"right\" or \"both\".")
 	for f in ["portrait", "background"]:
 		if line.get(f) is String and line[f] != "" and not ResourceLoader.exists(line[f]):
 			_add(problems, "error", key, n, "%s not found: %s" % [f, line[f]])

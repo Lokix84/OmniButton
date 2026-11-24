@@ -63,6 +63,7 @@ The method names are the same either way.
 - `portrait` and `background` are a `Texture2D` or a resource path. `side` is `"left"` or `"right"`.
 - `ask` / `choose` return the index picked. Canceling a choice returns `-1`, and canceling a confirm counts as No.
 - A run of `say()` calls reads as one conversation: the box stays open between lines and closes after the last one.
+- **Two speakers at once:** turn on **Portraits > Keep Portraits** on the dialogue box. Each side keeps its portrait until someone else speaks on that side, and whoever isn't talking is dimmed (**Listener Modulate**). Portraits clear when the box closes; `clear_portraits("left")` (or `"right"` / `"both"`) takes one off sooner, and so does a `say` line's `"clear_portraits"` field in a story file. With the autoload, set it from code: `OmniDialog.get_dialogue().keep_portraits = true`.
 - Every call can be awaited and returns when the window is done. A call made while a window is busy waits for its turn.
 - **Autoload:** creates each window the first time it's needed and reuses it.
 - **Dropped-in window:** uses its own Inspector settings, such as slower text or a different animation. Dropped-in windows are hidden until shown. Click the eye icon in the Scene dock to preview one while you edit.
@@ -138,7 +139,7 @@ An entry can also be an object, `{ "skippable": false, "lines": [ ... ] }`, for 
 
 | `type` | Shows | Fields |
 |---|---|---|
-| `say` (default) | dialogue box | `name`, `text`, `portrait`, `side`, `choices`, `speed` |
+| `say` (default) | dialogue box | `name`, `text`, `portrait`, `side`, `clear_portraits`, `choices`, `speed` |
 | `narrate` | narration | `text`, `background`, `choices`, `speed` |
 | `toast` | toast | `text`, `duration` |
 | `alert` | popup | `text`, `title`, `button` |
