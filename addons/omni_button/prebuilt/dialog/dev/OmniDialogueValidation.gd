@@ -287,6 +287,19 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 	_check(done[0] and not nar.is_open() and nar.background.texture == null, "narration closes after the last line and clears its background")
+	nar.default_background = BG
+	done[0] = false
+	var plain := func():
+		await dlg.narrate("No background on this line.")
+		done[0] = true
+	plain.call()
+	await process_frame
+	_check(nar.background.visible and nar.background.texture == BG, "default_background shows when the line has none")
+	nar.advance(); nar.advance()
+	await process_frame
+	await process_frame
+	_check(done[0] and nar.background.texture == null, "closing still clears the background")
+	nar.default_background = null
 
 	dlg.queue_free()
 	game_button.queue_free()

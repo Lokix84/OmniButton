@@ -8,7 +8,8 @@ extends OmniOverlay
 ## screen closes.[br][br]
 ## controls: the d-pad / arrows move between rows. on a slider left / right changes it, on a choice
 ## or an on / off row left / right steps through the values and confirm steps forward. the shoulder
-## buttons switch tabs. cancel or [b]Back[/b] closes it.
+## buttons switch tabs. cancel or [b]Back[/b] closes it.[br][br]
+## tabs that aren't settings (credits, dev tools) come from [method define_page].
 
 ## a setting got changed on this screen.
 signal setting_changed(key: String, value: Variant)
@@ -39,6 +40,41 @@ signal setting_changed(key: String, value: Variant)
 var _controls := {}
 var _page_names: PackedStringArray = []
 
+## pages added with [method define_page], in the order they were defined.
+static var _custom_pages: Array[Dictionary] = []
+
+## adds a tab of your own that isn't a list of settings, like credits or dev tools. [param content]
+## is a [PackedScene] or a [Callable] that gives back a [Control], made fresh each time the screen
+## opens. if [param page] is already a settings page, the content goes under its settings rows
+## instead of getting its own tab. defining the same page again replaces it.[br][br]
+## [param options]: [code]"visible"[/code], a [Callable] that gives back [code]false[/code] to leave
+## the page out (checked each time the screen opens).
+## [codeblock]
+## OmniOptionsMenu.define_page("Credits", preload("res://ui/credits.tscn"))
+## OmniOptionsMenu.define_page("Dev", preload("res://ui/dev_tab.tscn"), {"visible": func(): return OS.is_debug_build()})
+## [/codeblock]
+static func define_page(page: String, content: Variant, options: Dictionary = {}) -> void:
+	if not (content is PackedScene or content is Callable):
+		push_error("OmniOptionsMenu.define_page('%s'): content has to be a PackedScene or a Callable." % page)
+		return
+	remove_page(page)
+	_custom_pages.append({"page": page, "content": content, "visible": options.get("visible", Callable())})
+
+## takes out a page added with [method define_page].
+static func remove_page(page: String) -> void:
+	for i in range(_custom_pages.size() - 1, -1, -1):
+		if _custom_pages[i]["page"] == page:
+			_custom_pages.remove_at(i)
+
+## the pages added with [method define_page] that should show right now.
+static func get_custom_pages() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for p in _custom_pages:
+		var shown: Callable = p["visible"]
+		if not shown.is_valid() or shown.call():
+			out.append(p)
+	return out
+
 func _ready() -> void:
 	super()
 	_apply_title()
@@ -47,7 +83,9 @@ func _ready() -> void:
 	tabs.pages = pages
 	back_button.pressed.connect(func(): if is_top(): close())
 	reset_button.pressed.connect(_on_reset_pressed)
-	tabs.tab_changed.connect(func(_i: int): _focus_first_row())
+	tabs.tab_changed.connect(func(_i: int):
+		_update_reset()
+		_focus_first_row())
 
 ## rebuilds the tabs and rows from the current definitions and values.
 func rebuild() -> void:
@@ -60,7 +98,11 @@ func rebuild() -> void:
 		pages.remove_child(c)
 		c.queue_free()
 	_controls.clear()
-	_page_names = OmniSettings.get_pages()
+	_page_names = OmniSettings.get_pages().duplicate()
+	var custom := get_custom_pages()
+	for p in custom:
+		if not _page_names.has(p["page"]):
+			_page_names.append(p["page"])
 	var t := get_dialog_theme()
 	for page in _page_names:
 		var tab := _make_button(page, t)
@@ -71,6 +113,11 @@ func rebuild() -> void:
 		pages.add_child(box)
 		for def in OmniSettings.get_definitions(page):
 			box.add_child(_make_row(def, t))
+		for p in custom:
+			if p["page"] == page:
+				var content := _make_custom_content(p)
+				if content != null:
+					box.add_child(content)
 	tabs.refresh()
 	tabs.current_tab = clampi(keep_tab, 0, maxi(0, _page_names.size() - 1))
 	if t != null:
@@ -82,6 +129,23 @@ func rebuild() -> void:
 			tab_buttons.append(c)
 		t.fit_option_group(tab_buttons)
 		t.fit_option_group([reset_button, back_button] as Array[Control])
+	_update_reset()
+
+## Reset only shows on pages that have settings.
+func _update_reset() -> void:
+	if reset_button != null:
+		reset_button.visible = not OmniSettings.get_definitions(get_current_page()).is_empty()
+
+func _make_custom_content(p: Dictionary) -> Control:
+	var made: Variant = (p["content"] as PackedScene).instantiate() if p["content"] is PackedScene else (p["content"] as Callable).call()
+	if not made is Control:
+		push_error("OmniOptionsMenu: page '%s' didn't give a Control." % p["page"])
+		if made is Node:
+			made.queue_free()
+		return null
+	var c: Control = made
+	c.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	return c
 
 ## the page name of the tab that's showing.
 func get_current_page() -> String:
@@ -146,6 +210,7 @@ func _make_row(def: Dictionary, t: OmniDialogTheme) -> Control:
 			control = _make_stepper(key, def.get("choices", []), t)
 			row.add_child(control)
 	_controls[key] = control
+	row.set_meta(&"_omni_setting_row", true)
 	# godot's slider doesn't show focus, so the focused row's label lights up instead.
 	control.focus_entered.connect(func(): label.modulate = _focus_tint())
 	control.focus_exited.connect(func(): label.modulate = Color.WHITE)
@@ -169,9 +234,13 @@ func _make_slider(def: Dictionary, row: HBoxContainer) -> HSlider:
 	var shown := Label.new()
 	shown.custom_minimum_size.x = 48.0
 	shown.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	shown.text = "%d%%" % roundi(slider.value)
+	# a "format" callable shows the value your way (like "x1.5"), otherwise it's a percent of the range.
+	var format: Callable = def.get("format", Callable())
+	var show := func(v: float):
+		shown.text = str(format.call(lerpf(lo, hi, v / 100.0))) if format.is_valid() else "%d%%" % roundi(v)
+	show.call(slider.value)
 	slider.value_changed.connect(func(v: float):
-		shown.text = "%d%%" % roundi(v)
+		show.call(v)
 		var value := lerpf(lo, hi, v / 100.0)
 		OmniSettings.set_value(key, value)
 		setting_changed.emit(key, value))
@@ -231,11 +300,30 @@ func _first_row_control() -> Control:
 	if index < 0 or index >= pages.get_child_count():
 		return null
 	for row in pages.get_child(index).get_children():
+		if not row.has_meta(&"_omni_setting_row"):
+			var inside := _first_focusable(row)
+			if inside != null:
+				return inside
+			continue
 		var c := row.get_child(row.get_child_count() - 1) as Control
 		if c is HBoxContainer:
 			c = c.get_child(0)
 		if c != null and c.focus_mode != Control.FOCUS_NONE:
 			return c
+	return null
+
+## the first visible control under [param node] (itself included) that takes focus.
+static func _first_focusable(node: Node) -> Control:
+	var c := node as Control
+	if c != null:
+		if not c.visible:
+			return null
+		if c.focus_mode != Control.FOCUS_NONE:
+			return c
+	for child in node.get_children():
+		var found := _first_focusable(child)
+		if found != null:
+			return found
 	return null
 
 func _focus_first_row() -> void:

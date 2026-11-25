@@ -11,6 +11,7 @@ The demo shows every setting working:
 - **Text speed:** T (or Y on a controller) shows a line of dialogue, typed at the speed you chose.
 - **Live readout:** a panel at the left edge lists the current settings and the bus levels they set.
 - **Style and look:** its options screen has a **Demo** tab (two settings of the demo's own) to switch between the panel menus and the full-screen stylized ones, and between the Modern, Retro and Bold looks.
+- **Your own look:** drag a look `.tres` into the root node's **Your Look** slot and run the scene. It starts on your look (**Yours** in the Demo tab). Edit the `.tres` and save, then click back into the running demo and it reloads it. This is the place to try a look's stylized menu colors (`accent_color`, `menu_band_color` and the rest), which the dialog demo doesn't show.
 - **Window mode and VSync:** these only change a game running in its own window, not the editor's embedded game view. To try them, turn off **Embed Game on Next Play** in the Game tab.
 
 ## The three menus
@@ -52,7 +53,19 @@ Remember that a paused game stops nodes that aren't set to keep running: things 
 
 The title and pause menus open it on their own: each makes one the first time (from **Project Settings > omni_button/menus/options_scene**). To share one, drop `omni_options_menu.tscn` into the scene and point both menus' **Options Menu** at it (the demo does this). From code, anywhere: `OmniMenus.open_options()`.
 
-Controls: the d-pad / arrows move between rows. On a slider, left / right changes it. On a choice or an On / Off row, left / right steps through the values and confirm steps forward. The shoulder buttons switch tabs. Cancel or **Back** closes and saves. **Reset to defaults** resets the page that's showing.
+Controls: the d-pad / arrows move between rows. On a slider, left / right changes it. On a choice or an On / Off row, left / right steps through the values and confirm steps forward. The shoulder buttons switch tabs. Cancel or **Back** closes and saves. **Reset to defaults** resets the page that's showing (it's hidden on pages with no settings).
+
+**Pages of your own.** For a tab that isn't a list of settings, like credits or dev tools, give it a scene (or a function that makes a Control). It's made fresh each time the options screen opens, and gets a tab after the settings pages:
+
+```gdscript
+OmniOptionsMenu.define_page("Credits", preload("res://ui/credits.tscn"))
+OmniOptionsMenu.define_page("Dev", preload("res://ui/dev_tools.tscn"), {"visible": func(): return OS.is_debug_build()})
+```
+
+- `visible` is checked each time the screen opens, and leaves the page out when it says `false`.
+- If the name is already a settings page (`"Gameplay"`), the content goes under that page's rows instead of getting its own tab.
+- Defining a page again replaces it. `OmniOptionsMenu.remove_page("Dev")` takes it out.
+- Switching to the tab focuses the first control on it that can take focus.
 
 ## Stylized full-screen menus
 
@@ -100,7 +113,36 @@ OmniSettings.define("audio/voices", 1.0, {"page": "Audio", "label": "Voices",
 	"apply": func(v: float): AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Voices"), linear_to_db(v))})
 ```
 
-A bool becomes an On / Off row, a `choices` list a choice row, anything else a 0–100 % slider. A new `page` name adds a tab. Read a setting anywhere with `OmniSettings.get_value("gameplay/difficulty")`; change one with `OmniSettings.set_value(...)` (then `OmniSettings.save()`); hear changes with `OmniSettings.watch(callback)` or `OmniMenus.setting_changed`.
+A bool becomes an On / Off row, a `choices` list a choice row, anything else a 0–100 % slider. A slider can have its own range and text: `{"min": 0.5, "max": 2.0, "step": 0.1, "format": func(v): return "x%.1f" % v}`. A new `page` name adds a tab. Read a setting anywhere with `OmniSettings.get_value("gameplay/difficulty")`; change one with `OmniSettings.set_value(...)` (then `OmniSettings.save()`); hear changes with `OmniSettings.watch(callback)` or `OmniMenus.setting_changed`.
+
+**Settings from a JSON file.** To keep your settings in data instead of code, list them in a JSON file and call `OmniSettings.define_from_file("res://data/settings.json")` at startup:
+
+```json
+{
+	"settings": [
+		{"key": "gameplay/difficulty", "default": 1, "type": "int", "page": "Gameplay", "label": "Difficulty",
+		 "choices": [["Easy", 0], ["Normal", 1], ["Hard", 2]]},
+		{"key": "gameplay/game_speed", "default": 1.0, "page": "Gameplay", "min": 0.5, "max": 2.0, "step": 0.1,
+		 "format": "x%.1f", "apply": "engine:time_scale"},
+		{"key": "video/pixelate", "default": true, "hidden": true, "apply": "node:/root/Effects:pixelate_enabled"}
+	],
+	"pages": [{"page": "Credits", "scene": "res://ui/credits.tscn"}]
+}
+```
+
+Each setting takes the same options as `define`, plus:
+- `type`: `"int"`, `"float"`, `"bool"` or `"string"`. JSON numbers are all floats, so say `"int"` for whole numbers (the choices' values get converted too).
+- `format`: a format string for the slider's text (`"x%.1f"`), or `"percent"` for the value times 100.
+- `apply`, where the value goes:
+
+| Target | Does |
+|---|---|
+| `bus:Music` | sets that audio bus's volume (0 mutes it) |
+| `engine:time_scale` | sets an `Engine` property |
+| `project:some/setting` | sets a project setting |
+| `node:/root/Game:property` | sets a property on that node, or calls the method with that name with the value. The node is looked up each time, so an autoload works. |
+
+`pages` adds tabs of your own (`page`, `scene`, and `debug_only` to show it only in debug builds). Entries with mistakes are reported and skipped; the rest still load.
 
 Settings are saved to `user://settings.cfg` (**Project Settings > omni_button/menus/settings_path**) and loaded and applied when the game starts by the `OmniMenus` autoload, or, without it, by the first menu that opens.
 
@@ -110,16 +152,27 @@ Godot's `ui_accept` has Enter and Space but no controller button, so A can't pre
 
 ## Changing the look
 
-The menus use the same look files as the dialog windows ([`../dialog/themes/README.md`](../dialog/themes/README.md)): panels, fonts and buttons all come from the look, so one file restyles dialogs and menus together. Menus also use two entries in the look's Theme:
+The menus use the same look files as the dialog windows ([`../style/README.md`](../style/README.md)): panels, fonts and buttons all come from the look, so one file restyles dialogs and menus together. Menus also use two entries in the look's Theme:
 
 - `OmniMenuTitle` (a Label type variation): the big title on the title and pause menus.
 - `HSlider` styles (`slider`, `grabber_area`, `grabber_area_highlight`): the options screen's sliders.
 
 To change a menu's layout, make a **New Inherited Scene** from it. Add, rename or hide items in `%Items`: each button's node name is its id (`QuitToTitle` → `quit_to_title`) in the `item_pressed` signal.
 
+To add an item from code instead, use `add_item`. It copies the menu's first item, so it matches the others, the stylized menus included:
+
+```gdscript
+$OmniPauseMenu.add_item(&"go_to_hub", "Go to hub", &"options") # goes right after Options
+$OmniPauseMenu.item_pressed.connect(func(item):
+	if item == &"go_to_hub":
+		get_tree().change_scene_to_file("res://hub.tscn"))
+```
+
+Hide or show items with `set_item_visible(&"go_to_hub", false)`.
+
 ## The OmniMenus autoload
 
-Optional. It loads and applies the settings on the first frame (so volumes are right even before any menu opens), and gives you `OmniMenus.open_options()` and `OmniMenus.setting_changed`. Turn it off with **Project Settings > omni_button/menus/enable_autoload**; the menus still work.
+Optional. It loads and applies the settings on the first frame (so volumes are right even before any menu opens), and gives you `OmniMenus.open_options()` and `OmniMenus.setting_changed`. `open_options()` puts the screen on canvas layer 30; if your game's screens sit higher, raise `OmniMenus.options_layer`. Turn it off with **Project Settings > omni_button/menus/enable_autoload**; the menus still work.
 
 ## Folders
 

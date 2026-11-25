@@ -4,9 +4,9 @@ extends SceneTree
 # usage: godot --headless --path . -s res://addons/omni_button/prebuilt/dialog/dev/OmniDialogThemeValidation.gd
 
 const DialogScript := preload("res://addons/omni_button/prebuilt/dialog/core/omni_dialog.gd")
-const MODERN := preload("res://addons/omni_button/prebuilt/dialog/themes/omni_dialog_modern.tres")
-const RETRO := preload("res://addons/omni_button/prebuilt/dialog/themes/omni_dialog_retro.tres")
-const BOLD := preload("res://addons/omni_button/prebuilt/dialog/themes/omni_dialog_bold.tres")
+const MODERN := preload("res://addons/omni_button/prebuilt/style/looks/omni_dialog_modern.tres")
+const RETRO := preload("res://addons/omni_button/prebuilt/style/looks/omni_dialog_retro.tres")
+const BOLD := preload("res://addons/omni_button/prebuilt/style/looks/omni_dialog_bold.tres")
 const PopupScene := preload("res://addons/omni_button/prebuilt/dialog/windows/popup/omni_popup.tscn")
 
 var _failures: Array[String] = []
@@ -100,6 +100,7 @@ func _run() -> void:
 
 	dlg.queue_free()
 	await process_frame
+	_check_palette()
 	if _failures.is_empty():
 		print("OmniDialogTheme validation passed (%d checks)." % _checks)
 		quit(0)
@@ -108,6 +109,48 @@ func _run() -> void:
 			push_error(failure)
 		print("OmniDialogTheme validation failed (%d/%d checks)." % [_failures.size(), _checks])
 		quit(1)
+
+## a look built from a palette and a shape, pieces dropped into it, and older looks still loading.
+func _check_palette() -> void:
+	var t := OmniDialogTheme.new()
+	t.accent_color = Color(0.2, 0.8, 0.3)
+	t.slant = 0.15
+	t.corner_radius = 4
+	var pressed := t.option_pressed as StyleBoxFlat
+	_check(pressed != null and pressed.bg_color.is_equal_approx(Color(0.2, 0.8, 0.3).darkened(0.2)) and is_equal_approx(pressed.skew.x, 0.15) and pressed.corner_radius_top_left == 4, "palette: the pressed button comes from the accent, slant and corner radius")
+	var slider_fill := t.theme.get_stylebox("grabber_area", "HSlider") as StyleBoxFlat
+	_check(slider_fill.bg_color == Color(0.2, 0.8, 0.3) and t.theme.get_color("font_color", "OmniDialogIndicator") == Color(0.2, 0.8, 0.3), "palette: the slider fill and continue marker use the accent too")
+	_check(t.theme == t.theme and t.option_normal == t.option_normal, "palette: the built pieces are kept, not remade on every read")
+	var before := t.theme
+	t.accent_color = Color(0.9, 0.5, 0.1)
+	_check(t.theme != before and (t.option_pressed as StyleBoxFlat).bg_color.is_equal_approx(Color(0.9, 0.5, 0.1).darkened(0.2)), "palette: changing a color rebuilds the pieces")
+	t.border_width = 3
+	_check((t.option_normal as StyleBoxFlat).border_width_left == 3 and (t.theme.get_stylebox("panel", "PanelContainer") as StyleBoxFlat).border_width_left == 4, "shape: border width sets buttons, panels get one more")
+	_check(t.menu_band_color == t.band_color and t.menu_text_color == t.text_color and t.menu_background_color == t.background_color.darkened(0.45), "palette: the stylized menus' colors come from it")
+
+	# a piece brings its shape, the palette its colors
+	var outline: StyleBoxFlat = load("res://addons/omni_button/prebuilt/style/pieces/outline.tres")
+	t.button_normal = outline
+	var normal := t.option_normal as StyleBoxFlat
+	_check(normal != outline and normal.bg_color.a == 0.0 and normal.border_width_left == outline.border_width_left and normal.corner_radius_top_left == outline.corner_radius_top_left, "pieces: a dropped in piece keeps its shape (see-through fill, its border and corners)")
+	_check(normal.border_color != outline.border_color and outline.border_color == Color(1, 1, 1, 1), "pieces: it's recolored from the palette, the piece file isn't touched")
+	_check(t.option_hover != outline and (t.option_hover as StyleBoxFlat).bg_color.a > 0.0, "pieces: only that state changes")
+	t.recolor_pieces = false
+	_check(t.option_normal == outline, "pieces: with recolor_pieces off it's used as it is")
+	t.recolor_pieces = true
+	t.panel_box = load("res://addons/omni_button/prebuilt/style/pieces/card.tres")
+	var card := t.theme.get_stylebox("panel", "PanelContainer") as StyleBoxFlat
+	_check(card.corner_radius_top_left == 14 and card.bg_color.is_equal_approx(Color(t.background_color, 0.96 * 0.96)), "pieces: panels take pieces too")
+
+	# an older look (a whole Theme and its own button boxes) still loads and keeps its colors
+	var old := OmniDialogTheme.new()
+	var own_theme := Theme.new()
+	var own_box := StyleBoxFlat.new()
+	own_box.bg_color = Color(0.5, 0.1, 0.5)
+	old.set("theme", own_theme)
+	old.set("option_normal", own_box)
+	old.set("menu_band_color", Color(0.3, 0.3, 0.9))
+	_check(old.theme == own_theme and old.option_normal == own_box and old.band_color == Color(0.3, 0.3, 0.9), "older looks: their Theme, button boxes and menu colors still apply as they are")
 
 func _check(condition: bool, description: String) -> void:
 	_checks += 1

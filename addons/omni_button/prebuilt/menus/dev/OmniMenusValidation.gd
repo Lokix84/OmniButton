@@ -28,9 +28,13 @@ func _run() -> void:
 	await _check_title()
 	await _check_pause()
 	await _check_options()
+	await _check_custom_pages()
+	await _check_add_item()
 	await _check_autoload()
 	await _check_stylized()
 	await _check_demo()
+	await _check_settings_file()
+	await _check_save_guard()
 
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_SETTINGS))
 	if _failures.is_empty():
@@ -41,6 +45,86 @@ func _run() -> void:
 			push_error(failure)
 		print("OmniMenus validation failed (%d/%d checks)." % [_failures.size(), _checks])
 		quit(1)
+
+func _check_save_guard() -> void:
+	# in the editor the look and the stylizer style the menu for the preview. saving mustn't keep any
+	# of that (it baked fonts and colors into scenes, megabytes of glyph images included).
+	OmniOverlay.track_styling = true
+	var menu: OmniPauseMenu = load(M + "screens/omni_pause_menu_stylized.tscn").instantiate()
+	menu.dialog_theme = load("res://addons/omni_button/prebuilt/style/looks/omni_dialog_bold.tres")
+	root.add_child(menu)
+	await _frames(2)
+	var resume := menu.get_item(&"resume")
+	var quit_item := menu.get_item(&"quit_to_title")
+	var bands: OmniMenuBands = (menu.get_node("Stylizer") as OmniMenuStylizer).bands
+	_check(resume.label_font != null and bands.band_color == menu.get_dialog_theme().menu_band_color, "save guard: the menu is styled for the preview")
+	quit_item.fixed_font_size = 51 # a change made by hand after the styling
+	menu.notification(Node.NOTIFICATION_EDITOR_PRE_SAVE)
+	var packed := PackedScene.new()
+	packed.pack(menu)
+	var path := "user://omni_menus_validation_saved.tscn"
+	ResourceSaver.save(packed, path)
+	var text := FileAccess.get_file_as_string(path)
+	_check(not text.contains("FontVariation") and not text.contains("FontFile") and not text.contains("label_font"), "save guard: the saved scene has none of the styling's fonts")
+	_check(not text.contains("band_color") and not text.contains("theme_override_colors/font_shadow_color"), "save guard: or its colors")
+	_check(text.contains("fixed_font_size = 51"), "save guard: a value changed by hand gets saved")
+	menu.notification(Node.NOTIFICATION_EDITOR_POST_SAVE)
+	_check(resume.label_font != null and bands.band_color == menu.get_dialog_theme().menu_band_color and quit_item.fixed_font_size == 51, "save guard: after saving the preview is styled again")
+	OmniOverlay.track_styling = false
+	menu.queue_free()
+	await _frames(1)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
+func _check_settings_file() -> void:
+	var path := "user://omni_menus_validation_settings.json"
+	var target := Node2D.new()
+	target.name = "SettingsTarget"
+	root.add_child(target)
+	var data := {
+		"settings": [
+			{"key": "filetest/level", "default": 2, "type": "int", "page": "FileTest", "label": "Level",
+				"choices": [["One", 1], ["Two", 2], ["Three", 3]]},
+			{"key": "filetest/speed", "default": 1.0, "page": "FileTest", "min": 0.5, "max": 2.0, "step": 0.1,
+				"format": "x%.1f", "apply": "engine:time_scale"},
+			{"key": "filetest/turn", "default": 0.0, "hidden": true, "apply": "node:/root/SettingsTarget:rotation"},
+			{"key": "filetest/spin", "default": 0.0, "hidden": true, "apply": "node:/root/SettingsTarget:rotate"},
+			{"key": "filetest/flag", "default": true, "page": "FileTest", "apply": "project:omni_test/flag"},
+			{"label": "no key"},
+		],
+		"pages": [
+			{"page": "FileCredits", "scene": "res://addons/omni_button/prebuilt/dialog/parts/omni_option_button.tscn"},
+			{"page": "FileDev", "scene": "res://addons/omni_button/prebuilt/dialog/parts/omni_option_button.tscn", "debug_only": true},
+		],
+	}
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_string(JSON.stringify(data))
+	f.close()
+	var count := OmniSettings.define_from_file(path)
+	_check(count == 5, "settings file: defines every entry that has a key and a default")
+	_check(typeof(OmniSettings.get_value("filetest/level")) == TYPE_INT and OmniSettings.get_value("filetest/level") == 2, "settings file: type int makes the default an int")
+	var level := OmniSettings.get_definition("filetest/level")
+	_check(level["kind"] == OmniSettings.Kind.CHOICE and typeof(level["choices"][0][1]) == TYPE_INT, "settings file: choices become a choice row with int values")
+	OmniSettings.set_value("filetest/speed", 1.5)
+	_check(is_equal_approx(Engine.time_scale, 1.5), "settings file: engine: applies to an Engine property")
+	OmniSettings.set_value("filetest/speed", 1.0)
+	OmniSettings.set_value("filetest/turn", 0.5)
+	_check(is_equal_approx(target.rotation, 0.5), "settings file: node: sets a property on the node")
+	OmniSettings.set_value("filetest/spin", 0.25)
+	_check(is_equal_approx(target.rotation, 0.75), "settings file: node: calls a method of that name")
+	OmniSettings.set_value("filetest/flag", false)
+	_check(ProjectSettings.get_setting("omni_test/flag") == false, "settings file: project: sets a project setting")
+	var format: Callable = OmniSettings.get_definition("filetest/speed")["format"]
+	_check(format.call(1.5) == "x1.5", "settings file: format strings turn into slider text")
+	_check(OmniSettings.get_pages().has("FileTest") and not OmniSettings.get_pages().has("filetest"), "settings file: pages come from the entries")
+	var pages := OmniOptionsMenu.get_custom_pages().map(func(p): return p["page"])
+	_check(pages.has("FileCredits") and pages.has("FileDev"), "settings file: scene pages get defined (debug_only shows in a debug build)")
+	_check(OmniSettings.define_from_file("user://does_not_exist.json") == 0, "settings file: a missing file defines nothing")
+	OmniOptionsMenu.remove_page("FileCredits")
+	OmniOptionsMenu.remove_page("FileDev")
+	ProjectSettings.set_setting("omni_test/flag", null)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	target.queue_free()
+	await _frames(1)
 
 func _check_settings() -> void:
 	_check(OmniSettings.get_pages() == PackedStringArray(["Audio", "Display", "Gameplay"]), "settings: built-in pages in order")
@@ -225,6 +309,91 @@ func _check_options() -> void:
 	opts.queue_free()
 	await _frames(1)
 
+func _check_custom_pages() -> void:
+	var show_dev := [false]
+	OmniOptionsMenu.define_page("Credits", func():
+		var box := VBoxContainer.new()
+		box.name = "CreditsBox"
+		var b := Button.new()
+		b.name = "Thanks"
+		box.add_child(Label.new())
+		box.add_child(b)
+		return box)
+	OmniOptionsMenu.define_page("Dev", func(): return Button.new(), {"visible": func(): return show_dev[0]})
+	OmniOptionsMenu.define_page("Gameplay", func():
+		var l := Label.new()
+		l.name = "GameplayExtra"
+		return l)
+	OmniSettings.define("gameplay/test_multiplier", 1.0, {"page": "Gameplay", "min": 0.5, "max": 2.0, "step": 0.1,
+		"format": func(v: float): return "x%.1f" % v})
+	var opts: OmniOptionsMenu = load(M + "screens/omni_options_menu.tscn").instantiate()
+	opts.animation_duration = 0.0
+	root.add_child(opts)
+	await _frames(2)
+	opts.open()
+	await _frames(3)
+	var mult := opts.get_control("gameplay/test_multiplier") as HSlider
+	var mult_label := mult.get_parent().get_child(1) as Label
+	_check(mult_label.text == "x1.0", "slider format: the value shows through format")
+	mult.value = 100.0
+	_check(mult_label.text == "x2.0" and is_equal_approx(OmniSettings.get_value("gameplay/test_multiplier"), 2.0), "slider format: moving it updates the text and the value")
+	_check(opts.tabs.get_tabs().size() == 4 and opts._page_names[3] == "Credits", "custom pages: a defined page gets its own tab after the settings pages")
+	_check(not opts._page_names.has("Dev"), "custom pages: visible returning false leaves the page out")
+	var gameplay := opts.pages.get_child(2)
+	_check(gameplay.get_child(gameplay.get_child_count() - 1).name == "GameplayExtra" and opts.get_control("gameplay/text_speed") != null, "custom pages: a settings page name puts the content under its rows")
+	_check(opts.reset_button.visible, "custom pages: Reset shows on a settings page")
+	opts.tabs.current_tab = 3
+	await _frames(3)
+	var credits := opts.pages.get_child(3)
+	_check(credits.visible and credits.get_child(0).name == "CreditsBox", "custom pages: the content shows on its tab")
+	_check(not opts.reset_button.visible, "custom pages: Reset hides on a page with no settings")
+	_check(root.gui_get_focus_owner() == credits.get_child(0).get_node("Thanks"), "custom pages: switching to it focuses its first focusable control")
+	opts.close()
+	await _frames(3)
+	show_dev[0] = true
+	opts.open()
+	await _frames(3)
+	_check(opts._page_names.has("Dev") and opts.tabs.get_tabs().size() == 5, "custom pages: visible gets checked again each time it opens")
+	opts.close()
+	await _frames(3)
+	for page in ["Credits", "Dev", "Gameplay"]:
+		OmniOptionsMenu.remove_page(page)
+	opts.open()
+	await _frames(3)
+	_check(opts.tabs.get_tabs().size() == 3 and opts.pages.get_child(2).get_child(opts.pages.get_child(2).get_child_count() - 1).name != "GameplayExtra", "custom pages: remove_page takes them out")
+	opts.close()
+	await _frames(3)
+	opts.queue_free()
+	await _frames(1)
+
+func _check_add_item() -> void:
+	for path in ["screens/omni_pause_menu.tscn", "screens/omni_pause_menu_stylized.tscn"]:
+		var tag := "add_item" if not path.contains("stylized") else "add_item (stylized)"
+		var pause: OmniPauseMenu = load(M + path).instantiate()
+		pause.animation_duration = 0.0
+		root.add_child(pause)
+		await _frames(2)
+		var hub := pause.add_item(&"go_to_hub", "Go to hub", &"options")
+		_check(hub != null and pause.get_item(&"go_to_hub") == hub and hub.text == "Go to hub", tag + ": the new item can be found by its id")
+		_check(hub.get_index() == pause.get_item(&"options").get_index() + 1, tag + ": it goes right after the item named in after")
+		_check(pause.add_item(&"go_to_hub", "Again") == hub and pause.get_items().size() == 5, tag + ": adding the same id again gives back the same item")
+		pause.pause()
+		await _frames(2)
+		var heard := []
+		pause.item_pressed.connect(func(i): heard.append(i))
+		hub.pressed.emit()
+		await _frames(1)
+		_check(heard == [&"go_to_hub"] and pause.is_open(), tag + ": pressing it sends its own id and nothing else happens")
+		if path.contains("stylized"):
+			var look := pause.get_dialog_theme()
+			_check(hub.panel_style_box is StyleBoxEmpty and (hub.panel_focus_style_box as StyleBoxFlat).bg_color == look.accent_color, tag + ": the stylizer styles the new item")
+		else:
+			_check(hub.fixed_font_size == pause.get_item(&"resume").fixed_font_size and hub.panel_style_box == pause.get_item(&"resume").panel_style_box, tag + ": styled like the others (same box and font size)")
+		pause.resume()
+		await _frames(3)
+		pause.queue_free()
+		await _frames(1)
+
 func _check_stylized() -> void:
 	var title: OmniTitleMenu = load(M + "screens/omni_title_menu_stylized.tscn").instantiate()
 	root.add_child(title)
@@ -264,6 +433,19 @@ func _check_stylized() -> void:
 	pause.queue_free()
 	await _frames(1)
 
+	# an instance override of style_items = true (an editor save can leave one) mustn't undo the stylizer.
+	var forced: OmniPauseMenu = load(M + "screens/omni_pause_menu_stylized.tscn").instantiate()
+	forced.style_items = true
+	forced.animation_duration = 0.0
+	root.add_child(forced)
+	await _frames(2)
+	var item := forced.get_item(&"resume")
+	_check(not forced.style_items and item.panel_style_box is StyleBoxEmpty and item.custom_minimum_size.x > 300.0, "stylized pause: the stylizer wins over a style_items = true override")
+	forced.style_items = true
+	_check(not forced.style_items, "stylized pause: turning style_items on afterwards bounces back off")
+	forced.queue_free()
+	await _frames(1)
+
 func _check_autoload() -> void:
 	var menus := OmniMenusAutoload.new()
 	root.add_child(menus)
@@ -276,7 +458,13 @@ func _check_autoload() -> void:
 	await _frames(2)
 	_check(opts != null and opts.is_open() and opts.layer == OmniMenusAutoload.OPTIONS_LAYER, "autoload: open_options opens the options screen on top")
 	opts.close()
+	await create_timer(0.4).timeout
+	menus.options_layer = 250
+	menus.open_options()
 	await _frames(2)
+	_check(opts.layer == 250 and opts.is_open(), "autoload: open_options uses options_layer")
+	opts.close()
+	await create_timer(0.4).timeout
 	menus.queue_free()
 	await _frames(1)
 
@@ -336,6 +524,36 @@ func _check_demo() -> void:
 	_check(title.is_open() and not stylized_title.is_open(), "demo: switching back to Panel swaps it back")
 	demo.queue_free()
 	await _frames(1)
+
+	# Your Look: the demo starts on it, and reloads it when you come back from editing it.
+	var look_path := "user://omni_menus_validation_look.tres"
+	var mine: OmniDialogTheme = load("res://addons/omni_button/prebuilt/style/looks/omni_dialog_retro.tres").duplicate()
+	mine.menu_band_color = Color(0.1, 0.6, 0.2)
+	ResourceSaver.save(mine, look_path)
+	var yours: Control = load(M + "demo/omni_menus_demo.tscn").instantiate()
+	yours.your_look = load(look_path)
+	root.add_child(yours)
+	await _frames(3)
+	OmniSettings.set_value("demo/menu_style", "stylized")
+	await _frames(3)
+	var s_title: OmniTitleMenu = yours._sets["stylized"].title
+	var s_bands: OmniMenuBands = (s_title.get_node("Stylizer") as OmniMenuStylizer).bands
+	var choices: Array = OmniSettings.get_definition("demo/look")["choices"]
+	_check(OmniSettings.get_value("demo/look") == "yours" and choices[-1] == ["Yours", "yours"], "demo: Your Look adds Yours to the Look choice and starts on it")
+	_check(s_title.get_dialog_theme() == yours.your_look and s_bands.band_color == Color(0.1, 0.6, 0.2), "demo: the menus use your look")
+	mine.menu_band_color = Color(0.7, 0.2, 0.6)
+	ResourceSaver.save(mine, look_path)
+	yours.notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
+	await _frames(2)
+	_check(s_bands.band_color == Color(0.7, 0.2, 0.6), "demo: coming back after saving your look shows the change")
+	OmniSettings.set_value("demo/look", "bold")
+	await _frames(2)
+	_check(s_title.dialog_theme == null and s_title.get_dialog_theme().resource_path.ends_with("omni_dialog_bold.tres"), "demo: picking a built in look again drops yours")
+	OmniSettings.set_value("demo/look", "modern")
+	OmniSettings.set_value("demo/menu_style", "panel")
+	yours.queue_free()
+	await _frames(1)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(look_path))
 
 func _action(action: StringName) -> void:
 	for down in [true, false]:

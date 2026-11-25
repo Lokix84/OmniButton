@@ -11,10 +11,23 @@ extends OmniOverlay
 
 ## a menu item got pressed. [param item] is its node name in snake case.
 signal item_pressed(item: StringName)
+## [method add_item] made a new item (the stylized menus style it from this).
+signal item_added(button: OmniButton)
 
-## styles the items like the look's option buttons. the stylized scenes turn this off and style
-## them with their [OmniMenuStylizer] instead.
-@export var style_items := true
+## gives the items the look's plain option button style (the panel menus). it can't be on in a
+## stylized menu: one with an [OmniMenuStylizer] child styles and sizes its own items, and plain
+## buttons in its slanted layout shrink to slivers. ticking it there just turns it back off.
+@export var style_items := true:
+	set(value):
+		if value and _has_stylizer():
+			value = false
+		style_items = value
+
+func _has_stylizer() -> bool:
+	for c in get_children():
+		if c is OmniMenuStylizer:
+			return true
+	return false
 ## the options screen that Options opens. empty uses [b]Project Settings > omni_button/menus/options_scene[/b].
 @export_file("*.tscn", "*.scn") var options_scene: String = ""
 
@@ -55,6 +68,40 @@ func get_item(item: StringName) -> OmniButton:
 		if StringName(String(b.name).to_snake_case()) == item:
 			return b
 	return null
+
+## adds an item from code, a copy of the menu's first item with [param text] on it. it goes right
+## after the item [param after] ([code]&""[/code] puts it at the end), and pressing it sends
+## [signal item_pressed] with [param item], like the ones in the scene. if the menu already has
+## that item it just gives that one back.
+## [codeblock]
+## $OmniPauseMenu.add_item(&"go_to_hub", "Go to hub", &"options")
+## $OmniPauseMenu.item_pressed.connect(func(item): if item == &"go_to_hub": go_home())
+## [/codeblock]
+func add_item(item: StringName, text: String, after: StringName = &"") -> OmniButton:
+	var existing := get_item(item)
+	if existing != null:
+		return existing
+	var items := get_items()
+	if items.is_empty():
+		push_error("%s.add_item: the menu needs one item in %%Items to copy." % name)
+		return null
+	# no signals in the copy: the template's pressed is bound to its own id.
+	var b := items[0].duplicate(DUPLICATE_GROUPS | DUPLICATE_SCRIPTS | DUPLICATE_USE_INSTANTIATION) as OmniButton
+	b.name = String(item).to_pascal_case()
+	b.text = text
+	b.visible = true
+	b.disabled = false
+	items_box.add_child(b)
+	var anchor := get_item(after) if after != &"" else null
+	if anchor != null:
+		items_box.move_child(b, anchor.get_index() + 1)
+	b.pressed.connect(_on_item_pressed.bind(item))
+	var t := get_dialog_theme()
+	if t != null and style_items:
+		t.style_option(b)
+	item_added.emit(b)
+	_restyle_items()
+	return b
 
 ## shows or hides an item.
 func set_item_visible(item: StringName, on: bool) -> void:

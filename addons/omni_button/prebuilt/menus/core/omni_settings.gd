@@ -52,7 +52,10 @@ static func _static_init() -> void:
 ## - [code]kind[/code]: a [enum Kind]. defaults to TOGGLE for bools, CHOICE if you gave [code]choices[/code], otherwise SLIDER.[br]
 ## - [code]choices[/code]: for CHOICE, an Array of [code][label, value][/code] pairs.[br]
 ## - [code]min[/code], [code]max[/code], [code]step[/code]: for SLIDER (defaults 0, 1, 0.05, shown as a percent).[br]
-## - [code]apply[/code]: a [Callable] that gets the value whenever it's set or loaded.[br]
+## - [code]format[/code]: for SLIDER, a [Callable] that turns the value into the text next to it, like [code]func(v): return "x%.1f" % v[/code].[br]
+## - [code]apply[/code]: a [Callable] that gets the value whenever it's set or loaded. if a node that
+## can get freed defines the setting, give it one of that node's methods rather than a lambda: a
+## freed node's method is skipped, a lambda from it errors.[br]
 ## - [code]hidden[/code]: [code]true[/code] keeps it off the options screen (like on a platform that can't use it).
 static func define(key: String, default_value: Variant, options: Dictionary = {}) -> void:
 	var def := options.duplicate()
@@ -73,6 +76,107 @@ static func define(key: String, default_value: Variant, options: Dictionary = {}
 		_values[key] = _file_values.get(key, default_value)
 		if _loaded:
 			_apply(key)
+
+## defines settings (and options screen pages) from a JSON file, so they live in data instead of
+## code. gives back how many settings it defined. the file looks like:
+## [codeblock]
+## {
+##     "settings": [
+##         {"key": "gameplay/difficulty", "default": 1, "type": "int", "page": "Gameplay",
+##          "choices": [["Easy", 0], ["Normal", 1], ["Hard", 2]]},
+##         {"key": "gameplay/game_speed", "default": 1.0, "page": "Gameplay", "min": 0.5, "max": 2.0,
+##          "step": 0.1, "format": "x%.1f", "apply": "engine:time_scale"}
+##     ],
+##     "pages": [{"page": "Credits", "scene": "res://ui/credits.tscn"}]
+## }
+## [/codeblock]
+## each setting takes the same options as [method define], plus:[br]
+## - [code]type[/code]: [code]"int"[/code], [code]"float"[/code], [code]"bool"[/code] or [code]"string"[/code]. JSON numbers are all floats, so say [code]"int"[/code] for whole numbers.[br]
+## - [code]format[/code]: a format string for the slider text ([code]"x%.1f"[/code]), or [code]"percent"[/code] for the value times 100.[br]
+## - [code]apply[/code]: where the value goes. [code]"bus:Music"[/code] (a bus volume), [code]"engine:time_scale"[/code]
+## (an [Engine] property), [code]"project:some/setting"[/code] (a project setting), or
+## [code]"node:/root/Game:property"[/code] (a property on a node, or a method of that name, called with the value).[br]
+## each page takes [code]page[/code], [code]scene[/code] and [code]debug_only[/code] (only shows in debug builds), see [method OmniOptionsMenu.define_page].
+static func define_from_file(path: String) -> int:
+	if not FileAccess.file_exists(path):
+		push_error("OmniSettings: no settings file at '%s'." % path)
+		return 0
+	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if not data is Dictionary:
+		push_error("OmniSettings: '%s' isn't a JSON object." % path)
+		return 0
+	var count := 0
+	for entry in data.get("settings", []):
+		if not entry is Dictionary or str(entry.get("key", "")) == "" or not entry.has("default"):
+			push_error("OmniSettings: a setting in '%s' needs a key and a default: %s" % [path, entry])
+			continue
+		var options: Dictionary = entry.duplicate()
+		var key := str(options["key"])
+		var type := _json_type(str(options.get("type", "")))
+		var default_value: Variant = options["default"]
+		if type != TYPE_NIL:
+			default_value = type_convert(default_value, type)
+			if options.has("choices"):
+				options["choices"] = options["choices"].map(func(c): return [str(c[0]), type_convert(c[1], type)])
+		if options.get("format") is String:
+			options["format"] = _json_format(options["format"])
+		if options.get("apply") is String:
+			options["apply"] = _json_target(options["apply"])
+		for k in ["key", "default", "type"]:
+			options.erase(k)
+		define(key, default_value, options)
+		count += 1
+	for entry in data.get("pages", []):
+		if not entry is Dictionary or str(entry.get("page", "")) == "" or not ResourceLoader.exists(str(entry.get("scene", ""))):
+			push_error("OmniSettings: a page in '%s' needs a page name and a scene that exists: %s" % [path, entry])
+			continue
+		var page_options := {}
+		if entry.get("debug_only", false):
+			page_options["visible"] = func(): return OS.is_debug_build()
+		OmniOptionsMenu.define_page(str(entry["page"]), load(str(entry["scene"])), page_options)
+	return count
+
+static func _json_type(name: String) -> int:
+	match name:
+		"int": return TYPE_INT
+		"float": return TYPE_FLOAT
+		"bool": return TYPE_BOOL
+		"string": return TYPE_STRING
+	return TYPE_NIL
+
+static func _json_format(format: String) -> Callable:
+	if format == "percent":
+		return func(v): return "%d%%" % roundi(float(v) * 100.0)
+	return func(v): return format % v
+
+## turns an "apply" target string into the function that applies the value.
+static func _json_target(target: String) -> Callable:
+	var kind := target.get_slice(":", 0)
+	var rest := target.substr(kind.length() + 1)
+	match kind:
+		"bus":
+			return _apply_bus.bind(rest)
+		"engine":
+			return func(v): Engine.set(rest, v)
+		"project":
+			return func(v): ProjectSettings.set_setting(rest, v)
+		"node":
+			# the last ":" splits the node path from the property, and the node gets looked up each
+			# time so it can be an autoload that isn't there yet when the file loads.
+			var split := rest.rfind(":")
+			var node_path := rest.substr(0, split)
+			var member := rest.substr(split + 1)
+			return func(v):
+				var tree := Engine.get_main_loop() as SceneTree
+				var node := tree.root.get_node_or_null(node_path) if tree != null else null
+				if node == null:
+					return
+				if node.has_method(member):
+					node.call(member, v)
+				else:
+					node.set(member, v)
+	push_error("OmniSettings: unknown apply target '%s' (use bus:, engine:, project: or node:)." % target)
+	return Callable()
 
 ## true if [param key] has been defined.
 static func has_setting(key: String) -> bool:
@@ -243,8 +347,9 @@ static func _can_change_window() -> bool:
 static func _apply(key: String) -> void:
 	var def: Dictionary = _defs.get(key, {})
 	var apply = def.get("apply")
-	if apply is Callable and (apply as Callable).is_valid():
-		(apply as Callable).call(_values[key])
+	if not apply is Callable or not (apply as Callable).is_valid():
+		return
+	(apply as Callable).call(_values[key])
 
 static func _next_order() -> int:
 	_order += 1

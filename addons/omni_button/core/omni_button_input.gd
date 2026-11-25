@@ -6,13 +6,17 @@ class_name OmniButtonInput
 static func screen_drag_matches_active_touch(_o: OmniButton, drag: InputEventScreenDrag) -> bool:
 	return _o._active_touch_index < 0 or drag.index == _o._active_touch_index
 
+## [param global_point] is in viewport coordinates (like a mouse event's global_position). the rect
+## is in the button's canvas, so the point gets moved into that canvas first, otherwise a button
+## on a scaled or moved CanvasLayer (a dialog window fit to the screen, say) never counts as hit.
 static func point_inside(_o: OmniButton, global_point: Vector2) -> bool:
-	var rect := _o.get_global_rect()
+	var source: Control = _o
 	if is_instance_valid(_o.bounds_source) and _o.bounds_source != null:
-		rect = _o.bounds_source.get_global_rect()
+		source = _o.bounds_source
+	var rect := source.get_global_rect()
 	if _o.hit_slop != Vector2.ZERO:
 		rect = rect.grow_individual(_o.hit_slop.x, _o.hit_slop.y, _o.hit_slop.x, _o.hit_slop.y)
-	return rect.has_point(global_point)
+	return rect.has_point(source.get_canvas_transform().affine_inverse() * global_point)
 
 static func is_press_input(_o: OmniButton, event: InputEvent) -> bool:
 	if event is InputEventMouseButton:
@@ -24,10 +28,10 @@ static func is_press_input(_o: OmniButton, event: InputEvent) -> bool:
 
 static func gui_input(_o: OmniButton, event: InputEvent) -> void:
 	# godot gives _gui_input touch positions relative to the control. everything below (hit tests,
-	# joystick, follow) works in screen coordinates, like _unhandled_input and mouse global_position do.
+	# joystick, follow) works in viewport coordinates, like _unhandled_input and mouse global_position do.
 	if event is InputEventScreenTouch or event is InputEventScreenDrag:
 		event = event.duplicate()
-		event.position = _o.get_global_transform() * event.position
+		event.position = _o.get_global_transform_with_canvas() * event.position
 	if _try_handle_mouse_wheel_scroll(_o, event):
 		return
 	if _o.finish_typewriter_on_press and _o._tw_active and is_press_input(_o, event):

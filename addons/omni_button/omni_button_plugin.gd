@@ -65,7 +65,7 @@ func _register_dialog_settings() -> void:
 		ProjectSettings.add_property_info({"name": setting_name, "type": TYPE_STRING, "hint": PROPERTY_HINT_FILE, "hint_string": "*.tscn,*.scn"})
 	# the look every dialog window uses unless it sets its own dialog_theme.
 	var theme_setting := "omni_button/dialog/theme"
-	var theme_default := "res://addons/omni_button/prebuilt/dialog/themes/omni_dialog_modern.tres"
+	var theme_default := "res://addons/omni_button/prebuilt/style/looks/omni_dialog_modern.tres"
 	# a path that doesn't exist anymore (like after moving files) goes back to the default.
 	if not ProjectSettings.has_setting(theme_setting) or not ResourceLoader.exists(str(ProjectSettings.get_setting(theme_setting))):
 		ProjectSettings.set_setting(theme_setting, theme_default)

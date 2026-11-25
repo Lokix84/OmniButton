@@ -11,7 +11,7 @@ This page gets you from "just installed it" to a working title screen, level, pa
 | **Dialog windows** | Popups (alert, confirm, choice), toasts, an RPG dialogue box, full-screen narration, conversations written in JSON | `prebuilt/dialog/demo/omni_dialog_demo.tscn` | [dialog README](prebuilt/dialog/README.md) |
 | **Menus** | Title screen, pause menu and options screen with saved player settings, in a panel style and a full-screen stylized style | `prebuilt/menus/demo/omni_menus_demo.tscn` | [menus README](prebuilt/menus/README.md) |
 | **Controller cursor** | A ring on the joystick that clicks whatever is under it, for controller-first menus | `prebuilt/cursor/demo/omni_cursor_demo.tscn` | [cursor README](prebuilt/cursor/README.md) |
-| **Looks** | One file that styles every dialog window and menu: Modern, Retro and Bold ship | (any dialog or menu demo: the **Look** button / Demo tab) | [looks README](prebuilt/dialog/themes/README.md) |
+| **Looks** | One file that styles every dialog window and menu: Modern, Retro and Bold ship | (any dialog or menu demo: the **Look** button / Demo tab) | [style README](prebuilt/style/README.md) |
 
 Every part is optional. Use only the buttons and the rest costs nothing.
 
@@ -54,7 +54,7 @@ Open each demo scene from the table above and press **F6** (Run Current Scene). 
 | Full-screen, high-energy menus | the `*_stylized.tscn` version of each menu |
 | A mouse-like pointer on the controller stick | drop `prebuilt/cursor/omni_virtual_cursor.tscn` into the menu scene |
 | My own button behavior | an `OmniButton` node, set up in the Inspector ([reference](README.md)) |
-| My game's colors and fonts on every window | a look file ([looks README](prebuilt/dialog/themes/README.md)) |
+| My game's colors and fonts on every window | a look file ([style README](prebuilt/style/README.md)) |
 
 ## 4. Build a small game skeleton
 
@@ -126,11 +126,12 @@ Optional: drop `prebuilt/cursor/omni_virtual_cursor.tscn` into a menu scene for 
 
 ### Make it look like your game
 
-1. Duplicate `prebuilt/dialog/themes/omni_dialog_modern.tres` to somewhere in your project.
+1. Duplicate `prebuilt/style/looks/omni_dialog_modern.tres` to somewhere in your project.
 2. Point **Project Settings > omni_button/dialog/theme** at your copy.
-3. Edit its colors, fonts and styles. Every dialog window and menu follows it.
+3. Edit its **Palette** (a handful of colors), **Shape** (corners, borders, slant, shadow) and **Fonts**. Every dialog window and menu follows it.
+4. Want outlined or underlined buttons? Drop a shape from `prebuilt/style/pieces/` into one of the look's **Pieces** slots; the palette colors it.
 
-The [looks README](prebuilt/dialog/themes/README.md) lists what a look must contain and how to preview changes live.
+The [style README](prebuilt/style/README.md) explains each value and how to preview changes live.
 
 ## 5. Your own button from scratch
 
@@ -179,4 +180,4 @@ For crisp text at any resolution, also set **Display > Window > Stretch > Mode**
 ## Reference
 
 - In the editor: press **F1** and type a class name (`OmniButton`, `OmniPopup`, `OmniTitleMenu`, `OmniSettings`...), or Ctrl+click a name in a script.
-- Full guides: [OmniButton reference](README.md), [presets](prebuilt/buttons/README.md), [dialog windows](prebuilt/dialog/README.md), [looks](prebuilt/dialog/themes/README.md), [menus](prebuilt/menus/README.md), [controller cursor](prebuilt/cursor/README.md).
+- Full guides: [OmniButton reference](README.md), [presets](prebuilt/buttons/README.md), [dialog windows](prebuilt/dialog/README.md), [looks](prebuilt/style/README.md), [menus](prebuilt/menus/README.md), [controller cursor](prebuilt/cursor/README.md).

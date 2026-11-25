@@ -43,6 +43,10 @@ func _ready() -> void:
 	if _overlay == null:
 		push_warning("OmniMenuStylizer must be a child of a menu (an OmniOverlay).")
 		return
+	# this styles the items, so the menu mustn't style them too (a stray style_items = true from an
+	# instance override would give them plain look buttons). set before the menu's own _ready.
+	if _overlay is OmniMenu:
+		(_overlay as OmniMenu).style_items = false
 	# children are ready before their parent, so wait for the menu to know its items.
 	if not _overlay.is_node_ready():
 		await _overlay.ready
@@ -52,15 +56,28 @@ func _ready() -> void:
 	_overlay.opening.connect(_on_opening)
 	_overlay.closing.connect(_on_closing)
 	for b in _items():
-		b.focus_entered.connect(_on_item_selected.bind(b))
-		b.mouse_entered.connect(_on_item_selected.bind(b))
-		b.focus_exited.connect(func(): _set_item_text(b, b.is_hovering))
-		b.mouse_exited.connect(func(): _set_item_text(b, b.has_focus()))
+		_hook_item(b)
+	if _overlay is OmniMenu:
+		_overlay.item_added.connect(func(b: OmniButton):
+			var t := _overlay.get_dialog_theme()
+			if t != null:
+				_style_item(b, t)
+			_hook_item(b))
+
+func _hook_item(b: OmniButton) -> void:
+	b.focus_entered.connect(_on_item_selected.bind(b))
+	b.mouse_entered.connect(_on_item_selected.bind(b))
+	b.focus_exited.connect(func(): _set_item_text(b, b.is_hovering))
+	b.mouse_exited.connect(func(): _set_item_text(b, b.has_focus()))
 
 ## puts the look's colors and fonts on again (runs when the menu opens).
 func apply_look() -> void:
 	if _overlay == null or not is_instance_valid(_overlay):
 		return
+	# through the menu, so in the editor a save doesn't keep what this sets (see OmniOverlay)
+	_overlay.track_styling_of(_apply_look_now)
+
+func _apply_look_now() -> void:
 	var t := _overlay.get_dialog_theme()
 	if t == null:
 		return

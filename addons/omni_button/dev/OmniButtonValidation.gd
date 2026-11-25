@@ -469,6 +469,34 @@ func _run() -> void:
 	demo.queue_free()
 	await process_frame
 
+	# a button on a scaled CanvasLayer (like a dialog window fit to a bigger screen) still gets
+	# hit where it shows on screen, not where it would be unscaled.
+	var scaled_layer := CanvasLayer.new()
+	scaled_layer.scale = Vector2(2, 2)
+	root.add_child(scaled_layer)
+	var scaled_button := OmniButton.new()
+	scaled_button.enable_pressed_actions = true
+	scaled_button.position = Vector2(100, 100)
+	scaled_button.size = Vector2(50, 50)
+	scaled_layer.add_child(scaled_button)
+	await process_frame
+	var scaled_presses := [0]
+	scaled_button.pressed.connect(func(): scaled_presses[0] += 1)
+	var counted := []
+	for at in [Vector2(250, 250), Vector2(125, 125)]:
+		var before: int = scaled_presses[0]
+		for down in [true, false]:
+			var click := InputEventMouseButton.new()
+			click.button_index = MOUSE_BUTTON_LEFT
+			click.pressed = down
+			click.position = at
+			click.global_position = at
+			scaled_button._gui_input(click)
+		counted.append(scaled_presses[0] > before)
+	_check(counted == [true, false], "a button on a scaled CanvasLayer counts clicks where it shows on screen (%s), not at its unscaled spot" % [counted])
+	scaled_layer.queue_free()
+	await process_frame
+
 	if _failures.is_empty():
 		print("OmniButton validation passed (%d checks)." % _checks)
 		quit(0)

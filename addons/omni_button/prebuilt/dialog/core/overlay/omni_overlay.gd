@@ -116,15 +116,75 @@ func _ready() -> void:
 	if start_open:
 		open.call_deferred()
 
-## the look gets applied in the editor too so windows preview with it. take it off while the editor
-## saves so the look's Theme doesn't get copied into the scene file, then put it back.
+## the look (and a stylized menu's [OmniMenuStylizer]) gets applied in the editor too so windows
+## preview with it. that sets fonts, colors, sizes and styles on the nodes, which the editor would
+## then save into the scene as if you'd set them by hand. so while the editor saves, every value the
+## styling set (and that you haven't changed since) goes back to what it was, then the styling's put back.
 func _notification(what: int) -> void:
-	if not Engine.is_editor_hint() or root_control == null:
+	if not (Engine.is_editor_hint() or track_styling):
 		return
 	if what == NOTIFICATION_EDITOR_PRE_SAVE:
-		root_control.theme = null
+		_unstyle_for_save()
 	elif what == NOTIFICATION_EDITOR_POST_SAVE:
-		apply_dialog_theme()
+		_restyle_after_save()
+
+## tests turn this on to get the editor's save handling outside the editor.
+static var track_styling := false
+## node instance id -> {property: [value before styling, value the styling set]}. editor only.
+var _styled := {}
+## what [method _unstyle_for_save] took off, so it can go back after the save.
+var _unstyled: Array = []
+
+## runs [param apply] (something that styles this window) and, in the editor, remembers which
+## properties it changed so a save doesn't keep them. [OmniMenuStylizer] styles through this too.
+func track_styling_of(apply: Callable) -> void:
+	if not (Engine.is_editor_hint() or track_styling):
+		apply.call()
+		return
+	var before := _styling_snapshot()
+	apply.call()
+	var after := _styling_snapshot()
+	for id in after:
+		var was: Dictionary = before.get(id, {})
+		var now: Dictionary = after[id]
+		var record: Dictionary = _styled.get(id, {})
+		for prop in now:
+			if not was.has(prop) or typeof(was[prop]) != typeof(now[prop]) or was[prop] != now[prop]:
+				# keep the very first value: that's the one the scene file had
+				var original = record[prop][0] if record.has(prop) else was.get(prop)
+				record[prop] = [original, now[prop]]
+		if not record.is_empty():
+			_styled[id] = record
+
+func _styling_snapshot() -> Dictionary:
+	var out := {}
+	for node: Node in [self as Node] + find_children("*", "", true, false):
+		var values := {}
+		for p in node.get_property_list():
+			if p.usage & PROPERTY_USAGE_STORAGE and p.name != "script":
+				values[p.name] = node.get(p.name)
+		out[node.get_instance_id()] = values
+	return out
+
+func _unstyle_for_save() -> void:
+	_unstyled.clear()
+	for id in _styled:
+		var node := instance_from_id(id) as Node
+		if node == null:
+			continue
+		for prop in _styled[id]:
+			var pair: Array = _styled[id][prop]
+			var current = node.get(prop)
+			# a value you changed by hand after the styling stays
+			if typeof(current) == typeof(pair[1]) and current == pair[1]:
+				node.set(prop, pair[0])
+				_unstyled.append([node, prop, pair[1]])
+
+func _restyle_after_save() -> void:
+	for entry in _unstyled:
+		if is_instance_valid(entry[0]):
+			entry[0].set(entry[1], entry[2])
+	_unstyled.clear()
 
 func _exit_tree() -> void:
 	if Engine.is_editor_hint():
@@ -205,8 +265,9 @@ func apply_dialog_theme() -> void:
 	var t := get_dialog_theme()
 	if t == null or root_control == null:
 		return
-	root_control.theme = t.theme
-	_on_dialog_theme(t)
+	track_styling_of(func():
+		root_control.theme = t.theme
+		_on_dialog_theme(t))
 
 ## project setting with the screen size the windows are laid out for.
 const REFERENCE_SIZE_SETTING := "omni_button/dialog/reference_size"

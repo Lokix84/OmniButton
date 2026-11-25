@@ -24,6 +24,10 @@ const DEFAULT_SCENES := {
 ## layer for the options screen this opens (above dialog windows and the pause menu).
 const OPTIONS_LAYER := 30
 
+## the canvas layer [method open_options] puts the options screen on. raise it if your game's
+## screens sit on higher layers than the default 30, or the options screen opens underneath them.
+var options_layer := OPTIONS_LAYER
+
 var _options: OmniOptionsMenu
 
 func _ready() -> void:
@@ -42,8 +46,8 @@ func open_options() -> OmniOptionsMenu:
 			push_error("OmniMenus: could not load the options screen '%s'." % scene_path("options_scene"))
 			return null
 		_options = scene.instantiate()
-		_options.layer = OPTIONS_LAYER
 		add_child(_options)
+	_options.layer = options_layer
 	_options.open()
 	return _options
 

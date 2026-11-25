@@ -12,6 +12,8 @@ A companion for controller-first menus, a joystick-driven cursor ring that click
 
 Dialog windows (popups, toasts, dialogue box, narration) built on OmniButton ship in `prebuilt/dialog/`; see [prebuilt/dialog/README.md](prebuilt/dialog/README.md).
 
+The look of the dialog windows and menus (a palette of colors, a shape and a font, plus ready-made shapes to drop in) is in `prebuilt/style/`; see [prebuilt/style/README.md](prebuilt/style/README.md).
+
 A title screen, pause menu and options screen (with saved player settings) built on the dialog windows ship in `prebuilt/menus/`; see [prebuilt/menus/README.md](prebuilt/menus/README.md).
 
 Downloads from GitHub or the Asset Library leave out the `dev/` folders (`dev/` and each `prebuilt/*/dev/`: tests, benchmark, snapshot and the doc generator; see `.gitattributes` in the repository). They're only needed to develop the plugin.
@@ -59,6 +61,7 @@ omni_button/
 ├── prebuilt/buttons/                    ready-made buttons (presets), with their own README
 ├── prebuilt/cursor/                     controller cursor for menus (a companion), with its own README
 ├── prebuilt/dialog/                     the dialog system, with its own README
+├── prebuilt/style/                      looks for the dialogs and menus (palette + shape) and shape pieces, with its own README
 ├── prebuilt/menus/                      title, pause and options menus + player settings, with their own README
 └── dev/                                 tests and tools, left out of downloads
 ```

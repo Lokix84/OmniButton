@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="OmniDialogTheme" format=3 uid="uid://sjd4s5j8b2tw"]
+
+[ext_resource type="Script" uid="uid://rd3ifrgtrpb" path="res://addons/omni_button/prebuilt/style/omni_dialog_theme.gd" id="1_theme"]
+
+[sub_resource type="SystemFont" id="SystemFont_pixel"]
+font_names = PackedStringArray("Press Start 2P", "PixelOperator", "Consolas", "Courier New", "Monospace")
+subpixel_positioning = 0
+
+[resource]
+script = ExtResource("1_theme")
+background_color = Color(0.06, 0.09, 0.33, 1)
+surface_color = Color(0.09, 0.13, 0.42, 1)
+border_color = Color(1, 1, 1, 1)
+accent_color = Color(1, 0.86, 0.35, 1)
+accent_text_color = Color(0.06, 0.09, 0.33, 1)
+text_color = Color(1, 1, 1, 1)
+muted_color = Color(0.07, 0.08, 0.2, 1)
+band_color = Color(0.09, 0.13, 0.45, 1)
+shadow_color = Color(0, 0, 0, 0.6)
+corner_radius = 0
+border_width = 2
+slant = 0.0
+shadow_offset = Vector2(4, 4)
+shadow_blur = 1
+panel_padding = Vector2(18, 14)
+text_shadow_offset = Vector2(2, 2)
+font = SubResource("SystemFont_pixel")
+font_size = 18
+option_max_font_size = 18
+option_min_font_size = 12

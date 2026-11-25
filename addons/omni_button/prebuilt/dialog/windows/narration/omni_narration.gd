@@ -14,6 +14,9 @@ class_name OmniNarration
 @onready var background: TextureRect = %Background
 ## dark layer over the background so the text stays readable.
 @onready var shade: Control = %Shade
+## shows when no line has set a background yet, and comes back after narration closes. handy for
+## a scene that wants its own backdrop behind the narration. [code]null[/code] is the plain backdrop.
+var default_background: Texture2D
 
 ## shows one narration line, then closes unless another line comes right after. [param background_image] is a [Texture2D] or a resource path, [code]null[/code] keeps the current one.
 func narrate(text: String, background_image: Variant = null) -> void:
@@ -28,6 +31,8 @@ func _set_background(image: Variant) -> void:
 	var tex := to_texture(image)
 	if tex != null:
 		background.texture = tex
+	elif background.texture == null:
+		background.texture = default_background
 	background.visible = background.texture != null
 	shade.visible = background.visible
 

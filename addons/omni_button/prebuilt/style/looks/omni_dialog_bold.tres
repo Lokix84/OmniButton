@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="OmniDialogTheme" format=3 uid="uid://cr6gdbx067xhc"]
+
+[ext_resource type="Script" uid="uid://rd3ifrgtrpb" path="res://addons/omni_button/prebuilt/style/omni_dialog_theme.gd" id="1_theme"]
+
+[resource]
+script = ExtResource("1_theme")
+background_color = Color(0.04, 0.04, 0.05, 1)
+surface_color = Color(0.05, 0.05, 0.06, 1)
+border_color = Color(0.9, 0.11, 0.15, 1)
+accent_color = Color(0.9, 0.11, 0.15, 1)
+accent_text_color = Color(1, 1, 1, 1)
+text_color = Color(1, 1, 1, 1)
+muted_color = Color(0.22, 0.22, 0.24, 1)
+band_color = Color(0.72, 0.07, 0.1, 1)
+shadow_color = Color(0.9, 0.11, 0.15, 0.55)
+corner_radius = 0
+border_width = 2
+slant = 0.2
+shadow_offset = Vector2(8, 8)
+shadow_blur = 1
+panel_padding = Vector2(22, 18)
+font_size = 22

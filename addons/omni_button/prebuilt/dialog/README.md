@@ -31,7 +31,6 @@ dialog/
 ├── parts/          CUSTOMIZE SHAPE: the repeated pieces windows are built from
 │   ├── omni_option_button.tscn   every popup button and dialogue answer
 │   └── omni_toast_item.tscn      each toast
-├── themes/         CUSTOMIZE LOOK: omni_dialog_modern.tres, omni_dialog_retro.tres, omni_dialog_bold.tres, README.md (how to make one)
 ├── demo/           TRY IT: omni_dialog_demo.tscn (every feature on one screen),
 │                   story/gate_story.json (example dialog file)
 ├── dev/            ONLY FOR PLUGIN WORK: automated tests (left out of downloads)
@@ -239,15 +238,12 @@ Each problem says which entry and line it's on, for example `gate, line 4`.
    - **Toast:** duration, how many show at once, click to dismiss.
    - **Dialogue box and narration:** text speed, auto-advance, typing sound.
 
-2. **A look** (`themes/*.tres`, an `OmniDialogTheme`). Colors, fonts, panel and button styles for every window at once. A look holds:
-   - a Godot **Theme** for panels and labels, with the type variations `OmniDialogTitle`, `OmniDialogName`, `OmniDialogIndicator` and `OmniDialogToast`;
-   - **option button** styles, text color, font, wrap, minimum font size and padding;
-   - **body text** color and font, for dialogue, narration, popup messages and toasts.
+2. **A look** (`../style/looks/*.tres`, an `OmniDialogTheme`). Colors, fonts, panel and button styles for every window at once. A look is a **palette** (background, surface, border, accent, text, muted and a few more colors), a **shape** (corner radius, border width, slant, shadow, padding) and a **font**; it builds every button state, panel, toast, slider and text style from those. Drop a shape from `../style/pieces/` into one of its **Pieces** slots to change just that part.
 
    Inside the windows, the look always wins over styles set in the `parts/` scenes.
 
-   **To make a look** (full guide, including what a look must have: [`themes/README.md`](themes/README.md)):
-   1. Duplicate a file in `themes/`.
+   **To make a look** (full guide, including what a look must have: [`../style/README.md`](../style/README.md)):
+   1. Duplicate a file in `../style/looks/`.
    2. Open `demo/omni_dialog_demo.tscn` and drag your file into its root's **Your Look**.
    3. Run the demo (F6) and press **Look** until it shows "Yours". Open any window to see it.
    4. Edit the `.tres` in the editor and save. Click back into the running demo: it reloads your look, so the next window you open shows the change.

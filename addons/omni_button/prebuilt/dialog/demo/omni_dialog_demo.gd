@@ -11,7 +11,7 @@ extends Control
 #     see its settings). like: var yes: bool = await $ScenePopup.confirm("Quit?")
 # ShopPopup (its question is filled in in the inspector) and the two overlays are always this scene's.
 #
-# making a look: duplicate a .tres in themes/, drag it into "Your Look" on this scene's root, run
+# making a look: duplicate a .tres in prebuilt/style/looks/, drag it into "Your Look" on this scene's root, run
 # the scene and pick it with the Look button. edit the .tres in the editor and save, and when you
 # click back into the running game it reloads the look so the next window you open has the change.
 
@@ -22,9 +22,9 @@ const MIRA := "res://addons/omni_button/prebuilt/dialog/demo/icons/Icon-Potion6.
 const BACKGROUND := "res://addons/omni_button/OmniButtonGDV1.png"
 const OPTION_SCENE := "res://addons/omni_button/prebuilt/dialog/parts/omni_option_button.tscn"
 const LOOKS := {
-	"Modern": "res://addons/omni_button/prebuilt/dialog/themes/omni_dialog_modern.tres",
-	"Retro": "res://addons/omni_button/prebuilt/dialog/themes/omni_dialog_retro.tres",
-	"Bold": "res://addons/omni_button/prebuilt/dialog/themes/omni_dialog_bold.tres",
+	"Modern": "res://addons/omni_button/prebuilt/style/looks/omni_dialog_modern.tres",
+	"Retro": "res://addons/omni_button/prebuilt/style/looks/omni_dialog_retro.tres",
+	"Bold": "res://addons/omni_button/prebuilt/style/looks/omni_dialog_bold.tres",
 }
 const SPEEDS := [["Normal", 1.0], ["Fast", 2.0], ["Instant", 0.0], ["Slow", 0.5]]
 const ANIMATIONS := ["None", "Fade", "Scale", "SlideUp", "SlideDown"]
