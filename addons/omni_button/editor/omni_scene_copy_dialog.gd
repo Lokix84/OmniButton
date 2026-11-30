@@ -17,7 +17,6 @@ var _keys: Array = []
 func _init() -> void:
 	title = "Make my own OmniButton scene"
 	ok_button_text = "Make it"
-	min_size = Vector2i(520, 0)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 8)
 	add_child(box)
@@ -36,6 +35,8 @@ func _init() -> void:
 	_row(box, "Copy as", _kind_pick)
 	_kind_help = Label.new()
 	_kind_help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	# a wrapping label with no width asks for one word per line, which made the dialog very tall
+	_kind_help.custom_minimum_size.x = 480
 	_kind_help.modulate = Color(1, 1, 1, 0.7)
 	box.add_child(_kind_help)
 

@@ -165,7 +165,8 @@ func _open_scene_copy_dialog() -> void:
 	if _scene_copy_dialog == null:
 		_scene_copy_dialog = SceneCopyDialog.new()
 		EditorInterface.get_base_control().add_child(_scene_copy_dialog)
-	_scene_copy_dialog.popup_centered()
+	_scene_copy_dialog.reset_size()
+	_scene_copy_dialog.popup_centered(Vector2i(560, 0) * EditorInterface.get_editor_scale())
 
 func _exit_tree() -> void:
 	remove_tool_menu_item(CHECK_DIALOG_MENU)
