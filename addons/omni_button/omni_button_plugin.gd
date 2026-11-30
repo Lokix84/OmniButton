@@ -9,6 +9,8 @@ const DIALOG_AUTOLOAD := "OmniDialog"
 const DIALOG_AUTOLOAD_PATH := "res://addons/omni_button/prebuilt/dialog/core/omni_dialog.gd"
 const OmniDialogScript = preload("res://addons/omni_button/prebuilt/dialog/core/omni_dialog.gd")
 const CHECK_DIALOG_MENU := "Check OmniButton dialog files"
+const MAKE_SCENE_MENU := "Make my own OmniButton scene..."
+const SceneCopyDialog = preload("res://addons/omni_button/editor/omni_scene_copy_dialog.gd")
 ## project setting. turn it off for button only projects and the OmniDialog autoload goes away.
 const DIALOG_ENABLED_SETTING := "omni_button/dialog/enable_autoload"
 const MENUS_AUTOLOAD := "OmniMenus"
@@ -23,6 +25,7 @@ const AUTOLOADS := [
 ]
 var _omni_button_inspector: EditorInspectorPlugin
 var _sync_queued := false
+var _scene_copy_dialog: ConfirmationDialog
 
 ## editor syncing runs off events. every inspector edit, undo/redo and signal (dis)connect goes
 ## through the editor's undo/redo history, so we only recheck buttons when that history changes
@@ -106,6 +109,7 @@ func _enter_tree() -> void:
 	if not ProjectSettings.settings_changed.is_connected(_sync_autoloads):
 		ProjectSettings.settings_changed.connect(_sync_autoloads)
 	add_tool_menu_item(CHECK_DIALOG_MENU, _check_dialog_files)
+	add_tool_menu_item(MAKE_SCENE_MENU, _open_scene_copy_dialog)
 	add_custom_type("OmniButton", "Control", preload("res://addons/omni_button/omni_button.gd"), preload("res://addons/omni_button/OmniButtonGDV1.png"))
 	_omni_button_inspector = OmniButtonInspector.new()
 	add_inspector_plugin(_omni_button_inspector)
@@ -156,8 +160,19 @@ func _check_dialog_files() -> void:
 	else:
 		print("OmniButton: %d dialog file(s) checked, no problems found." % results.size())
 
+## project > tools > make my own OmniButton scene: copies a prebuilt window or menu into your game.
+func _open_scene_copy_dialog() -> void:
+	if _scene_copy_dialog == null:
+		_scene_copy_dialog = SceneCopyDialog.new()
+		EditorInterface.get_base_control().add_child(_scene_copy_dialog)
+	_scene_copy_dialog.popup_centered()
+
 func _exit_tree() -> void:
 	remove_tool_menu_item(CHECK_DIALOG_MENU)
+	remove_tool_menu_item(MAKE_SCENE_MENU)
+	if _scene_copy_dialog != null:
+		_scene_copy_dialog.queue_free()
+		_scene_copy_dialog = null
 	if ProjectSettings.settings_changed.is_connected(_sync_autoloads):
 		ProjectSettings.settings_changed.disconnect(_sync_autoloads)
 	var undo_redo := get_undo_redo()

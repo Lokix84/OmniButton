@@ -53,6 +53,7 @@ Each event runs in this order: the signal is emitted (connected handlers run onc
 ```
 omni_button/
 ├── plugin.cfg, omni_button_plugin.gd   the editor plugin (registers the node, settings, autoload)
+├── editor/                              editor tools: Make my own OmniButton scene (OmniSceneCopy)
 ├── omni_button.gd                       OmniButton, the node you use
 ├── core/                                what the button is made of (you don't need to open these)
 │   ├── omni_button_*.gd                 helper modules, described below

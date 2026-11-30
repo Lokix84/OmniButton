@@ -25,7 +25,8 @@ Enabling the plugin adds:
 - the **OmniButton** node in the **Create Node** dialog;
 - two autoloads, **OmniDialog** (show dialog windows from any script) and **OmniMenus** (loads and applies player settings at startup). Each can be turned off, see [Project Settings](#project-settings);
 - an **omni_button** section in **Project Settings** (turn on **Advanced Settings** to see all of it);
-- **Project > Tools > Check OmniButton dialog files**.
+- **Project > Tools > Check OmniButton dialog files**;
+- **Project > Tools > Make my own OmniButton scene...**: copies a prebuilt window or menu into your game so you can change it, and points the game at the copy.
 
 If the autoloads don't appear (for example after updating from an older version), untick the plugin and tick it again.
 
@@ -157,7 +158,7 @@ All under **Project Settings > omni_button** (turn on **Advanced Settings** to s
 | `dialog/enable_autoload` | On | Adds the `OmniDialog` autoload. Off removes it; dropped-in windows still work. |
 | `dialog/theme` | the Modern look | The look every dialog window and menu uses. |
 | `dialog/reference_size` | 1152 x 648 | The screen size windows are laid out for; they scale to your game's resolution. `(0, 0)` turns scaling off. |
-| `dialog/popup_scene`, `toast_scene`, `dialogue_scene`, `narration_scene` | the shipped windows | Your own (inherited) window scenes for the autoload to use. |
+| `dialog/popup_scene`, `toast_scene`, `dialogue_scene`, `narration_scene` | the shipped windows | Your own window scenes for the autoload to use (**Make my own OmniButton scene...** sets these). |
 | `menus/enable_autoload` | On | Adds the `OmniMenus` autoload. Off removes it; the menus still work and load settings when the first one opens. |
 | `menus/options_scene` | the panel options screen | The options screen the title and pause menus open when they don't have one set. |
 | `menus/settings_path` | `user://settings.cfg` | Where player settings are saved. |

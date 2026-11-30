@@ -251,7 +251,7 @@ Each problem says which entry and line it's on, for example `gate, line 4`.
 
 3. **Shape.**
    - Edit a scene in `parts/` to change every button or toast, such as size or padding.
-   - To rearrange one window, make a **New Inherited Scene** from it, then point **Project Settings > omni_button/dialog/popup_scene** (or `toast_scene`, `dialogue_scene`, `narration_scene`) at your scene so the autoload uses it.
+   - To rearrange one window, use **Project > Tools > Make my own OmniButton scene...**. Pick the window, **Inherited** (saves only what you change and keeps up with plugin updates) or **Standalone** (a full copy you can change completely) and a folder outside `addons/`. It makes the scene, points **Project Settings > omni_button/dialog/popup_scene** (or `toast_scene`, `dialogue_scene`, `narration_scene`) at it and opens it. Keep the root's script and the nodes it looks for (title, message, buttons, body); hide the ones you don't want rather than deleting them.
    - To make a new kind of window (shop, inventory, pause screen), inherit `core/overlay/omni_overlay.tscn` and put your controls under `Root/Panel/Content`. `OverlayA` and `OverlayB` in the demo scene show how.
 
 ## How the windows behave

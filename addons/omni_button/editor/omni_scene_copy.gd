@@ -1,0 +1,102 @@
+@tool
+class_name OmniSceneCopy
+extends RefCounted
+## makes your own copy of a prebuilt window or menu scene, outside [code]addons/[/code], and
+## points the game at it. used by [b]Project > Tools > Make my own OmniButton scene[/b], but works
+## from code too:
+## [codeblock]
+## var result := OmniSceneCopy.make("popup", "res://ui/my_popup.tscn", OmniSceneCopy.INHERITED, true)
+## if result.error != OK:
+##     push_error(result.message)
+## [/codeblock]
+
+## keeps following the plugin's scene. your copy only saves what you change.
+const INHERITED := 0
+## a full copy you can change completely. plugin updates no longer reach its layout.
+const STANDALONE := 1
+
+## every scene you can copy: its label, the prebuilt scene and the project setting that picks
+## which scene the game uses ("" when there isn't one, you place those in your own scenes).
+const SCENES := {
+	"popup": ["Popup (confirm, choose, prompt)", "res://addons/omni_button/prebuilt/dialog/windows/popup/omni_popup.tscn", "omni_button/dialog/popup_scene"],
+	"toast": ["Toast", "res://addons/omni_button/prebuilt/dialog/windows/toast/omni_toast.tscn", "omni_button/dialog/toast_scene"],
+	"dialogue": ["Dialogue box", "res://addons/omni_button/prebuilt/dialog/windows/dialogue_box/omni_dialogue_box.tscn", "omni_button/dialog/dialogue_scene"],
+	"narration": ["Narration", "res://addons/omni_button/prebuilt/dialog/windows/narration/omni_narration.tscn", "omni_button/dialog/narration_scene"],
+	"options": ["Options screen (panel)", "res://addons/omni_button/prebuilt/menus/screens/omni_options_menu.tscn", "omni_button/menus/options_scene"],
+	"options_stylized": ["Options screen (stylized)", "res://addons/omni_button/prebuilt/menus/screens/omni_options_menu_stylized.tscn", "omni_button/menus/options_scene"],
+	"pause": ["Pause menu (panel)", "res://addons/omni_button/prebuilt/menus/screens/omni_pause_menu.tscn", ""],
+	"pause_stylized": ["Pause menu (stylized)", "res://addons/omni_button/prebuilt/menus/screens/omni_pause_menu_stylized.tscn", ""],
+	"title": ["Title menu (panel)", "res://addons/omni_button/prebuilt/menus/screens/omni_title_menu.tscn", ""],
+	"title_stylized": ["Title menu (stylized)", "res://addons/omni_button/prebuilt/menus/screens/omni_title_menu_stylized.tscn", ""],
+}
+
+## the file name a copy gets unless you pick one: popup -> my_popup.tscn.
+static func default_file_name(key: String) -> String:
+	return "my_%s.tscn" % key
+
+## true when the game picks this scene from a project setting (dialog windows, options screen).
+static func has_setting(key: String) -> bool:
+	return SCENES.has(key) and str(SCENES[key][2]) != ""
+
+## copies the prebuilt scene [param key] to [param target] as an [constant INHERITED] or
+## [constant STANDALONE] scene. with [param use_it] on, its project setting points at the copy and
+## the project settings are saved. returns {error, message}; message says what happened.
+static func make(key: String, target: String, kind: int = INHERITED, use_it: bool = true) -> Dictionary:
+	if not SCENES.has(key):
+		return _fail(ERR_INVALID_PARAMETER, "no prebuilt scene called '%s'." % key)
+	if not target.begins_with("res://") or target.get_extension() != "tscn":
+		return _fail(ERR_INVALID_PARAMETER, "save it as a .tscn file inside the project (res://...).")
+	if target.begins_with("res://addons/"):
+		return _fail(ERR_INVALID_PARAMETER, "save it outside addons/, updating the plugin replaces that folder.")
+	if FileAccess.file_exists(target):
+		return _fail(ERR_ALREADY_EXISTS, "%s already exists, pick another name." % target)
+	var source: String = SCENES[key][1]
+	var scene := load(source) as PackedScene
+	if scene == null:
+		return _fail(ERR_CANT_OPEN, "could not load %s." % source)
+	var dir_err := DirAccess.make_dir_recursive_absolute(target.get_base_dir())
+	if dir_err != OK:
+		return _fail(dir_err, "could not make the folder %s." % target.get_base_dir())
+	var err := _write_inherited(scene, source, target) if kind == INHERITED else _write_standalone(scene, target)
+	if err != OK:
+		return _fail(err, "could not save %s (%s)." % [target, error_string(err)])
+	var message := "made %s from %s." % [target, source.get_file()]
+	if use_it and has_setting(key):
+		ProjectSettings.set_setting(SCENES[key][2], target)
+		var save_err := ProjectSettings.save()
+		if save_err != OK:
+			return _fail(save_err, message + " but could not save the project settings.")
+		message += " the game uses it now (%s)." % SCENES[key][2]
+	elif not has_setting(key):
+		message += " place it in your own scene to use it."
+	return {"error": OK, "message": message}
+
+## a tiny scene that just inherits the prebuilt one, so nothing of the plugin's is copied into it.
+static func _write_inherited(scene: PackedScene, source: String, target: String) -> Error:
+	var root_name := str(scene.get_state().get_node_name(0)) if scene.get_state().get_node_count() > 0 else "Root"
+	var uid := ResourceLoader.get_resource_uid(source)
+	var uid_text := ' uid="%s"' % ResourceUID.id_to_text(uid) if uid != ResourceUID.INVALID_ID else ""
+	var text := "[gd_scene format=3]\n\n[ext_resource type=\"PackedScene\"%s path=\"%s\" id=\"1_base\"]\n\n[node name=\"%s\" instance=ExtResource(\"1_base\")]\n" % [uid_text, source, root_name]
+	var file := FileAccess.open(target, FileAccess.WRITE)
+	if file == null:
+		return FileAccess.get_open_error()
+	file.store_string(text)
+	file.close()
+	return OK
+
+## the whole scene as one file. it's built without being added to the tree, so no look or editor
+## preview styling gets baked into it; the look is still applied when the game runs.
+static func _write_standalone(scene: PackedScene, target: String) -> Error:
+	var root := scene.instantiate()
+	if root == null:
+		return ERR_CANT_CREATE
+	root.scene_file_path = ""
+	var packed := PackedScene.new()
+	var err := packed.pack(root)
+	root.free()
+	if err != OK:
+		return err
+	return ResourceSaver.save(packed, target)
+
+static func _fail(error: Error, message: String) -> Dictionary:
+	return {"error": error, "message": message}
