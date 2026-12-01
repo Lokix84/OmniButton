@@ -157,7 +157,7 @@ The menus use the same look files as the dialog windows ([`../style/README.md`](
 - `OmniMenuTitle` (a Label type variation): the big title on the title and pause menus.
 - `HSlider` styles (`slider`, `grabber_area`, `grabber_area_highlight`): the options screen's sliders.
 
-To change a menu's layout, make your own copy with **Project > Tools > Make my own OmniButton scene...** (inherited or standalone, saved outside `addons/`). For the options screen it also points **Project Settings > omni_button/menus/options_scene** at the copy; the title and pause menus have no setting, so drop your copy into your own scene. Add, rename or hide items in `%Items`: each button's node name is its id (`QuitToTitle` → `quit_to_title`) in the `item_pressed` signal.
+To change a menu's layout, make your own copy with **Project > Tools > Select OmniButton Scenes to Create Local Version** (inherited or standalone, saved outside `addons/`). For the options screen it also points **Project Settings > omni_button/menus/options_scene** at the copy; the title and pause menus have no setting, so drop your copy into your own scene. Add, rename or hide items in `%Items`: each button's node name is its id (`QuitToTitle` → `quit_to_title`) in the `item_pressed` signal.
 
 To add an item from code instead, use `add_item`. It copies the menu's first item, so it matches the others, the stylized menus included:
 

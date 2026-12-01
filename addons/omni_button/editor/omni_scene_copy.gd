@@ -2,7 +2,7 @@
 class_name OmniSceneCopy
 extends RefCounted
 ## makes your own copy of a prebuilt window or menu scene, outside [code]addons/[/code], and
-## points the game at it. used by [b]Project > Tools > Make my own OmniButton scene[/b], but works
+## points the game at it. used by [b]Project > Tools > Select OmniButton Scenes to Create Local Version[/b], but works
 ## from code too:
 ## [codeblock]
 ## var result := OmniSceneCopy.make("popup", "res://ui/my_popup.tscn", OmniSceneCopy.INHERITED, true)

@@ -1,6 +1,6 @@
 @tool
 extends ConfirmationDialog
-## project > tools > make my own OmniButton scene: pick a window or menu, how to copy it and where,
+## project > tools > Select OmniButton Scenes to Create Local Version: pick a window or menu, how to copy it and where,
 ## and it makes the copy, points the game at it and opens it.
 
 const Copy := preload("res://addons/omni_button/editor/omni_scene_copy.gd")
@@ -15,7 +15,7 @@ var _folder_dialog: EditorFileDialog
 var _keys: Array = []
 
 func _init() -> void:
-	title = "Make my own OmniButton scene"
+	title = "Select OmniButton Scenes to Create Local Version"
 	ok_button_text = "Make it"
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 8)

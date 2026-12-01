@@ -9,7 +9,7 @@ const DIALOG_AUTOLOAD := "OmniDialog"
 const DIALOG_AUTOLOAD_PATH := "res://addons/omni_button/prebuilt/dialog/core/omni_dialog.gd"
 const OmniDialogScript = preload("res://addons/omni_button/prebuilt/dialog/core/omni_dialog.gd")
 const CHECK_DIALOG_MENU := "Check OmniButton dialog files"
-const MAKE_SCENE_MENU := "Make my own OmniButton scene..."
+const MAKE_SCENE_MENU := "Select OmniButton Scenes to Create Local Version"
 const SceneCopyDialog = preload("res://addons/omni_button/editor/omni_scene_copy_dialog.gd")
 ## project setting. turn it off for button only projects and the OmniDialog autoload goes away.
 const DIALOG_ENABLED_SETTING := "omni_button/dialog/enable_autoload"
@@ -160,7 +160,7 @@ func _check_dialog_files() -> void:
 	else:
 		print("OmniButton: %d dialog file(s) checked, no problems found." % results.size())
 
-## project > tools > make my own OmniButton scene: copies a prebuilt window or menu into your game.
+## project > tools > Select OmniButton Scenes to Create Local Version: copies a prebuilt window or menu into your game.
 func _open_scene_copy_dialog() -> void:
 	if _scene_copy_dialog == null:
 		_scene_copy_dialog = SceneCopyDialog.new()
