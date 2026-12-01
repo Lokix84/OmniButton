@@ -2,7 +2,7 @@
 
 *Part of OmniButton. New to the plugin? Start with [Getting started](../../GETTING_STARTED.md).*
 
-A title screen, a pause menu and an options screen, ready to drop into a game. They share the dialog windows' looks, so menus and dialogs always match, and the player's settings (volume, window mode, text speed) are saved and applied for you.
+A title screen, a pause menu, an options screen and a catalog screen (shops, bestiaries, boards), ready to drop into a game. They share the dialog windows' looks, so menus and dialogs always match, and the player's settings (volume, window mode, text speed) are saved and applied for you.
 
 To see them, open `demo/omni_menus_demo.tscn` and press F6: a tiny game with a title screen, play, Esc or the controller's Start button to pause, Options, and Quit to title.
 
@@ -83,6 +83,35 @@ They use the same scripts as the panel versions, so the signals, settings, input
 
 **Tuning** is on the `Stylizer` node in each scene (`OmniMenuStylizer`): title and item size, how far the text leans (`slant`), the width and height of each item (`item_size_px`), the sweep time, the delay between items, and the select pop. The bands are an `OmniMenuBands` node (`FULL` or `SPLIT` shape) and the item list an `OmniStaircaseContainer` (`step` sets the slant of the list). A menu's `animation_duration` of 0 turns all the motion off.
 
+## The catalog screen
+
+`omni_catalog_menu_stylized.tscn` (`OmniCatalogMenu`) is a full-screen "browse and do something" screen in the stylized style, for shops, crafting, bestiaries, quest boards and inventories: a big title with a small info line at the top right (money, materials), a row of tabs, a list of items on the left, and the picked item's details on the right (title, picture, text, a list of stats and action buttons). A picture behind it (`background`, like the location you're in) shows through the bands; `background_dim` sets how much the look's background covers it.
+
+It doesn't know what the items are: you feed it and react to its signals.
+
+```gdscript
+var shop: OmniCatalogMenu = $Shop
+shop.set_tabs(["Buy", "Sell"])
+shop.set_items([{"id": "potion", "text": "Potion  -  20"}, {"id": "elixir", "text": "Elixir  -  300", "disabled": true}])
+shop.set_info("Money: 240")
+shop.item_selected.connect(func(item):
+	shop.show_details({"title": "Potion", "text": "Heals [b]50 HP[/b].", "stats": [["Price", 20], ["Owned", 3]],
+		"actions": [{"id": "buy", "text": "Buy"}]}))
+shop.action_pressed.connect(func(action, item): print(action, " ", item))
+shop.tab_changed.connect(func(tab): shop.set_items(items_for(tab)))
+shop.open()
+```
+
+- **Items** are `{"id", "text", "disabled", "icon"}` (or plain text, whose id is the text in snake case). `icon` is a small marker at the right end of the item, like a check on finished ones. Disabled ones are greyed out but can still be picked, so the details can say why. `set_items` keeps the picked item when it's still in the list, otherwise picks the first; no items shows `empty_text`.
+- **Details** are `{"title", "text", "image", "stats", "content", "actions"}`, all optional. `text` takes BBCode, `stats` is a list of `[label, value]` pairs, `content` is a Control of your own that goes under the stats (pickers, a preview), and each action is `{"id", "text", "disabled"}`.
+- **Footer buttons:** `set_footer_buttons([{"id": "training", "text": "Training Ground"}])` adds buttons before **Back**; they send `footer_pressed(id)`.
+- **Levels:** for a screen that goes deeper (acts, then their episodes), turn off `close_on_cancel` and connect `canceled`: **Back** and cancel then send it instead of closing, so you can step back up and call `close()` at the top.
+- **Signals:** `item_selected(item)` (moved onto or clicked: show its details), `item_pressed(item)`, `action_pressed(action, item)`, `tab_changed(tab)`, `footer_pressed(button)`, and `closed` from **Back** or cancel.
+- **All at once:** `configure({"title", "tabs", "items", "info", "empty_text", "background"})`, or `configure_from_file("res://shop.json")` with the same keys.
+- **Controls:** up and down move through the list (the details follow), confirm on an item jumps to its first action, the shoulder buttons (or Q and E) switch tabs, cancel or **Back** closes it.
+
+Its `Stylizer` styles the list like the other stylized menus' items and draws the list and details as slanted plates (`more_plates`).
+
 ## Settings
 
 The built-in settings:
@@ -157,7 +186,7 @@ The menus use the same look files as the dialog windows ([`../style/README.md`](
 - `OmniMenuTitle` (a Label type variation): the big title on the title and pause menus.
 - `HSlider` styles (`slider`, `grabber_area`, `grabber_area_highlight`): the options screen's sliders.
 
-To change a menu's layout, make your own copy with **Project > Tools > Select OmniButton Scenes to Create Local Version** (inherited or standalone, saved outside `addons/`). For the options screen it also points **Project Settings > omni_button/menus/options_scene** at the copy; the title and pause menus have no setting, so drop your copy into your own scene. Add, rename or hide items in `%Items`: each button's node name is its id (`QuitToTitle` → `quit_to_title`) in the `item_pressed` signal.
+To change a menu's layout, make your own copy with **Project > Tools > OmniButton - Make Local Copies** (inherited or standalone, saved outside `addons/`). For the options screen it also points **Project Settings > omni_button/menus/options_scene** at the copy; the title and pause menus have no setting, so drop your copy into your own scene. Add, rename or hide items in `%Items`: each button's node name is its id (`QuitToTitle` → `quit_to_title`) in the `item_pressed` signal.
 
 To add an item from code instead, use `add_item`. It copies the menu's first item, so it matches the others, the stylized menus included:
 
@@ -179,8 +208,8 @@ Optional. It loads and applies the settings on the first frame (so volumes are r
 ```
 menus/
 ├── screens/   omni_title_menu.tscn, omni_pause_menu.tscn, omni_options_menu.tscn,
-│             and each one's *_stylized.tscn version
-├── core/      OmniMenu (base), the three menus' scripts, OmniSettings, OmniMenus autoload,
+│             each one's *_stylized.tscn version, and omni_catalog_menu_stylized.tscn
+├── core/      OmniMenu (base), the three menus' scripts, OmniCatalogMenu, OmniSettings, OmniMenus autoload,
 │             OmniMenuStylizer, OmniMenuBands, OmniStaircaseContainer (the stylized versions)
 ├── demo/      omni_menus_demo.tscn
 └── dev/       automated tests (left out of downloads)

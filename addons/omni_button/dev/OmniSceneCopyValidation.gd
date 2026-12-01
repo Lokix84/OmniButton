@@ -45,6 +45,19 @@ func _run() -> void:
 	# using it points the setting at the copy
 	var used := OmniSceneCopy.make("popup", OUT + "used_popup.tscn", OmniSceneCopy.INHERITED, true)
 	_check(used.error == OK and ProjectSettings.get_setting("omni_button/dialog/popup_scene") == OUT + "used_popup.tscn", "use_it points the popup setting at the copy")
+	# make_all copies everything into one folder, uses the panel options screen (the game's is a
+	# panel one), and skips what's already there
+	var all := OmniSceneCopy.make_all(OUT + "all", OmniSceneCopy.INHERITED, true)
+	_check(all.error == OK and all.made.size() == OmniSceneCopy.SCENES.size() and all.skipped.is_empty(), "make_all makes every scene: " + str(all.message))
+	_check(ProjectSettings.get_setting("omni_button/dialog/toast_scene") == OUT + "all/my_toast.tscn" and ProjectSettings.get_setting("omni_button/menus/options_scene") == OUT + "all/my_options.tscn", "make_all points the settings at the copies")
+	var again := OmniSceneCopy.make_all(OUT + "all", OmniSceneCopy.STANDALONE, true)
+	_check(again.error == OK and again.made.is_empty() and again.skipped.size() == OmniSceneCopy.SCENES.size(), "make_all again skips every file already there")
+	# with a stylized options screen in use, the stylized copy becomes the game's
+	ProjectSettings.set_setting("omni_button/menus/options_scene", OmniSceneCopy.SCENES["options_stylized"][1])
+	var styl := OmniSceneCopy.make_all(OUT + "styl", OmniSceneCopy.STANDALONE, true)
+	_check(styl.error == OK and ProjectSettings.get_setting("omni_button/menus/options_scene") == OUT + "styl/my_options_stylized.tscn", "make_all keeps a stylized options screen stylized")
+	_check(OmniSceneCopy.make_all("res://addons/nope").failed.size() == 1, "make_all stops at a bad folder")
+
 	# refusals
 	_check(OmniSceneCopy.make("popup", OUT + "used_popup.tscn").error == ERR_ALREADY_EXISTS, "won't overwrite a file")
 	_check(OmniSceneCopy.make("popup", "res://addons/x.tscn").error == ERR_INVALID_PARAMETER, "won't save inside addons/")
@@ -68,6 +81,8 @@ func _remove_dir(path: String) -> void:
 	var dir := DirAccess.open(path)
 	if dir == null:
 		return
+	for sub in dir.get_directories():
+		_remove_dir(path.path_join(sub))
 	for f in dir.get_files():
 		dir.remove(f)
 	DirAccess.remove_absolute(path)

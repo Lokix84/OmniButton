@@ -32,6 +32,7 @@ func _run() -> void:
 	await _check_add_item()
 	await _check_autoload()
 	await _check_stylized()
+	await _check_catalog()
 	await _check_demo()
 	await _check_settings_file()
 	await _check_save_guard()
@@ -444,6 +445,84 @@ func _check_stylized() -> void:
 	forced.style_items = true
 	_check(not forced.style_items, "stylized pause: turning style_items on afterwards bounces back off")
 	forced.queue_free()
+	await _frames(1)
+
+## the catalog screen: fed tabs, items and details, picking, actions, tabs from the shoulder buttons.
+func _check_catalog() -> void:
+	var cat: OmniCatalogMenu = load(M + "screens/omni_catalog_menu_stylized.tscn").instantiate()
+	cat.animation_duration = 0.0
+	root.add_child(cat)
+	await _frames(1)
+	var picked: Array = []
+	var tabs_seen: Array = []
+	var actions: Array = []
+	cat.item_selected.connect(func(item): picked.append(item))
+	cat.tab_changed.connect(func(tab): tabs_seen.append(tab))
+	cat.action_pressed.connect(func(action, item): actions.append([action, item]))
+	cat.configure({"title": "Shop", "info": "Money: 10", "tabs": ["Buy", {"id": "sell", "text": "Sell it"}],
+		"items": [{"id": "potion", "text": "Potion"}, {"id": "ether", "text": "Ether", "disabled": true}, "Iron Ore"]})
+	cat.open()
+	await _frames(3)
+	var look := cat.get_dialog_theme()
+	_check(cat.title_label.text == "Shop" and cat.info_label.text == "Money: 10" and cat.tabs.get_tabs().size() == 2, "catalog: configure sets the title, info and tabs")
+	_check(cat.get_stylized_items().size() == 3 and cat.get_item_button(&"iron_ore") != null and cat.get_item_button(&"ether").disabled, "catalog: items from dictionaries and plain text, with ids and disabled")
+	_check(picked == [&"potion"] and cat.get_selected_item() == &"potion" and root.gui_get_focus_owner() == cat.get_item_button(&"potion"), "catalog: the first item is picked and focused")
+	var potion := cat.get_item_button(&"potion")
+	var iron := cat.get_item_button(&"iron_ore")
+	_check(iron.panel_style_box is StyleBoxEmpty and (iron.panel_focus_style_box as StyleBoxFlat).bg_color == look.accent_color, "catalog: the stylizer styles the list items")
+	cat.show_details({"title": "Potion", "text": "Heals [b]50[/b].", "stats": [["Price", 20], ["Owned", 1]], "actions": [{"id": "buy", "text": "Buy"}, {"id": "gift", "text": "Gift", "disabled": true}]})
+	_check(cat.details_title.text == "Potion" and cat.details_stats.get_child_count() == 4 and cat.actions_box.get_child_count() == 2, "catalog: show_details fills the title, stats and actions")
+	_action(&"ui_down")
+	await _frames(2)
+	_check(cat.get_selected_item() == &"ether", "catalog: moving down picks the next item (greyed out ones can still be looked at)")
+	potion.grab_focus()
+	await _frames(1)
+	potion.pressed.emit()
+	await _frames(2)
+	var buy := cat.actions_box.get_child(0) as OmniButton
+	_check(root.gui_get_focus_owner() == buy, "catalog: confirming an item goes to its first action")
+	_check(not (potion.panel_style_box is StyleBoxEmpty) and cat.get_item_button(&"ether").panel_style_box is StyleBoxEmpty, "catalog: the picked item keeps a mark while focus is on its actions")
+	buy.pressed.emit()
+	_check(actions == [[&"buy", &"potion"]], "catalog: an action sends its id and the picked item")
+	cat.show_details({"title": "Potion", "actions": [{"id": "buy", "text": "Buy"}]})
+	await _frames(1)
+	_check(root.gui_get_focus_owner() == cat.actions_box.get_child(0) and cat.actions_box.get_child(0) != buy, "catalog: new details keep focus on the action you were on")
+	_joy(JOY_BUTTON_RIGHT_SHOULDER)
+	await _frames(2)
+	_check(cat.get_current_tab() == &"sell" and tabs_seen == [&"sell"], "catalog: the shoulder button switches tabs")
+	cat.set_items([{"id": "potion", "text": "Potion x2"}])
+	_check(cat.get_selected_item() == &"potion" and cat.get_stylized_items().size() == 1, "catalog: new items keep the picked one when it's still there")
+	cat.set_items([])
+	await _frames(1)
+	_check(cat.empty_label.visible and cat.get_selected_item() == &"" and not cat.actions_box.visible, "catalog: no items shows the empty text and clears the details")
+	var img := Image.create(4, 4, false, Image.FORMAT_RGB8)
+	cat.background = ImageTexture.create_from_image(img)
+	_check(cat.art.visible and is_equal_approx(cat.bands.background_opacity, cat.background_dim), "catalog: a background shows through the bands")
+	var footer_hits: Array = []
+	cat.footer_pressed.connect(func(id): footer_hits.append(id))
+	cat.set_footer_buttons(["Training Ground"])
+	var footer_btn := cat.back_button.get_parent().get_child(cat.back_button.get_index() - 1) as OmniButton
+	footer_btn.pressed.emit()
+	_check(footer_btn.text == "Training Ground" and footer_hits == [&"training_ground"], "catalog: footer buttons go before Back and send their id")
+	cat.set_items([{"id": "a", "text": "A", "icon": cat.background}])
+	_check(cat.get_item_icon(&"a") == cat.background and cat.get_item_button(&"a").icon_texture == null, "catalog: items can have a marker icon at the right end")
+	var extra := Label.new()
+	cat.show_details({"title": "A", "content": extra})
+	_check(extra.get_parent() == cat.details_box, "catalog: details can hold a control of your own")
+	cat.show_details({"title": "A"})
+	await _frames(1)
+	_check(not is_instance_valid(extra), "catalog: it's freed when the details change")
+	var backs := [0]
+	cat.close_on_cancel = false
+	cat.canceled.connect(func(): backs[0] += 1)
+	cat.back_button.pressed.emit()
+	await _frames(2)
+	_check(cat.is_open() and backs[0] == 1, "catalog: with close_on_cancel off, Back sends canceled and stays open")
+	cat.close_on_cancel = true
+	cat.back_button.pressed.emit()
+	await _frames(2)
+	_check(not cat.is_open(), "catalog: Back closes it")
+	cat.queue_free()
 	await _frames(1)
 
 func _check_autoload() -> void:

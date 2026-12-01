@@ -26,6 +26,12 @@ enum Shape {
 	set(value):
 		accent_color = value
 		queue_redraw()
+## how much of the solid background (FULL shape) gets drawn. turn it down to let a picture behind
+## the bands show through, like the catalog screen's location art.
+@export_range(0.0, 1.0, 0.01) var background_opacity := 1.0:
+	set(value):
+		background_opacity = value
+		queue_redraw()
 ## how far the bands have swept in. 0 is gone, 1 is in place.
 @export_range(0.0, 1.0, 0.01) var progress := 1.0:
 	set(value):
@@ -46,7 +52,7 @@ func _draw() -> void:
 	match shape:
 		Shape.FULL:
 			var bg := background_color
-			bg.a *= t
+			bg.a *= t * background_opacity
 			draw_rect(Rect2(Vector2.ZERO, size), bg)
 			var off := -(1.0 - t) * w * 1.3
 			# a darker band behind, a wide main band, and a thin accent stripe along its edge.

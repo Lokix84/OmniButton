@@ -2,7 +2,7 @@
 class_name OmniSceneCopy
 extends RefCounted
 ## makes your own copy of a prebuilt window or menu scene, outside [code]addons/[/code], and
-## points the game at it. used by [b]Project > Tools > Select OmniButton Scenes to Create Local Version[/b], but works
+## points the game at it. used by [b]Project > Tools > OmniButton - Make Local Copies[/b], but works
 ## from code too:
 ## [codeblock]
 ## var result := OmniSceneCopy.make("popup", "res://ui/my_popup.tscn", OmniSceneCopy.INHERITED, true)
@@ -28,6 +28,7 @@ const SCENES := {
 	"pause_stylized": ["Pause menu (stylized)", "res://addons/omni_button/prebuilt/menus/screens/omni_pause_menu_stylized.tscn", ""],
 	"title": ["Title menu (panel)", "res://addons/omni_button/prebuilt/menus/screens/omni_title_menu.tscn", ""],
 	"title_stylized": ["Title menu (stylized)", "res://addons/omni_button/prebuilt/menus/screens/omni_title_menu_stylized.tscn", ""],
+	"catalog_stylized": ["Catalog screen (stylized: shops, bestiaries, boards)", "res://addons/omni_button/prebuilt/menus/screens/omni_catalog_menu_stylized.tscn", ""],
 }
 
 ## the file name a copy gets unless you pick one: popup -> my_popup.tscn.
@@ -70,6 +71,69 @@ static func make(key: String, target: String, kind: int = INHERITED, use_it: boo
 	elif not has_setting(key):
 		message += " place it in your own scene to use it."
 	return {"error": OK, "message": message}
+
+## copies every prebuilt scene into [param folder] at once (my_popup.tscn, my_toast.tscn, ...).
+## files already there are left alone and skipped. with [param use_it] on, the dialog windows and
+## the options screen settings point at the copies. both options screens get copied but only one
+## can be the game's: the stylized copy if the game uses a stylized options screen now, otherwise
+## the panel one. returns {error, made, skipped, failed, message}.
+static func make_all(folder: String, kind: int = INHERITED, use_it: bool = true) -> Dictionary:
+	folder = folder.strip_edges().trim_suffix("/") + "/"
+	var options_key := "options_stylized" if _uses_stylized_options() else "options"
+	var made: PackedStringArray = []
+	var skipped: PackedStringArray = []
+	var failed: PackedStringArray = []
+	var lines: PackedStringArray = []
+	for key in SCENES:
+		var target := folder + default_file_name(key)
+		if FileAccess.file_exists(target):
+			skipped.append(target)
+			lines.append("skipped %s, it's already there." % target)
+			continue
+		var result := make(key, target, kind, false)
+		if result.error != OK:
+			failed.append(target)
+			lines.append(str(result.message))
+			if result.error == ERR_INVALID_PARAMETER:
+				break # a bad folder fails every one the same way
+			continue
+		made.append(target)
+		lines.append(str(result.message))
+	# point the settings at the copies (new or already there), one save at the end
+	var used: PackedStringArray = []
+	if use_it and failed.is_empty():
+		for key in SCENES:
+			if not has_setting(key) or (key.begins_with("options") and key != options_key):
+				continue
+			var target := folder + default_file_name(key)
+			if FileAccess.file_exists(target):
+				ProjectSettings.set_setting(SCENES[key][2], target)
+				used.append(SCENES[key][2].get_file())
+		if not used.is_empty() and ProjectSettings.save() != OK:
+			failed.append("project.godot")
+			lines.append("could not save the project settings.")
+		elif not used.is_empty():
+			lines.append("the game uses them now (%s)." % ", ".join(used))
+	var summary := "made %d, skipped %d, failed %d in %s." % [made.size(), skipped.size(), failed.size(), folder]
+	lines.insert(0, summary)
+	return {"error": OK if failed.is_empty() else FAILED, "made": made, "skipped": skipped, "failed": failed, "message": "\n".join(lines)}
+
+## true when the options screen the game uses now is a stylized one (it has a Stylizer).
+static func _uses_stylized_options() -> bool:
+	var path := str(ProjectSettings.get_setting("omni_button/menus/options_scene", ""))
+	if path == "" or not ResourceLoader.exists(path):
+		return false
+	var scene := load(path) as PackedScene
+	var root := scene.instantiate() if scene else null
+	if root == null:
+		return false
+	var found := false
+	for node in root.find_children("*", "", true, false):
+		if node is OmniMenuStylizer:
+			found = true
+			break
+	root.free()
+	return found
 
 ## a tiny scene that just inherits the prebuilt one, so nothing of the plugin's is copied into it.
 static func _write_inherited(scene: PackedScene, source: String, target: String) -> Error:

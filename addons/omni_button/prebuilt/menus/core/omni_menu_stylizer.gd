@@ -1,8 +1,8 @@
 @tool
 class_name OmniMenuStylizer
 extends Node
-## makes a menu into the full screen stylized version. put it as a child of an [OmniMenu] or
-## [OmniOptionsMenu] scene. it colors [member bands] with the look's [b]Stylized Menus[/b] colors, sets
+## makes a menu into the full screen stylized version. put it as a child of an [OmniMenu],
+## [OmniOptionsMenu] or [OmniCatalogMenu] scene. it colors [member bands] with the look's [b]Stylized Menus[/b] colors, sets
 ## the title and items in a bold slanted font, puts a slanted [member OmniDialogTheme.accent_color]
 ## shape behind the selected item, and plays the entrance where the bands sweep in and the items pop
 ## in one after another. the menu itself (items, signals, input, pausing) works exactly the same.
@@ -13,6 +13,8 @@ extends Node
 @export var title_label: Label
 ## the panel to draw as a dark slanted plate (the options screen). optional.
 @export var plate_panel: PanelContainer
+## more panels drawn as plates, like the catalog screen's list and details. optional.
+@export var more_plates: Array[PanelContainer] = []
 
 @export_group("Type")
 ## size of the title text.
@@ -57,7 +59,7 @@ func _ready() -> void:
 	_overlay.closing.connect(_on_closing)
 	for b in _items():
 		_hook_item(b)
-	if _overlay is OmniMenu:
+	if _overlay.has_signal(&"item_added"):
 		_overlay.item_added.connect(func(b: OmniButton):
 			var t := _overlay.get_dialog_theme()
 			if t != null:
@@ -93,7 +95,9 @@ func _apply_look_now() -> void:
 		title_label.add_theme_color_override("font_shadow_color", Color(t.accent_color, 0.9))
 		title_label.add_theme_constant_override("shadow_offset_x", 5)
 		title_label.add_theme_constant_override("shadow_offset_y", 5)
-	if plate_panel != null:
+	for p in [plate_panel] + more_plates:
+		if p == null:
+			continue
 		var plate := StyleBoxFlat.new()
 		plate.bg_color = Color(t.menu_background_color, 0.94)
 		plate.border_width_left = 8
@@ -101,7 +105,7 @@ func _apply_look_now() -> void:
 		plate.skew = Vector2(slant * 0.25, 0)
 		plate.set_content_margin_all(26)
 		plate.content_margin_left = 40
-		plate_panel.add_theme_stylebox_override("panel", plate)
+		p.add_theme_stylebox_override("panel", plate)
 	for b in _items():
 		_style_item(b, t)
 
@@ -193,4 +197,7 @@ func _motion() -> float:
 func _items() -> Array[OmniButton]:
 	if _overlay is OmniMenu and not (_overlay as OmniMenu).style_items:
 		return (_overlay as OmniMenu).get_items()
+	# other screens (the catalog) hand over the buttons to style themselves.
+	if _overlay != null and _overlay.has_method(&"get_stylized_items"):
+		return _overlay.get_stylized_items()
 	return []

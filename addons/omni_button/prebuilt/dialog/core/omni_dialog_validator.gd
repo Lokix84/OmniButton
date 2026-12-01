@@ -9,8 +9,8 @@ class_name OmniDialogValidator
 ## var problems := OmniDialogValidator.check_file("res://story/chapter1.json")
 ## print(OmniDialogValidator.format_report("res://story/chapter1.json", problems))
 ## [/codeblock]
-## in the editor, [b]Project > Tools > Check OmniButton dialog files[/b] checks every dialog file in
-## the project and prints the report to the output panel.
+## in the editor, [b]Project > Tools > OmniButton - Check Dialog Files[/b] checks every dialog file in
+## a folder you pick and shows the report in its popup and the output panel.
 ## each problem is a Dictionary: [code]{ "severity": "error" or "warning", "entry": String,
 ## "line": int (starts at 1, 0 for the entry itself), "message": String }[/code]. errors break the
 ## dialog, warnings are probably mistakes but could be on purpose.

@@ -198,7 +198,7 @@ While a story entry plays, the dialogue box and narration show a **Hold to skip 
 
 A typo in a dialog file doesn't stop the game; the line just behaves wrongly. To find mistakes before playing:
 
-- **In the editor:** **Project > Tools > Check OmniButton dialog files** checks every dialog file in the project and prints a report to the Output panel.
+- **In the editor:** **Project > Tools > OmniButton - Check Dialog Files** opens a popup where you pick a folder (`res://` for the whole project); **Check** checks every dialog file in it and its subfolders, and shows the report in the popup and the Output panel.
 - **From code:** `OmniDialog.check_file("res://story/chapter1.json")` prints the report and returns the problems. `OmniDialogValidator.check_file(path)` does the same without the autoload.
 
 It reports:
@@ -251,7 +251,7 @@ Each problem says which entry and line it's on, for example `gate, line 4`.
 
 3. **Shape.**
    - Edit a scene in `parts/` to change every button or toast, such as size or padding.
-   - To rearrange one window, use **Project > Tools > Select OmniButton Scenes to Create Local Version**. Pick the window, **Inherited** (saves only what you change and keeps up with plugin updates) or **Standalone** (a full copy you can change completely) and a folder outside `addons/`. It makes the scene, points **Project Settings > omni_button/dialog/popup_scene** (or `toast_scene`, `dialogue_scene`, `narration_scene`) at it and opens it. Keep the root's script and the nodes it looks for (title, message, buttons, body); hide the ones you don't want rather than deleting them.
+   - To rearrange one window, use **Project > Tools > OmniButton - Make Local Copies**. Pick the window, **Inherited** (saves only what you change and keeps up with plugin updates) or **Standalone** (a full copy you can change completely) and a folder outside `addons/`. It makes the scene, points **Project Settings > omni_button/dialog/popup_scene** (or `toast_scene`, `dialogue_scene`, `narration_scene`) at it and opens it. Keep the root's script and the nodes it looks for (title, message, buttons, body); hide the ones you don't want rather than deleting them. **Copy all files in this folder** copies every window and menu at once as `my_<name>.tscn`, skipping files already there; with **Use it in the game** ticked it points every setting at the copies (the options screen setting gets the stylized copy if the game uses a stylized one now). From code: `OmniSceneCopy.make_all("res://ui/")`.
    - To make a new kind of window (shop, inventory, pause screen), inherit `core/overlay/omni_overlay.tscn` and put your controls under `Root/Panel/Content`. `OverlayA` and `OverlayB` in the demo scene show how.
 
 ## How the windows behave

@@ -8,8 +8,9 @@ const EDITOR_POLL_GROUP := &"_omni_button_editor_poll"
 const DIALOG_AUTOLOAD := "OmniDialog"
 const DIALOG_AUTOLOAD_PATH := "res://addons/omni_button/prebuilt/dialog/core/omni_dialog.gd"
 const OmniDialogScript = preload("res://addons/omni_button/prebuilt/dialog/core/omni_dialog.gd")
-const CHECK_DIALOG_MENU := "Check OmniButton dialog files"
-const MAKE_SCENE_MENU := "Select OmniButton Scenes to Create Local Version"
+const CHECK_DIALOG_MENU := "OmniButton - Check Dialog Files"
+const CheckDialog = preload("res://addons/omni_button/editor/omni_dialog_check_dialog.gd")
+const MAKE_SCENE_MENU := "OmniButton - Make Local Copies"
 const SceneCopyDialog = preload("res://addons/omni_button/editor/omni_scene_copy_dialog.gd")
 ## project setting. turn it off for button only projects and the OmniDialog autoload goes away.
 const DIALOG_ENABLED_SETTING := "omni_button/dialog/enable_autoload"
@@ -26,6 +27,7 @@ const AUTOLOADS := [
 var _omni_button_inspector: EditorInspectorPlugin
 var _sync_queued := false
 var _scene_copy_dialog: ConfirmationDialog
+var _check_dialog: ConfirmationDialog
 
 ## editor syncing runs off events. every inspector edit, undo/redo and signal (dis)connect goes
 ## through the editor's undo/redo history, so we only recheck buttons when that history changes
@@ -141,26 +143,15 @@ func _sync_buttons() -> void:
 		if is_instance_valid(node) and node.is_inside_tree():
 			node.call("_editor_poll")
 
-## project > tools > check OmniButton dialog files: checks every dialog json file in the project and
-## prints the report to the output panel.
+## project > tools > OmniButton - Check Dialog Files: pick a folder and check every dialog json file
+## in it. the report shows in the popup and the output panel.
 func _check_dialog_files() -> void:
-	OmniDialogFile.clear_cache()
-	var results := OmniDialogValidator.check_folder("res://")
-	if results.is_empty():
-		print("OmniButton: no dialog files found in the project.")
-		return
-	var total := 0
-	for path in results:
-		var problems: Array[Dictionary] = []
-		problems.assign(results[path])
-		total += problems.size()
-		print(OmniDialogValidator.format_report(path, problems))
-	if total > 0:
-		push_warning("OmniButton: %d problem(s) in dialog files; see the Output panel." % total)
-	else:
-		print("OmniButton: %d dialog file(s) checked, no problems found." % results.size())
+	if _check_dialog == null:
+		_check_dialog = CheckDialog.new()
+		EditorInterface.get_base_control().add_child(_check_dialog)
+	_check_dialog.popup_centered()
 
-## project > tools > Select OmniButton Scenes to Create Local Version: copies a prebuilt window or menu into your game.
+## project > tools > OmniButton - Make Local Copies: copies a prebuilt window or menu into your game.
 func _open_scene_copy_dialog() -> void:
 	if _scene_copy_dialog == null:
 		_scene_copy_dialog = SceneCopyDialog.new()
@@ -174,6 +165,9 @@ func _exit_tree() -> void:
 	if _scene_copy_dialog != null:
 		_scene_copy_dialog.queue_free()
 		_scene_copy_dialog = null
+	if _check_dialog != null:
+		_check_dialog.queue_free()
+		_check_dialog = null
 	if ProjectSettings.settings_changed.is_connected(_sync_autoloads):
 		ProjectSettings.settings_changed.disconnect(_sync_autoloads)
 	var undo_redo := get_undo_redo()

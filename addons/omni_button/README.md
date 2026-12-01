@@ -14,7 +14,7 @@ Dialog windows (popups, toasts, dialogue box, narration) built on OmniButton shi
 
 The look of the dialog windows and menus (a palette of colors, a shape and a font, plus ready-made shapes to drop in) is in `prebuilt/style/`; see [prebuilt/style/README.md](prebuilt/style/README.md).
 
-A title screen, pause menu and options screen (with saved player settings) built on the dialog windows ship in `prebuilt/menus/`; see [prebuilt/menus/README.md](prebuilt/menus/README.md).
+A title screen, pause menu, options screen (with saved player settings) and a catalog screen for shops and bestiaries, built on the dialog windows ship in `prebuilt/menus/`; see [prebuilt/menus/README.md](prebuilt/menus/README.md).
 
 Downloads from GitHub or the Asset Library leave out the `dev/` folders (`dev/` and each `prebuilt/*/dev/`: tests, benchmark, snapshot and the doc generator; see `.gitattributes` in the repository). They're only needed to develop the plugin.
 
@@ -53,7 +53,7 @@ Each event runs in this order: the signal is emitted (connected handlers run onc
 ```
 omni_button/
 ├── plugin.cfg, omni_button_plugin.gd   the editor plugin (registers the node, settings, autoload)
-├── editor/                              editor tools: Select OmniButton Scenes to Create Local Version (OmniSceneCopy)
+├── editor/                              editor tools: the scene copy and dialog file check popups
 ├── omni_button.gd                       OmniButton, the node you use
 ├── core/                                what the button is made of (you don't need to open these)
 │   ├── omni_button_*.gd                 helper modules, described below
@@ -63,7 +63,7 @@ omni_button/
 ├── prebuilt/cursor/                     controller cursor for menus (a companion), with its own README
 ├── prebuilt/dialog/                     the dialog system, with its own README
 ├── prebuilt/style/                      looks for the dialogs and menus (palette + shape) and shape pieces, with its own README
-├── prebuilt/menus/                      title, pause and options menus + player settings, with their own README
+├── prebuilt/menus/                      title, pause, options and catalog screens + player settings, with their own README
 └── dev/                                 tests and tools, left out of downloads
 ```
 

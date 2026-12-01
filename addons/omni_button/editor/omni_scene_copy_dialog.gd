@@ -1,6 +1,6 @@
 @tool
 extends ConfirmationDialog
-## project > tools > Select OmniButton Scenes to Create Local Version: pick a window or menu, how to copy it and where,
+## project > tools > OmniButton - Make Local Copies: pick a window or menu, how to copy it and where,
 ## and it makes the copy, points the game at it and opens it.
 
 const Copy := preload("res://addons/omni_button/editor/omni_scene_copy.gd")
@@ -15,7 +15,7 @@ var _folder_dialog: EditorFileDialog
 var _keys: Array = []
 
 func _init() -> void:
-	title = "Select OmniButton Scenes to Create Local Version"
+	title = "OmniButton - Make Local Copies"
 	ok_button_text = "Make it"
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 8)
@@ -65,6 +65,8 @@ func _init() -> void:
 	add_child(_folder_dialog)
 
 	confirmed.connect(_make)
+	add_button("Copy all files in this folder", false, "make_all")
+	custom_action.connect(func(action: StringName): if action == &"make_all": _make_all())
 	_refresh()
 
 func _row(box: VBoxContainer, label_text: String, control: Control) -> void:
@@ -101,16 +103,30 @@ func _make() -> void:
 	var result := Copy.make(key, target, _kind_pick.get_selected_id(), _use_it.button_pressed and not _use_it.disabled)
 	if result.error != OK:
 		push_error("OmniButton: " + str(result.message))
-		var oops := AcceptDialog.new()
-		oops.title = "Couldn't make it"
-		oops.dialog_text = str(result.message)
-		oops.confirmed.connect(oops.queue_free)
-		oops.canceled.connect(oops.queue_free)
-		EditorInterface.get_base_control().add_child(oops)
-		oops.popup_centered()
+		_tell("Couldn't make it", str(result.message))
 		return
 	print("OmniButton: " + str(result.message))
-	var fs := EditorInterface.get_resource_filesystem()
-	fs.update_file(target)
-	fs.scan()
+	_rescan()
 	EditorInterface.open_scene_from_path(target)
+
+## "copy all files in this folder": every window and menu as my_<name>.tscn, skipping files already there.
+func _make_all() -> void:
+	hide()
+	var result := Copy.make_all(_folder.text, _kind_pick.get_selected_id(), _use_it.button_pressed)
+	print("OmniButton: " + str(result.message))
+	if result.error != OK:
+		push_error("OmniButton: some scenes couldn't be made, see the Output panel.")
+	_rescan()
+	_tell("Made all" if result.error == OK else "Some couldn't be made", str(result.message))
+
+func _rescan() -> void:
+	EditorInterface.get_resource_filesystem().scan()
+
+func _tell(heading: String, text: String) -> void:
+	var note := AcceptDialog.new()
+	note.title = heading
+	note.dialog_text = text
+	note.confirmed.connect(note.queue_free)
+	note.canceled.connect(note.queue_free)
+	EditorInterface.get_base_control().add_child(note)
+	note.popup_centered()
