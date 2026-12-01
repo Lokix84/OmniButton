@@ -14,6 +14,8 @@ const MAKE_SCENE_MENU := "OmniButton - Make Local Copies"
 const SceneCopyDialog = preload("res://addons/omni_button/editor/omni_scene_copy_dialog.gd")
 const MAKE_LOOK_MENU := "OmniButton - Make Local Look"
 const LookCopyDialog = preload("res://addons/omni_button/editor/omni_look_copy_dialog.gd")
+const APPLY_LOOK_MENU := "OmniButton - Apply Look"
+const LookApplyDialog = preload("res://addons/omni_button/editor/omni_look_apply_dialog.gd")
 ## project setting. turn it off for button only projects and the OmniDialog autoload goes away.
 const DIALOG_ENABLED_SETTING := "omni_button/dialog/enable_autoload"
 const MENUS_AUTOLOAD := "OmniMenus"
@@ -31,6 +33,7 @@ var _sync_queued := false
 var _scene_copy_dialog: ConfirmationDialog
 var _check_dialog: ConfirmationDialog
 var _look_copy_dialog: ConfirmationDialog
+var _look_apply_dialog: ConfirmationDialog
 
 ## editor syncing runs off events. every inspector edit, undo/redo and signal (dis)connect goes
 ## through the editor's undo/redo history, so we only recheck buttons when that history changes
@@ -116,6 +119,7 @@ func _enter_tree() -> void:
 	add_tool_menu_item(CHECK_DIALOG_MENU, _check_dialog_files)
 	add_tool_menu_item(MAKE_SCENE_MENU, _open_scene_copy_dialog)
 	add_tool_menu_item(MAKE_LOOK_MENU, _open_look_copy_dialog)
+	add_tool_menu_item(APPLY_LOOK_MENU, _open_look_apply_dialog)
 	add_custom_type("OmniButton", "Control", preload("res://addons/omni_button/omni_button.gd"), preload("res://addons/omni_button/OmniButtonGDV1.png"))
 	_omni_button_inspector = OmniButtonInspector.new()
 	add_inspector_plugin(_omni_button_inspector)
@@ -171,10 +175,22 @@ func _open_look_copy_dialog() -> void:
 	_look_copy_dialog.reset_size()
 	_look_copy_dialog.popup_centered(Vector2i(560, 0) * EditorInterface.get_editor_scale())
 
+## project > tools > OmniButton - Apply Look: set one look on many of your scenes at once.
+func _open_look_apply_dialog() -> void:
+	if _look_apply_dialog == null:
+		_look_apply_dialog = LookApplyDialog.new()
+		EditorInterface.get_base_control().add_child(_look_apply_dialog)
+	_look_apply_dialog.reset_size()
+	_look_apply_dialog.popup_centered(Vector2i(600, 0) * EditorInterface.get_editor_scale())
+
 func _exit_tree() -> void:
 	remove_tool_menu_item(CHECK_DIALOG_MENU)
 	remove_tool_menu_item(MAKE_SCENE_MENU)
 	remove_tool_menu_item(MAKE_LOOK_MENU)
+	remove_tool_menu_item(APPLY_LOOK_MENU)
+	if _look_apply_dialog != null:
+		_look_apply_dialog.queue_free()
+		_look_apply_dialog = null
 	if _look_copy_dialog != null:
 		_look_copy_dialog.queue_free()
 		_look_copy_dialog = null

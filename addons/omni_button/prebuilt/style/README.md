@@ -75,6 +75,8 @@ A window uses the first of these it finds:
 2. **The autoload's look, set from code:** `OmniDialog.set_dialog_theme(load("res://my_look.tres"))` switches every window the `OmniDialog` autoload shows, while the game runs. Pass `null` to go back to the project's look.
 3. **The project's look:** **Project Settings > omni_button/dialog/theme**. Point it at your file and every window and menu in the game uses it. This is the usual choice.
 
+**Switching many windows at once:** use **Project > Tools > OmniButton - Apply Look**. Pick a look and a folder; it lists every window and menu in your scenes there (`addons/` left out), with the ones that set their own look already ticked. **Apply** sets the look on the ticked ones, so each still has its own look slot, you just don't have to change them one by one. Pick **(none, use the project look)** to clear them. It only rewrites their `dialog_theme` lines, nothing else in the scenes. Scenes open in the editor get reloaded, so save them first. From code: `OmniLookApply.apply(OmniLookApply.find("res://ui/"), "res://ui/my_look.tres")`.
+
 The file must be an `OmniDialogTheme` (its script is `style/omni_dialog_theme.gd`); duplicating a shipped look takes care of that. If the Project Setting points at something else, an error is printed and the modern look is used. If it points at a file that was moved or deleted, the plugin resets it to the modern look the next time the editor starts.
 
 ## Looks made before the palette

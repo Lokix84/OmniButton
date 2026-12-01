@@ -28,6 +28,7 @@ Enabling the plugin adds:
 - **Project > Tools > OmniButton - Check Dialog Files**: pick a folder and check every dialog file in it;
 - **Project > Tools > OmniButton - Make Local Copies**: copies a prebuilt window or menu into your game so you can change it, and points the game at the copy. **Copy all files in this folder** copies every one at once.
 - **Project > Tools > OmniButton - Make Local Look**: copies the Bold, Modern or Retro look into your game so you can change its colors, shapes and fonts.
+- **Project > Tools > OmniButton - Apply Look**: sets one look on many windows and menus in your scenes at once.
 
 If the autoloads don't appear (for example after updating from an older version), untick the plugin and tick it again.
 
