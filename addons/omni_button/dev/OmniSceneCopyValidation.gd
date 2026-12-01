@@ -63,6 +63,26 @@ func _run() -> void:
 	_check(OmniSceneCopy.make("popup", "res://addons/x.tscn").error == ERR_INVALID_PARAMETER, "won't save inside addons/")
 	_check(OmniSceneCopy.make("nope", OUT + "x.tscn").error == ERR_INVALID_PARAMETER, "unknown scene is refused")
 
+	# looks: each one copies to its own file with its own uid, keeps its values, and use_it sets
+	# the project look
+	saved[OmniDialogTheme.SETTING] = ProjectSettings.get_setting(OmniDialogTheme.SETTING) if ProjectSettings.has_setting(OmniDialogTheme.SETTING) else null
+	for key in OmniSceneCopy.LOOKS:
+		var source := load(OmniSceneCopy.LOOKS[key][1]) as OmniDialogTheme
+		var path := OUT + "looks/" + OmniSceneCopy.default_look_file_name(key)
+		var result := OmniSceneCopy.make_look(key, path)
+		_check(result.error == OK, "%s look is made: %s" % [key, result.message])
+		var copy := ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE) as OmniDialogTheme
+		_check(copy != null and copy.accent_color == source.accent_color and copy.font_size == source.font_size and copy.slant == source.slant, "%s look copy keeps its values" % key)
+		var text := FileAccess.get_file_as_string(path)
+		var source_uid := ResourceUID.id_to_text(ResourceLoader.get_resource_uid(OmniSceneCopy.LOOKS[key][1]))
+		_check(not text.contains(source_uid), "%s look copy has its own uid" % key)
+		_check(not text.contains("path=\"%s\"" % OmniSceneCopy.LOOKS[key][1]), "%s look copy doesn't point back at the prebuilt look" % key)
+	var used_look := OmniSceneCopy.make_look("retro", OUT + "looks/used.tres", true)
+	_check(used_look.error == OK and ProjectSettings.get_setting(OmniDialogTheme.SETTING) == OUT + "looks/used.tres", "use_it points the project look at the copy")
+	_check(OmniSceneCopy.make_look("bold", OUT + "looks/used.tres").error == ERR_ALREADY_EXISTS, "won't overwrite a look")
+	_check(OmniSceneCopy.make_look("bold", "res://addons/x.tres").error == ERR_INVALID_PARAMETER, "won't save a look inside addons/")
+	_check(OmniSceneCopy.make_look("nope", OUT + "looks/x.tres").error == ERR_INVALID_PARAMETER, "unknown look is refused")
+
 	# put things back
 	for setting in saved:
 		ProjectSettings.set_setting(setting, saved[setting])

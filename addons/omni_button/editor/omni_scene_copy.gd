@@ -1,9 +1,9 @@
 @tool
 class_name OmniSceneCopy
 extends RefCounted
-## makes your own copy of a prebuilt window or menu scene, outside [code]addons/[/code], and
-## points the game at it. used by [b]Project > Tools > OmniButton - Make Local Copies[/b], but works
-## from code too:
+## makes your own copy of a prebuilt window or menu scene (or a look), outside [code]addons/[/code],
+## and points the game at it. used by [b]Project > Tools > OmniButton - Make Local Copies[/b] and
+## [b]OmniButton - Make Local Look[/b], but works from code too:
 ## [codeblock]
 ## var result := OmniSceneCopy.make("popup", "res://ui/my_popup.tscn", OmniSceneCopy.INHERITED, true)
 ## if result.error != OK:
@@ -29,6 +29,13 @@ const SCENES := {
 	"title": ["Title menu (panel)", "res://addons/omni_button/prebuilt/menus/screens/omni_title_menu.tscn", ""],
 	"title_stylized": ["Title menu (stylized)", "res://addons/omni_button/prebuilt/menus/screens/omni_title_menu_stylized.tscn", ""],
 	"catalog_stylized": ["Catalog screen (stylized: shops, bestiaries, boards)", "res://addons/omni_button/prebuilt/menus/screens/omni_catalog_menu_stylized.tscn", ""],
+}
+
+## the looks you can copy: their label and the prebuilt file.
+const LOOKS := {
+	"bold": ["Bold", "res://addons/omni_button/prebuilt/style/looks/omni_dialog_bold.tres"],
+	"modern": ["Modern", "res://addons/omni_button/prebuilt/style/looks/omni_dialog_modern.tres"],
+	"retro": ["Retro", "res://addons/omni_button/prebuilt/style/looks/omni_dialog_retro.tres"],
 }
 
 ## the file name a copy gets unless you pick one: popup -> my_popup.tscn.
@@ -161,6 +168,43 @@ static func _write_standalone(scene: PackedScene, target: String) -> Error:
 	if err != OK:
 		return err
 	return ResourceSaver.save(packed, target)
+
+## the file name a look copy gets unless you pick one: bold -> my_bold_look.tres.
+static func default_look_file_name(key: String) -> String:
+	return "my_%s_look.tres" % key
+
+## copies the prebuilt look [param key] to [param target] as your own .tres (its own file, nothing
+## shared with the plugin's). with [param use_it] on, [b]omni_button/dialog/theme[/b] points at it
+## and the project settings are saved, so every window and menu without its own look uses it.
+## returns {error, message}.
+static func make_look(key: String, target: String, use_it: bool = false) -> Dictionary:
+	if not LOOKS.has(key):
+		return _fail(ERR_INVALID_PARAMETER, "no prebuilt look called '%s'." % key)
+	if not target.begins_with("res://") or target.get_extension() != "tres":
+		return _fail(ERR_INVALID_PARAMETER, "save it as a .tres file inside the project (res://...).")
+	if target.begins_with("res://addons/"):
+		return _fail(ERR_INVALID_PARAMETER, "save it outside addons/, updating the plugin replaces that folder.")
+	if FileAccess.file_exists(target):
+		return _fail(ERR_ALREADY_EXISTS, "%s already exists, pick another name." % target)
+	var source: String = LOOKS[key][1]
+	var look := load(source) as OmniDialogTheme
+	if look == null:
+		return _fail(ERR_CANT_OPEN, "could not load %s." % source)
+	var dir_err := DirAccess.make_dir_recursive_absolute(target.get_base_dir())
+	if dir_err != OK:
+		return _fail(dir_err, "could not make the folder %s." % target.get_base_dir())
+	# a deep copy so its fonts and pieces are its own too, saved under a new uid
+	var err := ResourceSaver.save(look.duplicate(true), target)
+	if err != OK:
+		return _fail(err, "could not save %s (%s)." % [target, error_string(err)])
+	var message := "made %s from %s." % [target, source.get_file()]
+	if use_it:
+		ProjectSettings.set_setting(OmniDialogTheme.SETTING, target)
+		var save_err := ProjectSettings.save()
+		if save_err != OK:
+			return _fail(save_err, message + " but could not save the project settings.")
+		message += " the game uses it now (%s)." % OmniDialogTheme.SETTING
+	return {"error": OK, "message": message}
 
 static func _fail(error: Error, message: String) -> Dictionary:
 	return {"error": error, "message": message}

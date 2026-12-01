@@ -243,7 +243,7 @@ Each problem says which entry and line it's on, for example `gate, line 4`.
    Inside the windows, the look always wins over styles set in the `parts/` scenes.
 
    **To make a look** (full guide, including what a look must have: [`../style/README.md`](../style/README.md)):
-   1. Duplicate a file in `../style/looks/`.
+   1. Copy one with **Project > Tools > OmniButton - Make Local Look** (Bold, Modern or Retro), or duplicate a file in `../style/looks/`.
    2. Open `demo/omni_dialog_demo.tscn` and drag your file into its root's **Your Look**.
    3. Run the demo (F6) and press **Look** until it shows "Yours". Open any window to see it.
    4. Edit the `.tres` in the editor and save. Click back into the running demo: it reloads your look, so the next window you open shows the change.

@@ -27,6 +27,7 @@ Enabling the plugin adds:
 - an **omni_button** section in **Project Settings** (turn on **Advanced Settings** to see all of it);
 - **Project > Tools > OmniButton - Check Dialog Files**: pick a folder and check every dialog file in it;
 - **Project > Tools > OmniButton - Make Local Copies**: copies a prebuilt window or menu into your game so you can change it, and points the game at the copy. **Copy all files in this folder** copies every one at once.
+- **Project > Tools > OmniButton - Make Local Look**: copies the Bold, Modern or Retro look into your game so you can change its colors, shapes and fonts.
 
 If the autoloads don't appear (for example after updating from an older version), untick the plugin and tick it again.
 
@@ -127,8 +128,8 @@ Optional: drop `prebuilt/cursor/omni_virtual_cursor.tscn` into a menu scene for 
 
 ### Make it look like your game
 
-1. Duplicate `prebuilt/style/looks/omni_dialog_modern.tres` to somewhere in your project.
-2. Point **Project Settings > omni_button/dialog/theme** at your copy.
+1. Use **Project > Tools > OmniButton - Make Local Look** to copy the Bold, Modern or Retro look into your project.
+2. Tick **Use it as the game's look** there, or point **Project Settings > omni_button/dialog/theme** at your copy yourself.
 3. Edit its **Palette** (a handful of colors), **Shape** (corners, borders, slant, shadow) and **Fonts**. Every dialog window and menu follows it.
 4. Want outlined or underlined buttons? Drop a shape from `prebuilt/style/pieces/` into one of the look's **Pieces** slots; the palette colors it.
 

@@ -14,7 +14,7 @@ style/
 
 ## Making a new look
 
-1. **Copy a shipped look into your game.** Right-click a file in `looks/`, choose **Duplicate**, and save the copy somewhere in your game, outside `addons/` (updating the plugin replaces the shipped files).
+1. **Copy a shipped look into your game.** Use **Project > Tools > OmniButton - Make Local Look**: pick Bold, Modern or Retro and a folder outside `addons/` (updating the plugin replaces the shipped files). Tick **Use it as the game's look** to point **Project Settings > omni_button/dialog/theme** at the copy. It opens the copy in the Inspector. From code: `OmniSceneCopy.make_look("bold", "res://ui/my_look.tres")`. Duplicating a file in `looks/` by hand works too.
 2. **Try it.** Open `../dialog/demo/omni_dialog_demo.tscn` (every dialog window) or `../menus/demo/omni_menus_demo.tscn` (the menus, panel and stylized) and drag your file into the root's **Your Look** slot. Run the scene (F6); it starts on your look.
 3. **Edit and watch.** Change values in the Inspector and save. Click back into the running demo and it reloads your look.
 4. **Use it.** See **Making it take hold** below.

@@ -10,7 +10,7 @@ class_name OmniDialogTheme
 ## slot under [b]Pieces[/b] and only that piece changes.[br][br]
 ## which look a window uses: its own [member OmniOverlay.dialog_theme] if it has one, otherwise
 ## [b]Project Settings > omni_button/dialog/theme[/b] ([code]looks/omni_dialog_modern.tres[/code] by default).
-## to make a look, duplicate a file in [code]prebuilt/style/looks/[/code] and try it with the
+## to make a look, copy one with [b]Project > Tools > OmniButton - Make Local Look[/b] and try it with the
 ## [b]Your Look[/b] slot on the dialog demo or the menus demo, see [code]prebuilt/style/README.md[/code].
 
 ## project setting that holds the look for the whole project.
