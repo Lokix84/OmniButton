@@ -106,7 +106,8 @@ func rebuild() -> void:
 	var t := get_dialog_theme()
 	for page in _page_names:
 		var tab := _make_button(page, t)
-		tab.custom_minimum_size.x = 120.0
+		# as wide as its name needs, so long names like "Accessibility" don't wrap
+		tab.custom_minimum_size.x = maxf(120.0, t.option_width(page)) if t != null else 120.0
 		tabs.add_child(tab)
 		var box := VBoxContainer.new()
 		box.add_theme_constant_override("separation", 8)

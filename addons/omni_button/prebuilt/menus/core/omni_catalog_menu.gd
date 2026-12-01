@@ -392,9 +392,9 @@ func _mark_current() -> void:
 
 ## wide enough for [param text] at the look's button text size, 150 at least.
 func _tab_width(text: String, t: OmniDialogTheme) -> float:
-	var font: Font = t.option_font if t != null and t.option_font != null else ThemeDB.fallback_font
-	var font_size := t.option_max_font_size if t != null else 22
-	return maxf(150.0, font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x + 56.0)
+	if t == null:
+		return maxf(150.0, ThemeDB.fallback_font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x + 56.0)
+	return maxf(150.0, t.option_width(text))
 
 func _on_item_pressed(item: StringName) -> void:
 	if not is_top():

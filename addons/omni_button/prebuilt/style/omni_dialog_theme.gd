@@ -305,6 +305,12 @@ static func _variation(t: Theme, name: String, base: String, color: Color, size:
 	t.set_font_size("font_size", name, size)
 #endregion
 
+## how wide an option button has to be for [param text] on one line at the biggest option font
+## size, plus [param padding] for its sides. tabs use it so long names don't wrap.
+func option_width(text: String, padding: float = 56.0) -> float:
+	var f: Font = option_font if option_font != null else ThemeDB.fallback_font
+	return f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, option_max_font_size).x + padding
+
 ## puts the option button settings on [param button] (an [code]OmniButton[/code]).
 func style_option(button: Control) -> void:
 	if button == null:

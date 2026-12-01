@@ -295,6 +295,9 @@ func _check_options() -> void:
 	await _frames(3)
 	_check(opts.tabs.get_tabs().size() == 3 and opts.pages.get_child_count() == 3, "options: one tab and page per settings page")
 	_check(opts.pages.get_child(0).visible and not opts.pages.get_child(1).visible, "options: only the first page shows")
+	var look := opts.get_dialog_theme()
+	var widest: OmniButton = opts.tabs.get_tabs()[2] # "Gameplay"
+	_check(widest.custom_minimum_size.x >= look.option_width("Gameplay") and look.option_width("Accessibility") > look.option_width("Audio"), "options: each tab is as wide as its name")
 	_check(opts.pages.get_child(0).get_child_count() == 3, "options: one row per Audio setting")
 	var slider := opts.get_control("audio/music") as HSlider
 	_check(slider != null and is_equal_approx(slider.value, 80.0), "options: the music slider shows 80 %")
@@ -404,6 +407,9 @@ func _check_add_item() -> void:
 		_check(hub != null and pause.get_item(&"go_to_hub") == hub and hub.text == "Go to hub", tag + ": the new item can be found by its id")
 		_check(hub.get_index() == pause.get_item(&"options").get_index() + 1, tag + ": it goes right after the item named in after")
 		_check(pause.add_item(&"go_to_hub", "Again") == hub and pause.get_items().size() == 5, tag + ": adding the same id again gives back the same item")
+		await _frames(1)
+		var labels := hub.find_children("*", "Label", true, false)
+		_check(labels.size() == 1 and labels[0].text == "Go to hub", tag + ": the copy shows only its own text, not the template's (%s)" % str(labels.map(func(l): return l.text)))
 		pause.pause()
 		await _frames(2)
 		var heard := []

@@ -35,6 +35,12 @@ const Z_HOLD_FILL := 6
 static func ensure_managed_root(_o: OmniButton) -> void:
 	if _o._managed_root != null and is_instance_valid(_o._managed_root):
 		return
+	# a button made with duplicate() comes with a copy of the other button's _Managed (and its
+	# label text). drop it, or both show
+	var stale := _o.get_node_or_null(^"_Managed")
+	if stale != null:
+		_o.remove_child(stale)
+		stale.queue_free()
 	_o._managed_root = Control.new()
 	_o._managed_root.name = "_Managed"
 	_o.add_child(_o._managed_root)
