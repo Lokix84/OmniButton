@@ -29,9 +29,10 @@ enum Kind {
 const PATH_SETTING := "omni_button/menus/settings_path"
 ## settings file to use when the project setting is empty.
 const DEFAULT_PATH := "user://settings.cfg"
-## in windowed mode the window is the biggest whole-number multiple of this that fits the screen
-## (minus the taskbar and title bar), so pixel art stays crisp: 640x360 is 1280x720 on a 1080p
-## screen. set it from your own autoload before the settings load to use another base size.
+## the windowed sizes are whole-number multiples of this, so pixel art stays crisp: 640x360,
+## 1280x720, 1920x1080... the [code]display/window_size[/code] setting picks one (or "Fit screen",
+## the biggest that fits the screen minus the taskbar and title bar). change it with
+## [method set_window_base_size].
 static var window_base_size := Vector2i(640, 360)
 
 static var _defs: Dictionary = {}
@@ -75,8 +76,10 @@ static func define(key: String, default_value: Variant, options: Dictionary = {}
 	if not def.has("label"):
 		def["label"] = key.get_slice("/", key.get_slice_count("/") - 1).capitalize()
 	def["order"] = _defs[key]["order"] if _defs.has(key) else _next_order()
+	var old_default_kept: bool = _defs.has(key) and _values.has(key) and _values[key] == _defs[key]["default"]
 	_defs[key] = def
-	if not _values.has(key):
+	# a value still on the old default (not from the settings file) follows a new default
+	if not _values.has(key) or (old_default_kept and not _file_values.has(key)):
 		_values[key] = _file_values.get(key, default_value)
 		if _loaded:
 			_apply(key)
@@ -100,6 +103,8 @@ static func define(key: String, default_value: Variant, options: Dictionary = {}
 ## - [code]apply[/code]: where the value goes. [code]"bus:Music"[/code] (a bus volume), [code]"engine:time_scale"[/code]
 ## (an [Engine] property), [code]"project:some/setting"[/code] (a project setting), or
 ## [code]"node:/root/Game:property"[/code] (a property on a node, or a method of that name, called with the value).[br]
+## a key that's already defined (like a built-in) keeps everything the entry doesn't give, so
+## [code]{"key": "display/window_size", "default": 1, "type": "int"}[/code] only changes its default.[br]
 ## each page takes [code]page[/code], [code]scene[/code] and [code]debug_only[/code] (only shows in debug builds), see [method OmniOptionsMenu.define_page].
 static func define_from_file(path: String) -> int:
 	if not FileAccess.file_exists(path):
@@ -128,6 +133,13 @@ static func define_from_file(path: String) -> int:
 			options["apply"] = _json_target(options["apply"])
 		for k in ["key", "default", "type"]:
 			options.erase(k)
+		# one that's already defined (like a built-in) keeps what the entry doesn't give
+		if _defs.has(key):
+			var merged: Dictionary = _defs[key].duplicate()
+			merged.erase("key")
+			merged.erase("default")
+			merged.merge(options, true)
+			options = merged
 		define(key, default_value, options)
 		count += 1
 	for entry in data.get("pages", []):
@@ -314,6 +326,11 @@ static func _define_builtins() -> void:
 		"choices": [["Windowed", "windowed"], ["Fullscreen", "fullscreen"]],
 		"apply": _apply_window_mode,
 	})
+	define("display/window_size", 0, {
+		"page": "Display", "label": "Window size", "hidden": not desktop,
+		"choices": _window_size_choices(),
+		"apply": _apply_window_size,
+	})
 	define("display/vsync", true, {"page": "Display", "label": "VSync", "hidden": not desktop, "apply": _apply_vsync})
 	define("gameplay/text_speed", 1.0, {
 		"page": "Gameplay", "label": "Text speed",
@@ -357,6 +374,34 @@ static func _window_fits() -> bool:
 	var whole := DisplayServer.window_get_size() + _window_decorations()
 	return whole.x <= usable.x and whole.y <= usable.y
 
+## picks the window size: 0 is "Fit screen", 1 is window_base_size, 2 twice that and so on. only
+## does anything in windowed mode.
+static func _apply_window_size(_scale: int) -> void:
+	if _can_change_window() and DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_WINDOWED:
+		_fit_window()
+
+## the window size choices: "Fit screen", then every multiple of [member window_base_size] that
+## fits the screen (up to 4 when there's no screen to ask, like headless).
+static func _window_size_choices() -> Array:
+	var choices: Array = [["Fit screen", 0]]
+	var most := 4
+	if DisplayServer.get_name() != "headless" and DisplayServer.get_screen_count() > 0:
+		var room := _usable_rect().size - Vector2i(16, 39)
+		most = fitted_window_size(room).x / maxi(1, window_base_size.x)
+	for n in range(1, maxi(1, most) + 1):
+		var size := window_base_size * n
+		choices.append(["%dx%d" % [size.x, size.y], n])
+	return choices
+
+## changes the base the windowed sizes are made from (640x360 unless you change it) and rebuilds the
+## window size choices. call it from your own autoload, before the options screen opens.
+static func set_window_base_size(size: Vector2i) -> void:
+	window_base_size = size
+	if _defs.has("display/window_size"):
+		_defs["display/window_size"]["choices"] = _window_size_choices()
+		if _loaded:
+			_apply("display/window_size")
+
 ## the biggest whole-number multiple of [member window_base_size] that fits [param room].
 static func fitted_window_size(room: Vector2i, base: Vector2i = window_base_size) -> Vector2i:
 	if base.x <= 0 or base.y <= 0:
@@ -366,7 +411,12 @@ static func fitted_window_size(room: Vector2i, base: Vector2i = window_base_size
 static func _fit_window() -> void:
 	var usable := _usable_rect()
 	var deco := _window_decorations()
-	var size := fitted_window_size(usable.size - deco)
+	var room := usable.size - deco
+	# the picked size, or the biggest that fits when it's "Fit screen" or too big for this screen
+	var size := fitted_window_size(room)
+	var wanted := window_base_size * int(_values.get("display/window_size", 0))
+	if wanted.x > 0 and wanted.x <= room.x and wanted.y <= room.y:
+		size = wanted
 	DisplayServer.window_set_size(size)
 	# the position is the inside of the window, keep the title bar below the top of the screen
 	var pos := usable.position + (usable.size - size) / 2

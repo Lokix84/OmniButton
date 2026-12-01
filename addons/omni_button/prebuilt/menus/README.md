@@ -121,7 +121,8 @@ The built-in settings:
 | `audio/master` | 100 % | slider | the "Master" audio bus |
 | `audio/music` | 80 % | slider | the "Music" bus |
 | `audio/sfx` | 80 % | slider | the "SFX" bus |
-| `display/window_mode` | Windowed | choice | the game window (hidden on the web and phones). Windowed sizes the window to the biggest whole-number multiple of `OmniSettings.window_base_size` (640x360) that fits the screen, 1280x720 on a 1080p screen, and centers it. It does that when leaving fullscreen, or when the window is too big for the screen; a window that fits stays as it is. |
+| `display/window_mode` | Windowed | choice | the game window (hidden on the web and phones). Going windowed (or a window too big for the screen) sizes the window from **Window size** and centers it, title bar on screen. |
+| `display/window_size` | Fit screen | choice: Fit screen, 640x360, 1280x720, ... | the windowed size, in whole-number multiples of `OmniSettings.window_base_size` (640x360) so pixel art stays crisp. Only the multiples that fit the screen are offered; **Fit screen** is the biggest of them. Change the base with `OmniSettings.set_window_base_size(Vector2i(320, 180))`. |
 | `display/vsync` | On | On / Off | VSync (hidden on the web and phones) |
 | `gameplay/text_speed` | Normal | choice: Slow, Normal, Fast, Instant | how fast dialog text types |
 
