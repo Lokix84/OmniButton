@@ -147,12 +147,13 @@ func set_tabs(list: Array) -> void:
 		b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		tabs.add_child(b)
 		_tab_ids.append(id)
-	tabs.visible = not _tab_ids.is_empty()
+	_tab_row().visible = not _tab_ids.is_empty()
 	_quiet = true
 	tabs.refresh()
 	tabs.current_tab = maxi(0, _tab_ids.find(keep))
 	_quiet = false
 	_fit_group(tabs.get_children())
+	_show_current_tab()
 
 ## id of the tab that's on, [code]&""[/code] with no tabs.
 func get_current_tab() -> StringName:
@@ -407,9 +408,24 @@ func _on_item_pressed(item: StringName) -> void:
 			return
 
 func _on_tab_index(index: int) -> void:
+	_show_current_tab()
 	if _quiet or index >= _tab_ids.size():
 		return
 	tab_changed.emit(_tab_ids[index])
+
+## the tab row, or the scroll area around it when there are more tabs than fit (the stylized scene).
+func _tab_row() -> Control:
+	return tabs.get_parent() as ScrollContainer if tabs.get_parent() is ScrollContainer else tabs
+
+## scrolls a long tab row so the tab that's on is in view.
+func _show_current_tab() -> void:
+	# after the row has laid out its new tabs
+	if is_inside_tree():
+		await get_tree().process_frame
+	var row := tabs.get_parent() as ScrollContainer
+	var list := tabs.get_tabs()
+	if row != null and tabs.current_tab < list.size():
+		row.ensure_control_visible(list[tabs.current_tab])
 
 func _unhandled_input(event: InputEvent) -> void:
 	if is_top() and _tab_ids.size() > 1 and event.is_pressed() and not event.is_echo():

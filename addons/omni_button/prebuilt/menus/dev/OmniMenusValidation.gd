@@ -498,6 +498,11 @@ func _check_catalog() -> void:
 	var img := Image.create(4, 4, false, Image.FORMAT_RGB8)
 	cat.background = ImageTexture.create_from_image(img)
 	_check(cat.art.visible and is_equal_approx(cat.bands.background_opacity, cat.background_dim), "catalog: a background shows through the bands")
+	cat.set_tabs(["A really long tab name one", "A really long tab name two", "A really long tab name three", "A really long tab name four", "A really long tab name five", "A really long tab name six"])
+	cat.set_current_tab(&"a_really_long_tab_name_six")
+	await _frames(3)
+	var tab_scroll := cat.tabs.get_parent() as ScrollContainer
+	_check(cat.panel.size.x <= cat.root_control.size.x + 1.0 and tab_scroll != null and tab_scroll.scroll_horizontal > 0, "catalog: a long tab row scrolls instead of pushing the screen wider")
 	var footer_hits: Array = []
 	cat.footer_pressed.connect(func(id): footer_hits.append(id))
 	cat.set_footer_buttons(["Training Ground"])
