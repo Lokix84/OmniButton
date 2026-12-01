@@ -130,6 +130,11 @@ func _check_settings_file() -> void:
 func _check_settings() -> void:
 	_check(OmniSettings.get_pages() == PackedStringArray(["Audio", "Display", "Gameplay"]), "settings: built-in pages in order")
 	_check(OmniSettings.get_value("audio/music") == 0.8 and OmniSettings.get_value("gameplay/text_speed") == 1.0, "settings: built-in defaults")
+	# windowed size: biggest whole multiple of 640x360 that fits the room left on the screen
+	_check(OmniSettings.window_base_size == Vector2i(640, 360), "settings: windowed base size is 640x360")
+	_check(OmniSettings.fitted_window_size(Vector2i(1904, 993)) == Vector2i(1280, 720), "settings: a 1080p screen gets a 1280x720 window")
+	_check(OmniSettings.fitted_window_size(Vector2i(2544, 1393)) == Vector2i(1920, 1080), "settings: a 1440p screen gets 1920x1080")
+	_check(OmniSettings.fitted_window_size(Vector2i(600, 300)) == Vector2i(640, 360), "settings: a tiny screen still gets the base size")
 	var seen := []
 	var watcher := func(key: String, value: Variant): seen.append([key, value])
 	OmniSettings.watch(watcher)

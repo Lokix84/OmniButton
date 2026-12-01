@@ -29,6 +29,10 @@ enum Kind {
 const PATH_SETTING := "omni_button/menus/settings_path"
 ## settings file to use when the project setting is empty.
 const DEFAULT_PATH := "user://settings.cfg"
+## in windowed mode the window is the biggest whole-number multiple of this that fits the screen
+## (minus the taskbar and title bar), so pixel art stays crisp: 640x360 is 1280x720 on a 1080p
+## screen. set it from your own autoload before the settings load to use another base size.
+static var window_base_size := Vector2i(640, 360)
 
 static var _defs: Dictionary = {}
 static var _values: Dictionary = {}
@@ -327,9 +331,47 @@ static func _apply_bus(value: float, bus_name: String) -> void:
 static func _apply_window_mode(value: String) -> void:
 	if not _can_change_window():
 		return
-	var mode := DisplayServer.WINDOW_MODE_FULLSCREEN if value == "fullscreen" else DisplayServer.WINDOW_MODE_WINDOWED
-	if DisplayServer.window_get_mode() != mode:
-		DisplayServer.window_set_mode(mode)
+	if value == "fullscreen":
+		if DisplayServer.window_get_mode() != DisplayServer.WINDOW_MODE_FULLSCREEN:
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+		return
+	var was_windowed := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_WINDOWED
+	if not was_windowed:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+	# coming out of fullscreen, or a window too big for the screen (its title bar ends up off the
+	# top): size it from window_base_size and center it. a window that fits is left as it is.
+	if not was_windowed or not _window_fits():
+		_fit_window()
+
+## the window's title bar and borders, a typical windows one when it can't tell yet (right after
+## leaving fullscreen).
+static func _window_decorations() -> Vector2i:
+	var deco := DisplayServer.window_get_size_with_decorations() - DisplayServer.window_get_size()
+	return deco if deco.y > 0 else Vector2i(16, 39)
+
+static func _usable_rect() -> Rect2i:
+	return DisplayServer.screen_get_usable_rect(DisplayServer.window_get_current_screen())
+
+static func _window_fits() -> bool:
+	var usable := _usable_rect().size
+	var whole := DisplayServer.window_get_size() + _window_decorations()
+	return whole.x <= usable.x and whole.y <= usable.y
+
+## the biggest whole-number multiple of [member window_base_size] that fits [param room].
+static func fitted_window_size(room: Vector2i, base: Vector2i = window_base_size) -> Vector2i:
+	if base.x <= 0 or base.y <= 0:
+		return room
+	return base * maxi(1, mini(room.x / base.x, room.y / base.y))
+
+static func _fit_window() -> void:
+	var usable := _usable_rect()
+	var deco := _window_decorations()
+	var size := fitted_window_size(usable.size - deco)
+	DisplayServer.window_set_size(size)
+	# the position is the inside of the window, keep the title bar below the top of the screen
+	var pos := usable.position + (usable.size - size) / 2
+	pos.y = maxi(pos.y, usable.position.y + deco.y - deco.x / 2)
+	DisplayServer.window_set_position(pos)
 
 static func _apply_vsync(on: bool) -> void:
 	if not _can_change_window():
