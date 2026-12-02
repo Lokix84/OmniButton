@@ -9,6 +9,7 @@ anchors_preset = 0
 size_flags_horizontal = 4
 script = ExtResource("1_omni")
 enable_pressed_actions = true
+use_default_sounds = false
 background_type = 1
 label_type = 0
 text = "Toast message"

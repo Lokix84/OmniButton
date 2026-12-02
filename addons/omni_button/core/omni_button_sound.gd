@@ -1,0 +1,62 @@
+class_name OmniButtonSound
+extends RefCounted
+## press and hover sounds for OmniButton. a button's own [member OmniButton.press_sound] /
+## [member OmniButton.hover_sound] win, otherwise it uses the project's
+## ([b]Project Settings > omni_button/sound[/b]) if it's a button you can press and
+## [member OmniButton.use_default_sounds] is on. plain text OmniButtons stay quiet.
+## all buttons share a few players, so a button doesn't carry its own.
+
+const PRESS_SETTING := "omni_button/sound/press_sound"
+const HOVER_SETTING := "omni_button/sound/hover_sound"
+const BUS_SETTING := "omni_button/sound/bus"
+
+## the project defaults, loaded once. [press, hover, bus]
+static var _defaults: Array = []
+## stream -> its AudioStreamPlayer, so the same click can overlap itself.
+static var _players := {}
+
+## plays the press sound for [param o], if it has one.
+static func press(o: OmniButton) -> void:
+	_play(o, o.press_sound, 0)
+
+## plays the hover sound for [param o], if it has one.
+static func hover(o: OmniButton) -> void:
+	_play(o, o.hover_sound, 1)
+
+## the project default sounds again, after you change the project settings from code.
+static func reload_defaults() -> void:
+	_defaults = []
+
+static func _play(o: OmniButton, own: AudioStream, which: int) -> void:
+	if Engine.is_editor_hint() or not o.is_inside_tree():
+		return
+	var stream := own
+	var defaults := _get_defaults()
+	if stream == null and o.use_default_sounds and o._action_enabled(o.ACT_PRESSED):
+		stream = defaults[which]
+	if stream == null:
+		return
+	var player: AudioStreamPlayer = _players.get(stream)
+	if player == null or not is_instance_valid(player):
+		player = AudioStreamPlayer.new()
+		player.name = "OmniButtonSound"
+		player.stream = stream
+		player.max_polyphony = 4
+		player.process_mode = Node.PROCESS_MODE_ALWAYS # menus click while the game is paused
+		o.get_tree().root.add_child(player)
+		_players[stream] = player
+	player.bus = o.sound_bus if o.sound_bus != &"" else defaults[2]
+	player.play()
+
+static func _get_defaults() -> Array:
+	if _defaults.is_empty():
+		_defaults = [
+			_load(ProjectSettings.get_setting(PRESS_SETTING, "")),
+			_load(ProjectSettings.get_setting(HOVER_SETTING, "")),
+			StringName(str(ProjectSettings.get_setting(BUS_SETTING, "Master"))),
+		]
+	return _defaults
+
+static func _load(path: Variant) -> AudioStream:
+	var p := str(path)
+	return load(p) as AudioStream if p != "" and ResourceLoader.exists(p) else null

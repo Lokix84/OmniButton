@@ -120,6 +120,7 @@ Feature settings appear only while their feature is on, so unused features don't
 - Swipe — Threshold, Touch Init/Exit, Mouse Init/Exit.
 - Toggle Behavior — interaction_mode.
 - Cooldown — Trigger (None disables cooldown; `ON_PRESS`, `ON_RELEASE` or `ON_PRESS_AND_RELEASE` enables it), Start Delay, Duration, Start Filled, Color, Fill Direction, and hold/hover behavior. With a `StyleBoxFlat` panel, the cooldown and hold fills follow its rounded corners.
+- Sound — Press Sound, Hover Sound, Use Default Sounds, Sound Bus. See **Sounds** under Behavior notes.
 
 ### Text
 - Text content is followed by the plain-label options Uppercase, Clip, and Overrun in the base section.
@@ -186,6 +187,7 @@ Feature settings appear only while their feature is on, so unused features don't
 - **Per-button debugger:** Flip `debugger_log` to `Basic` for any instance to print a trace of autosize decisions, pressed/hover/toggle transitions, swipe + joystick events, hold/cooldown/typewriter lifecycle, and signal emissions. This is invaluable for diagnosing a single button without spamming other buttons.
 - **Text autosizing parity:** The autosizer now uses Godot’s TextParagraph pipeline and re-runs whenever wrap/padding/text changes. Cached font sizes are invalidated automatically and a secondary search “grows” the font back up when more room becomes available. If text still overflows, enable the debugger log to inspect measurements vs available space.
 - **Hold build-up:** When `hold_duration` is greater than zero, OmniButton draws a hold fill and animates it according to `hold_fill_direction`. The `hold` signal fires once the timer reaches `hold_duration`.
+- **Sounds:** set a click for every button once in **Project Settings > omni_button/sound** (`press_sound`, `hover_sound`, and the `bus` they play on). Any button you can press (`enable_pressed_actions` on) uses them; buttons used only to show text stay quiet. A button's own `press_sound` / `hover_sound` play instead of the project ones, `sound_bus` gives it its own bus, and `use_default_sounds = false` keeps a button out of the project sounds (the dialog text boxes and toasts ship with it off, since you click them to move on). Sounds keep playing while the game is paused, so pause menus click too.
 - **Cooldown:** `cooldown_trigger = NONE` disables cooldown. Choose `ON_PRESS`, `ON_RELEASE` or `ON_PRESS_AND_RELEASE` to enable it; no separate enable switch is needed.
 - **Swipe handling:** Swipes respect per-device init/exit settings, the Swipe action checkbox, thresholds, and `hit_slop`. Runtime logs show whether the action is disabled or the pointer left bounds.
 - **Follow / Virtual joystick:** `follow_mode` controls whether the button drags, stays put, or becomes a joystick. Joystick sessions clamp to circular/rectangular regions, emit axis values/started/ended signals, and optionally show a ring (`enable_joystick_area`). The debugger logs start/stop events and clamp info.

@@ -491,6 +491,19 @@ var _cooldown_trigger := CooldownTrigger.NONE
 @export var allow_hold_during_cooldown: bool = false
 ## hides the cooldown overlay while the hold fill is showing.
 @export var hide_cooldown_during_hold_build_up: bool = true
+
+@export_group("Sound")
+## plays when it gets pressed. empty uses the project's press sound
+## ([b]Project Settings > omni_button/sound/press_sound[/b]).
+@export var press_sound: AudioStream
+## plays when the pointer comes onto it. empty uses the project's hover sound.
+@export var hover_sound: AudioStream
+## falls back on the project's sounds when this button doesn't set its own. only buttons you can
+## press (enable_pressed_actions on) use them, so plain text stays quiet. turn it off for things like
+## joysticks or text boxes you click to move on.
+@export var use_default_sounds: bool = true
+## audio bus for this button's sounds. empty uses [b]omni_button/sound/bus[/b].
+@export var sound_bus: StringName = &""
 #endregion
 
 

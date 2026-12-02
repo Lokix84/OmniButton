@@ -298,6 +298,7 @@ static func on_mouse_entered(_o: OmniButton) -> void:
 	if _o._disabled:
 		return
 	_o.is_hovering = true
+	OmniButtonSound.hover(_o)
 	# start the swipe from where the hover came in, if that's turned on
 	if _o.mouse_swipe_init == _o.SwipeInitMode.ON_HOVER_IN:
 		_o._swipe_origin = _o.get_global_mouse_position()
@@ -362,6 +363,7 @@ static func _begin_follow_or_joystick(_o: OmniButton, global_pos: Vector2, debug
 		_o._ensure_joystick().move_to_global(global_pos)
 
 static func _emit_pressed(_o: OmniButton, source: String) -> void:
+	OmniButtonSound.press(_o)
 	if _o._action_enabled(_o.ACT_PRESSED):
 		_o.emit_signal("pressed")
 		if _o._dbg: _o._debug("Pressed signal emitted (%s)" % source)

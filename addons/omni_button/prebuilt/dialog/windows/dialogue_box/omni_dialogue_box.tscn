@@ -72,6 +72,7 @@ size_flags_vertical = 3
 focus_mode = 2
 script = ExtResource("3_omni")
 enable_pressed_actions = true
+use_default_sounds = false
 label_type = 1
 enable_default_thumb = true
 label_text_color = Color(0.94, 0.95, 0.97, 1)

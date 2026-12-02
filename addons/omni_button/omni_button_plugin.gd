@@ -60,6 +60,21 @@ func _sync_autoloads() -> void:
 		elif not wanted and present:
 			remove_autoload_singleton(a[0])
 
+## project settings > omni_button/sound/*: the press and hover sounds every pressable OmniButton uses
+## unless it sets its own, and the bus they play on.
+func _register_sound_settings() -> void:
+	for entry in [[OmniButtonSound.PRESS_SETTING, ""], [OmniButtonSound.HOVER_SETTING, ""]]:
+		if not ProjectSettings.has_setting(entry[0]):
+			ProjectSettings.set_setting(entry[0], entry[1])
+		ProjectSettings.set_initial_value(entry[0], entry[1])
+		ProjectSettings.add_property_info({"name": entry[0], "type": TYPE_STRING, "hint": PROPERTY_HINT_FILE, "hint_string": "*.wav,*.ogg,*.mp3"})
+		ProjectSettings.set_as_basic(entry[0], true)
+	if not ProjectSettings.has_setting(OmniButtonSound.BUS_SETTING):
+		ProjectSettings.set_setting(OmniButtonSound.BUS_SETTING, "Master")
+	ProjectSettings.set_initial_value(OmniButtonSound.BUS_SETTING, "Master")
+	ProjectSettings.add_property_info({"name": OmniButtonSound.BUS_SETTING, "type": TYPE_STRING})
+	ProjectSettings.set_as_basic(OmniButtonSound.BUS_SETTING, true)
+
 ## project settings > omni_button/dialog/*: which scene each window uses.
 func _register_dialog_settings() -> void:
 	if not ProjectSettings.has_setting(DIALOG_ENABLED_SETTING):
@@ -112,6 +127,7 @@ func _register_setting(name: String, default_value: Variant, info: Dictionary) -
 
 func _enter_tree() -> void:
 	_register_dialog_settings()
+	_register_sound_settings()
 	_register_menus_settings()
 	_sync_autoloads()
 	if not ProjectSettings.settings_changed.is_connected(_sync_autoloads):

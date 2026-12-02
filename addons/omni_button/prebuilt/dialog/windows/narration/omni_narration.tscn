@@ -65,6 +65,7 @@ size_flags_vertical = 3
 focus_mode = 2
 script = ExtResource("3_omni")
 enable_pressed_actions = true
+use_default_sounds = false
 label_type = 1
 label_autowrap = 3
 fixed_font_size = 30
