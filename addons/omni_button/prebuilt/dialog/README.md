@@ -258,6 +258,7 @@ Each problem says which entry and line it's on, for example `gate, line 4`.
 
 - **Focus:** keyboard and gamepad work everywhere, Enter / A presses and Esc / B cancels. Focus stays inside the top window and goes back to where it was when the window closes.
 - **Stacking:** a popup opened over a dialogue box is on top. Only the top window reacts to cancel.
+- **Sounds:** the dialogue box and narration can play a sound as text types: set **Typing Sound** in their Inspector (with how often it plays, a little random pitch, and its audio bus). Popup and choice buttons click with the project's button sounds (**Project Settings > omni_button/sound**), while the text boxes you click to move on, and toasts, stay quiet. Backing out of a window with Esc or a backdrop click plays the cancel sound, but only when that does something (a popup that can't be cancelled stays quiet).
 - **Toasts:** never take focus. A popup open at the same time keeps working.
 - **Dialogue box:** keeps the same size the whole time. On a line with answers, the question types on the left and the answers appear on the right once it's done. Long answers wrap and share one font size. An answer that still doesn't fit gets taller, and the answer list scrolls.
 - **Pausing:** windows keep working while the game is paused, and can pause it themselves (**Window > Pause Tree**).

@@ -180,6 +180,10 @@ Each setting takes the same options as `define`, plus:
 
 Settings are saved to `user://settings.cfg` (**Project Settings > omni_button/menus/settings_path**) and loaded and applied when the game starts by the `OmniMenus` autoload, or, without it, by the first menu that opens.
 
+## Sounds
+
+The menus use the project's button sounds (**Project Settings > omni_button/sound**): every menu button clicks, and **Back** on the options and catalog screens plays the cancel sound, as does backing out with Esc. A volume slider can play a sound while it moves so players hear the level (`"preview"`, see **Settings**), and the volume sliders scale your own bus levels instead of replacing them.
+
 ## Controllers
 
 Godot's `ui_accept` has Enter and Space but no controller button, so A can't press a menu item until you add it: **Project Settings > Input Map > ui_accept**, add **Joypad Button 0**. (The demo adds it while it runs.) For a mouse-like pointer on the stick, add the [controller cursor](../cursor/README.md).

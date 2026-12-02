@@ -6,7 +6,7 @@ This page gets you from "just installed it" to a working title screen, level, pa
 
 | Part | What it gives you | Try it (open, then F6) | Read |
 |---|---|---|---|
-| **OmniButton** | One button node for mouse, touch, keyboard and gamepad: press, toggle, hover scale, hold, swipe, cooldown, typewriter text, virtual joystick | `demo/omni_button_demo.tscn` | [README.md](README.md) |
+| **OmniButton** | One button node for mouse, touch, keyboard and gamepad: press, toggle, hover scale, hold, swipe, cooldown, typewriter text, virtual joystick, click sounds | `demo/omni_button_demo.tscn` | [README.md](README.md) |
 | **Button presets** | Ready-made buttons to drag in: menu, toggle, icon, item, hold-to-confirm, cooldown, joysticks, swipe pad, action button, typewriter title, tab bar | `prebuilt/buttons/demo/omni_button_presets_demo.tscn` | [buttons README](prebuilt/buttons/README.md) |
 | **Dialog windows** | Popups (alert, confirm, choice), toasts, an RPG dialogue box, full-screen narration, conversations written in JSON | `prebuilt/dialog/demo/omni_dialog_demo.tscn` | [dialog README](prebuilt/dialog/README.md) |
 | **Menus** | Title screen, pause menu and options screen with saved player settings, in a panel style and a full-screen stylized style | `prebuilt/menus/demo/omni_menus_demo.tscn` | [menus README](prebuilt/menus/README.md) |
@@ -127,6 +127,12 @@ Optional: drop `prebuilt/cursor/omni_virtual_cursor.tscn` into a menu scene for 
 3. On the joystick set **Action Left / Right / Up / Down** to your movement actions, and on the action button set **Output Action** to `jump`. Your existing `Input.get_vector(...)` and `Input.is_action_pressed("jump")` code now works with touch too.
 4. Show them only on touch screens: `$CanvasLayer.visible = DisplayServer.is_touchscreen_available()`.
 
+### Button sounds
+
+Pick a click once for the whole game: **Project Settings > omni_button > sound > press_sound** (and `hover_sound`, `cancel_sound` for Back buttons and Esc). Every button you can press plays them; buttons that only show text stay quiet. Balance them with the `*_volume_db` settings, and put them on a bus of your own (`sound/bus`) so a volume slider can turn them all down. A button that needs a different sound sets it in its own **Sound** group in the Inspector.
+
+For a volume slider on the options screen with a sound that plays as you drag it, see **Settings** in the [menus README](prebuilt/menus/README.md).
+
 ### Make it look like your game
 
 1. Use **Project > Tools > OmniButton - Make Local Look** to copy the Bold, Modern or Retro look into your project.
@@ -164,6 +170,9 @@ All under **Project Settings > omni_button** (turn on **Advanced Settings** to s
 | `menus/enable_autoload` | On | Adds the `OmniMenus` autoload. Off removes it; the menus still work and load settings when the first one opens. |
 | `menus/options_scene` | the panel options screen | The options screen the title and pause menus open when they don't have one set. |
 | `menus/settings_path` | `user://settings.cfg` | Where player settings are saved. |
+| `sound/press_sound`, `hover_sound`, `cancel_sound` | none | The click, hover and back sounds every pressable button (and window backing out) plays. A button's own sounds win. |
+| `sound/press_volume_db`, `hover_volume_db`, `cancel_volume_db` | 0 dB | How loud each of those plays. |
+| `sound/bus` | Master | The audio bus they play on, like a "UI" bus of your own. |
 
 For crisp text at any resolution, also set **Display > Window > Stretch > Mode** to `canvas_items`.
 

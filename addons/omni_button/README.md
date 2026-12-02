@@ -53,7 +53,7 @@ Each event runs in this order: the signal is emitted (connected handlers run onc
 ```
 omni_button/
 ├── plugin.cfg, omni_button_plugin.gd   the editor plugin (registers the node, settings, autoload)
-├── editor/                              editor tools: the scene copy and dialog file check popups
+├── editor/                              the Tools menu helpers: local copies, local looks, apply look, dialog file check
 ├── omni_button.gd                       OmniButton, the node you use
 ├── core/                                what the button is made of (you don't need to open these)
 │   ├── omni_button_*.gd                 helper modules, described below
@@ -82,6 +82,7 @@ Most modules in `core/` are stateless: they contain only static functions that t
 - `omni_button_signals.gd` — turns on the action checkboxes for signals that were connected before the button was ready.
 - `omni_button_timing.gd` — schedules hold/cooldown behavior, updates their fill visuals, and owns hover-scale bounds, pivots, and animation.
 - `omni_button_joystick.gd` — manages joystick clamping/movement, its display area, and the built-in thumb.
+- `omni_button_sound.gd` — `OmniButtonSound`, the press, hover and cancel sounds: a button's own, or the project's from **Project Settings > omni_button/sound**. All buttons share a few audio players.
 
 The joystick and typewriter helpers keep per-feature state, so they are objects, created only when their features are first used (through `_ensure_joystick()` and `_ensure_typewriter()`, which return the instance). Each button has three nodes: the button, its `_Managed` layer, and the Label or RichTextLabel when text is enabled.
 
