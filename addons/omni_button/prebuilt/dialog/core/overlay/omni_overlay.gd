@@ -413,7 +413,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if cancel_action != &"" and InputMap.has_action(cancel_action) and event.is_action_pressed(cancel_action):
 		get_viewport().set_input_as_handled()
-		cancel()
+		_cancel_with_sound()
 
 func _on_backdrop_gui_input(event: InputEvent) -> void:
 	if not close_on_backdrop_click or not is_top():
@@ -421,10 +421,20 @@ func _on_backdrop_gui_input(event: InputEvent) -> void:
 	var mb := event as InputEventMouseButton
 	if mb != null and mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
 		backdrop.accept_event()
-		cancel()
+		_cancel_with_sound()
 	elif event is InputEventScreenTouch and event.pressed:
 		backdrop.accept_event()
-		cancel()
+		_cancel_with_sound()
+
+## Esc or a backdrop click: the cancel sound (when backing out does something), then [method cancel].
+func _cancel_with_sound() -> void:
+	if _cancel_has_effect():
+		OmniButtonSound.cancel(self)
+	cancel()
+
+## true when [method cancel] does something here: it closes, or something listens for [signal canceled].
+func _cancel_has_effect() -> bool:
+	return _is_open and (close_on_cancel or not canceled.get_connections().is_empty())
 
 #endregion
 

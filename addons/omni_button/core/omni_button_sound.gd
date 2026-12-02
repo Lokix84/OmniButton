@@ -1,27 +1,38 @@
 class_name OmniButtonSound
 extends RefCounted
-## press and hover sounds for OmniButton. a button's own [member OmniButton.press_sound] /
-## [member OmniButton.hover_sound] win, otherwise it uses the project's
+## press, hover and cancel sounds for OmniButton and the windows. a button's own
+## [member OmniButton.press_sound] / [member OmniButton.hover_sound] win, otherwise it uses the project's
 ## ([b]Project Settings > omni_button/sound[/b]) if it's a button you can press and
 ## [member OmniButton.use_default_sounds] is on. plain text OmniButtons stay quiet.
+## a [member OmniOverlay] backing out on Esc or a backdrop click plays the cancel sound, and so does
+## a button with [member OmniButton.cancel_button] on (Back, Close).
 ## all buttons share a few players, so a button doesn't carry its own.
 
 const PRESS_SETTING := "omni_button/sound/press_sound"
 const HOVER_SETTING := "omni_button/sound/hover_sound"
+const CANCEL_SETTING := "omni_button/sound/cancel_sound"
 const BUS_SETTING := "omni_button/sound/bus"
 
-## the project defaults, loaded once. [press, hover, bus]
+## the project defaults, loaded once. [press, hover, cancel, bus]
 static var _defaults: Array = []
 ## stream -> its AudioStreamPlayer, so the same click can overlap itself.
 static var _players := {}
 
-## plays the press sound for [param o], if it has one.
+## plays the press sound for [param o] (the cancel sound for a cancel button), if it has one.
 static func press(o: OmniButton) -> void:
-	_play(o, o.press_sound, 0)
+	_play(o, o.press_sound, 2 if o.cancel_button else 0)
 
 ## plays the hover sound for [param o], if it has one.
 static func hover(o: OmniButton) -> void:
 	_play(o, o.hover_sound, 1)
+
+## plays the project cancel sound, for a window backing out. [param from] just needs to be in the tree.
+static func cancel(from: Node) -> void:
+	if Engine.is_editor_hint() or from == null or not from.is_inside_tree():
+		return
+	var defaults := _get_defaults()
+	if defaults[2] != null:
+		_play_stream(from, defaults[2], defaults[3])
 
 ## the project default sounds again, after you change the project settings from code.
 static func reload_defaults() -> void:
@@ -36,6 +47,9 @@ static func _play(o: OmniButton, own: AudioStream, which: int) -> void:
 		stream = defaults[which]
 	if stream == null:
 		return
+	_play_stream(o, stream, o.sound_bus if o.sound_bus != &"" else defaults[3])
+
+static func _play_stream(from: Node, stream: AudioStream, bus: StringName) -> void:
 	var player: AudioStreamPlayer = _players.get(stream)
 	if player == null or not is_instance_valid(player):
 		player = AudioStreamPlayer.new()
@@ -43,9 +57,9 @@ static func _play(o: OmniButton, own: AudioStream, which: int) -> void:
 		player.stream = stream
 		player.max_polyphony = 4
 		player.process_mode = Node.PROCESS_MODE_ALWAYS # menus click while the game is paused
-		o.get_tree().root.add_child(player)
+		from.get_tree().root.add_child(player)
 		_players[stream] = player
-	player.bus = o.sound_bus if o.sound_bus != &"" else defaults[2]
+	player.bus = bus
 	player.play()
 
 static func _get_defaults() -> Array:
@@ -53,6 +67,7 @@ static func _get_defaults() -> Array:
 		_defaults = [
 			_load(ProjectSettings.get_setting(PRESS_SETTING, "")),
 			_load(ProjectSettings.get_setting(HOVER_SETTING, "")),
+			_load(ProjectSettings.get_setting(CANCEL_SETTING, "")),
 			StringName(str(ProjectSettings.get_setting(BUS_SETTING, "Master"))),
 		]
 	return _defaults

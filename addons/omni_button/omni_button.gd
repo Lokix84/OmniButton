@@ -502,6 +502,9 @@ var _cooldown_trigger := CooldownTrigger.NONE
 ## press (enable_pressed_actions on) use them, so plain text stays quiet. turn it off for things like
 ## joysticks or text boxes you click to move on.
 @export var use_default_sounds: bool = true
+## plays the cancel sound ([b]omni_button/sound/cancel_sound[/b]) instead of the press sound, for
+## Back and Close buttons. its own [member press_sound] still wins.
+@export var cancel_button: bool = false
 ## audio bus for this button's sounds. empty uses [b]omni_button/sound/bus[/b].
 @export var sound_bus: StringName = &""
 #endregion

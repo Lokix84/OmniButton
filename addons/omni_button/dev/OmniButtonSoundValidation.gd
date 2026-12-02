@@ -1,6 +1,7 @@
 extends SceneTree
-# checks OmniButton's press and hover sounds: a button's own sound wins, pressable buttons fall back
-# on the project's sounds, plain text and opted out buttons stay quiet, and the bus is right.
+# checks OmniButton's press, hover and cancel sounds: a button's own sound wins, pressable buttons
+# fall back on the project's sounds, plain text and opted out buttons stay quiet, the bus is right,
+# and Back buttons and windows backing out play the cancel sound.
 # usage: godot --headless --path . -s res://addons/omni_button/dev/OmniButtonSoundValidation.gd
 
 var _failures: Array[String] = []
@@ -18,6 +19,8 @@ func _run() -> void:
 	DirAccess.make_dir_recursive_absolute(dir)
 	ResourceSaver.save(def_press, dir + "press.tres")
 	ResourceSaver.save(def_hover, dir + "hover.tres")
+	ResourceSaver.save(_tone(220.0), dir + "cancel.tres")
+	var old_cancel = ProjectSettings.get_setting(OmniButtonSound.CANCEL_SETTING, "")
 	var old := [ProjectSettings.get_setting(OmniButtonSound.PRESS_SETTING, ""), ProjectSettings.get_setting(OmniButtonSound.HOVER_SETTING, ""), ProjectSettings.get_setting(OmniButtonSound.BUS_SETTING, "Master")]
 	AudioServer.add_bus(AudioServer.bus_count)
 	AudioServer.set_bus_name(AudioServer.bus_count - 1, "TestUI")
@@ -71,8 +74,40 @@ func _run() -> void:
 		_check(n.use_default_sounds == false, path.get_file() + " opts out of the project sounds")
 		n.free()
 
+	# cancel: Back buttons and windows backing out
+	ProjectSettings.set_setting(OmniButtonSound.CANCEL_SETTING, dir + "cancel.tres")
+	OmniButtonSound.reload_defaults()
+	var cancel_sound := _loaded(dir + "cancel.tres")
+	_stop_all()
+	var back := _button(true)
+	back.cancel_button = true
+	OmniButtonInput._emit_pressed(back, "test")
+	_check(_playing(cancel_sound) and not _playing(_loaded(dir + "press.tres")), "a cancel button plays the cancel sound, not the press sound")
+	_stop_all()
+	var popup: OmniPopup = load("res://addons/omni_button/prebuilt/dialog/windows/popup/omni_popup.tscn").instantiate()
+	root.add_child(popup)
+	popup.choose("Which?", PackedStringArray(["A", "B"]))
+	for i in 5: await process_frame
+	popup._cancel_with_sound()
+	_check(_playing(cancel_sound), "Esc on a popup you can cancel plays the cancel sound")
+	for i in 30: await process_frame
+	_stop_all()
+	popup.allow_cancel = false
+	popup.choose("Which?", PackedStringArray(["A", "B"]))
+	for i in 5: await process_frame
+	popup._cancel_with_sound()
+	_check(not _playing(cancel_sound), "no cancel sound when the popup can't be cancelled")
+	popup.queue_free()
+	for path in ["res://addons/omni_button/prebuilt/menus/screens/omni_catalog_menu_stylized.tscn", "res://addons/omni_button/prebuilt/menus/screens/omni_options_menu.tscn"]:
+		var menu = load(path).instantiate()
+		root.add_child(menu)
+		await process_frame
+		_check(menu.back_button.cancel_button, path.get_file() + "'s Back button plays the cancel sound")
+		menu.queue_free()
+	ProjectSettings.set_setting(OmniButtonSound.CANCEL_SETTING, old_cancel)
+
 	_set_defaults(old[0], old[1], old[2])
-	for f in ["press.tres", "hover.tres"]:
+	for f in ["press.tres", "hover.tres", "cancel.tres"]:
 		DirAccess.remove_absolute(dir + f)
 	DirAccess.remove_absolute(dir)
 	if _failures.is_empty():

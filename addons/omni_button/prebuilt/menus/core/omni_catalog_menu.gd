@@ -93,6 +93,7 @@ func _ready() -> void:
 		empty_label.text = empty_text
 	if Engine.is_editor_hint():
 		return
+	back_button.cancel_button = true
 	back_button.pressed.connect(func(): if is_top(): cancel())
 	# the stylizer restyles the list when opening, put the picked item's mark back after
 	opened.connect(_mark_current)

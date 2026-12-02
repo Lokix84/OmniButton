@@ -81,6 +81,7 @@ func _ready() -> void:
 	if Engine.is_editor_hint():
 		return
 	tabs.pages = pages
+	back_button.cancel_button = true
 	back_button.pressed.connect(func(): if is_top(): close())
 	reset_button.pressed.connect(_on_reset_pressed)
 	tabs.tab_changed.connect(func(_i: int):

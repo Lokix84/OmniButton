@@ -137,6 +137,10 @@ func cancel() -> void:
 	canceled.emit()
 	_answer(cancel_index)
 
+## Esc and backdrop clicks only back out (and make the cancel sound) when cancelling is allowed.
+func _cancel_has_effect() -> bool:
+	return is_open() and allow_cancel
+
 func _answer(index: int) -> void:
 	if not _waiting:
 		return

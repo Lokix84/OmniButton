@@ -60,10 +60,10 @@ func _sync_autoloads() -> void:
 		elif not wanted and present:
 			remove_autoload_singleton(a[0])
 
-## project settings > omni_button/sound/*: the press and hover sounds every pressable OmniButton uses
-## unless it sets its own, and the bus they play on.
+## project settings > omni_button/sound/*: the press, hover and cancel sounds every pressable
+## OmniButton (and window backing out) uses unless it sets its own, and the bus they play on.
 func _register_sound_settings() -> void:
-	for entry in [[OmniButtonSound.PRESS_SETTING, ""], [OmniButtonSound.HOVER_SETTING, ""]]:
+	for entry in [[OmniButtonSound.PRESS_SETTING, ""], [OmniButtonSound.HOVER_SETTING, ""], [OmniButtonSound.CANCEL_SETTING, ""]]:
 		if not ProjectSettings.has_setting(entry[0]):
 			ProjectSettings.set_setting(entry[0], entry[1])
 		ProjectSettings.set_initial_value(entry[0], entry[1])
