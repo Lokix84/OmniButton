@@ -12,8 +12,11 @@ const PRESS_SETTING := "omni_button/sound/press_sound"
 const HOVER_SETTING := "omni_button/sound/hover_sound"
 const CANCEL_SETTING := "omni_button/sound/cancel_sound"
 const BUS_SETTING := "omni_button/sound/bus"
+const PRESS_VOLUME_SETTING := "omni_button/sound/press_volume_db"
+const HOVER_VOLUME_SETTING := "omni_button/sound/hover_volume_db"
+const CANCEL_VOLUME_SETTING := "omni_button/sound/cancel_volume_db"
 
-## the project defaults, loaded once. [press, hover, cancel, bus]
+## the project defaults, loaded once. [press, hover, cancel, bus, press dB, hover dB, cancel dB]
 static var _defaults: Array = []
 ## stream -> its AudioStreamPlayer, so the same click can overlap itself.
 static var _players := {}
@@ -32,7 +35,7 @@ static func cancel(from: Node) -> void:
 		return
 	var defaults := _get_defaults()
 	if defaults[2] != null:
-		_play_stream(from, defaults[2], defaults[3])
+		_play_stream(from, defaults[2], defaults[3], defaults[6])
 
 ## the project default sounds again, after you change the project settings from code.
 static func reload_defaults() -> void:
@@ -43,13 +46,16 @@ static func _play(o: OmniButton, own: AudioStream, which: int) -> void:
 		return
 	var stream := own
 	var defaults := _get_defaults()
+	# its own sound plays at its own volume, a project sound at the project's volume for that sound
+	var volume := o.sound_volume_db
 	if stream == null and o.use_default_sounds and o._action_enabled(o.ACT_PRESSED):
 		stream = defaults[which]
+		volume = defaults[4 + which]
 	if stream == null:
 		return
-	_play_stream(o, stream, o.sound_bus if o.sound_bus != &"" else defaults[3])
+	_play_stream(o, stream, o.sound_bus if o.sound_bus != &"" else defaults[3], volume)
 
-static func _play_stream(from: Node, stream: AudioStream, bus: StringName) -> void:
+static func _play_stream(from: Node, stream: AudioStream, bus: StringName, volume_db: float) -> void:
 	var player: AudioStreamPlayer = _players.get(stream)
 	if player == null or not is_instance_valid(player):
 		player = AudioStreamPlayer.new()
@@ -60,6 +66,7 @@ static func _play_stream(from: Node, stream: AudioStream, bus: StringName) -> vo
 		from.get_tree().root.add_child(player)
 		_players[stream] = player
 	player.bus = bus
+	player.volume_db = volume_db
 	player.play()
 
 static func _get_defaults() -> Array:
@@ -69,6 +76,9 @@ static func _get_defaults() -> Array:
 			_load(ProjectSettings.get_setting(HOVER_SETTING, "")),
 			_load(ProjectSettings.get_setting(CANCEL_SETTING, "")),
 			StringName(str(ProjectSettings.get_setting(BUS_SETTING, "Master"))),
+			float(ProjectSettings.get_setting(PRESS_VOLUME_SETTING, 0.0)),
+			float(ProjectSettings.get_setting(HOVER_VOLUME_SETTING, 0.0)),
+			float(ProjectSettings.get_setting(CANCEL_VOLUME_SETTING, 0.0)),
 		]
 	return _defaults
 

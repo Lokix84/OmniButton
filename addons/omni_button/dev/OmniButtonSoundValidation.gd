@@ -74,6 +74,21 @@ func _run() -> void:
 		_check(n.use_default_sounds == false, path.get_file() + " opts out of the project sounds")
 		n.free()
 
+	# volumes: each project sound has its own, a button's own sound uses the button's
+	ProjectSettings.set_setting(OmniButtonSound.PRESS_VOLUME_SETTING, -6.0)
+	ProjectSettings.set_setting(OmniButtonSound.HOVER_VOLUME_SETTING, -2.0)
+	OmniButtonSound.reload_defaults()
+	OmniButtonInput._emit_pressed(pressable, "test")
+	_check(is_equal_approx(_player(_loaded(dir + "press.tres")).volume_db, -6.0), "the project press sound plays at press_volume_db")
+	OmniButtonInput.on_mouse_entered(pressable)
+	_check(is_equal_approx(_player(_loaded(dir + "hover.tres")).volume_db, -2.0), "the project hover sound plays at hover_volume_db")
+	own.sound_volume_db = -10.0
+	OmniButtonInput._emit_pressed(own, "test")
+	_check(is_equal_approx(_player(own_press).volume_db, -10.0), "a button's own sound plays at its sound_volume_db")
+	ProjectSettings.set_setting(OmniButtonSound.PRESS_VOLUME_SETTING, 0.0)
+	ProjectSettings.set_setting(OmniButtonSound.HOVER_VOLUME_SETTING, 0.0)
+	OmniButtonSound.reload_defaults()
+
 	# cancel: Back buttons and windows backing out
 	ProjectSettings.set_setting(OmniButtonSound.CANCEL_SETTING, dir + "cancel.tres")
 	OmniButtonSound.reload_defaults()
@@ -83,6 +98,12 @@ func _run() -> void:
 	back.cancel_button = true
 	OmniButtonInput._emit_pressed(back, "test")
 	_check(_playing(cancel_sound) and not _playing(_loaded(dir + "press.tres")), "a cancel button plays the cancel sound, not the press sound")
+	ProjectSettings.set_setting(OmniButtonSound.CANCEL_VOLUME_SETTING, -4.0)
+	OmniButtonSound.reload_defaults()
+	OmniButtonInput._emit_pressed(back, "test")
+	_check(is_equal_approx(_player(cancel_sound).volume_db, -4.0), "the cancel sound plays at cancel_volume_db")
+	ProjectSettings.set_setting(OmniButtonSound.CANCEL_VOLUME_SETTING, 0.0)
+	OmniButtonSound.reload_defaults()
 	_stop_all()
 	var popup: OmniPopup = load("res://addons/omni_button/prebuilt/dialog/windows/popup/omni_popup.tscn").instantiate()
 	root.add_child(popup)

@@ -74,6 +74,13 @@ func _register_sound_settings() -> void:
 	ProjectSettings.set_initial_value(OmniButtonSound.BUS_SETTING, "Master")
 	ProjectSettings.add_property_info({"name": OmniButtonSound.BUS_SETTING, "type": TYPE_STRING})
 	ProjectSettings.set_as_basic(OmniButtonSound.BUS_SETTING, true)
+	# how loud each project sound plays, in dB. 0 is the sound as is.
+	for setting in [OmniButtonSound.PRESS_VOLUME_SETTING, OmniButtonSound.HOVER_VOLUME_SETTING, OmniButtonSound.CANCEL_VOLUME_SETTING]:
+		if not ProjectSettings.has_setting(setting):
+			ProjectSettings.set_setting(setting, 0.0)
+		ProjectSettings.set_initial_value(setting, 0.0)
+		ProjectSettings.add_property_info({"name": setting, "type": TYPE_FLOAT, "hint": PROPERTY_HINT_RANGE, "hint_string": "-40,12,0.5,suffix:dB"})
+		ProjectSettings.set_as_basic(setting, true)
 
 ## project settings > omni_button/dialog/*: which scene each window uses.
 func _register_dialog_settings() -> void:

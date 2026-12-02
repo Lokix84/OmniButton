@@ -507,6 +507,9 @@ var _cooldown_trigger := CooldownTrigger.NONE
 @export var cancel_button: bool = false
 ## audio bus for this button's sounds. empty uses [b]omni_button/sound/bus[/b].
 @export var sound_bus: StringName = &""
+## volume of this button's own [member press_sound] / [member hover_sound], in dB (0 is as is,
+## -6 about half as loud). the project sounds use their own volumes in [b]omni_button/sound[/b].
+@export_range(-40.0, 12.0, 0.5, "suffix:dB") var sound_volume_db: float = 0.0
 #endregion
 
 
