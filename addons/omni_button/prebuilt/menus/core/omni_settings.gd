@@ -42,6 +42,8 @@ static var _loaded := false
 static var _watchers: Array[Callable] = []
 ## everything read from the settings file, so settings defined after loading still get their saved value.
 static var _file_values: Dictionary = {}
+## bus name -> the level it had before a volume slider first touched it (your bus layout), in dB.
+static var _bus_base_db: Dictionary = {}
 
 static func _static_init() -> void:
 	_define_builtins()
@@ -338,12 +340,30 @@ static func _define_builtins() -> void:
 		"apply": func(v: float): OmniTextWindow.text_speed_scale = v,
 	})
 
+## a volume slider is a percent of the bus's own level: 100% plays it at the level you gave it in the
+## Audio panel (your bus layout), 50% about 6 dB under that, 0% mutes it.
 static func _apply_bus(value: float, bus_name: String) -> void:
 	var index := AudioServer.get_bus_index(bus_name)
 	if index < 0:
 		return # the project doesn't have a bus with this name, the setting still saves though.
-	AudioServer.set_bus_volume_db(index, linear_to_db(maxf(value, 0.0001)))
+	AudioServer.set_bus_volume_db(index, get_bus_base_db(bus_name) + linear_to_db(maxf(value, 0.0001)))
 	AudioServer.set_bus_mute(index, value <= 0.001)
+
+## the level a volume slider at 100% plays [param bus_name] at, in dB: what the bus was at before a
+## slider first touched it, so the level from your bus layout (the Audio panel).
+static func get_bus_base_db(bus_name: String) -> float:
+	if not _bus_base_db.has(bus_name):
+		var index := AudioServer.get_bus_index(bus_name)
+		_bus_base_db[bus_name] = AudioServer.get_bus_volume_db(index) if index >= 0 else 0.0
+	return _bus_base_db[bus_name]
+
+## changes the 100% level of [param bus_name] from code, and puts the volume slider's percent on top again.
+static func set_bus_base_db(bus_name: String, db: float) -> void:
+	_bus_base_db[bus_name] = db
+	for key in _defs:
+		var apply: Variant = _defs[key].get("apply")
+		if apply is Callable and (apply as Callable).get_bound_arguments() == [bus_name]:
+			_apply_bus(float(get_value(key)), bus_name)
 
 static func _apply_window_mode(value: String) -> void:
 	if not _can_change_window():

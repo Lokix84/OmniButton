@@ -126,7 +126,7 @@ The built-in settings:
 | `display/vsync` | On | On / Off | VSync (hidden on the web and phones) |
 | `gameplay/text_speed` | Normal | choice: Slow, Normal, Fast, Instant | how fast dialog text types |
 
-**Audio buses:** name your buses "Music" and "SFX" in the **Audio** panel (at the bottom of the editor) and the volume sliders control them. A bus that doesn't exist is simply skipped.
+**Audio buses:** name your buses "Music" and "SFX" in the **Audio** panel (at the bottom of the editor) and the volume sliders control them. A bus that doesn't exist is simply skipped. A slider is a percent of the bus's own level: set the Music bus to -10 dB in the Audio panel and 100% plays it at -10 dB, 50% about 6 dB under that, 0% mutes it. So your bus levels stay your mix and the sliders scale it. From code, `OmniSettings.set_bus_base_db("Music", -10.0)` changes that 100% level.
 
 **Your own settings** show up on the options screen with no extra UI work. Define them once, at startup (an autoload of your own is a good place); a setting defined after the settings file loaded still gets its saved value:
 
@@ -167,7 +167,7 @@ Each setting takes the same options as `define`, plus:
 
 | Target | Does |
 |---|---|
-| `bus:Music` | sets that audio bus's volume (0 mutes it) |
+| `bus:Music` | sets that audio bus's volume as a percent of its own level (0 mutes it) |
 | `engine:time_scale` | sets an `Engine` property |
 | `project:some/setting` | sets a project setting |
 | `node:/root/Game:property` | sets a property on that node, or calls the method with that name with the value. The node is looked up each time, so an autoload works. |
