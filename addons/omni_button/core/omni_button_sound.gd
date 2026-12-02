@@ -37,6 +37,13 @@ static func cancel(from: Node) -> void:
 	if defaults[2] != null:
 		_play_stream(from, defaults[2], defaults[3], defaults[6])
 
+## plays [param stream] on [param bus] at [param volume_db], on the same shared players (a settings
+## slider's preview uses this). [param from] just needs to be in the tree.
+static func play(from: Node, stream: AudioStream, bus: StringName = &"Master", volume_db := 0.0) -> void:
+	if Engine.is_editor_hint() or stream == null or from == null or not from.is_inside_tree():
+		return
+	_play_stream(from, stream, bus, volume_db)
+
 ## the project default sounds again, after you change the project settings from code.
 static func reload_defaults() -> void:
 	_defaults = []

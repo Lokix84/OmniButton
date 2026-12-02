@@ -44,6 +44,10 @@ static var _watchers: Array[Callable] = []
 static var _file_values: Dictionary = {}
 ## bus name -> the level it had before a volume slider first touched it (your bus layout), in dB.
 static var _bus_base_db: Dictionary = {}
+## key -> when its preview last played (msec), so dragging a slider doesn't machine gun it.
+static var _last_preview: Dictionary = {}
+## the shortest gap between two previews of one setting, in msec.
+const PREVIEW_GAP_MS := 150
 
 static func _static_init() -> void:
 	_define_builtins()
@@ -63,7 +67,10 @@ static func _static_init() -> void:
 ## - [code]apply[/code]: a [Callable] that gets the value whenever it's set or loaded. if a node that
 ## can get freed defines the setting, give it one of that node's methods rather than a lambda: a
 ## freed node's method is skipped, a lambda from it errors.[br]
-## - [code]hidden[/code]: [code]true[/code] keeps it off the options screen (like on a platform that can't use it).
+## - [code]hidden[/code]: [code]true[/code] keeps it off the options screen (like on a platform that can't use it).[br]
+## - [code]preview[/code]: for SLIDER, a sound (an [AudioStream] or its path) that plays as the slider moves,
+## so you hear the new level. it plays on the setting's bus ([code]bus:[/code] apply), or on
+## [code]preview_bus[/code] if you give one.
 static func define(key: String, default_value: Variant, options: Dictionary = {}) -> void:
 	var def := options.duplicate()
 	def["key"] = key
@@ -105,6 +112,7 @@ static func define(key: String, default_value: Variant, options: Dictionary = {}
 ## - [code]apply[/code]: where the value goes. [code]"bus:Music"[/code] (a bus volume), [code]"engine:time_scale"[/code]
 ## (an [Engine] property), [code]"project:some/setting"[/code] (a project setting), or
 ## [code]"node:/root/Game:property"[/code] (a property on a node, or a method of that name, called with the value).[br]
+## - [code]preview[/code]: a sound file path to play while the slider moves (see [method define]).[br]
 ## a key that's already defined (like a built-in) keeps everything the entry doesn't give, so
 ## [code]{"key": "display/window_size", "default": 1, "type": "int"}[/code] only changes its default.[br]
 ## each page takes [code]page[/code], [code]scene[/code] and [code]debug_only[/code] (only shows in debug builds), see [method OmniOptionsMenu.define_page].
@@ -195,6 +203,35 @@ static func _json_target(target: String) -> Callable:
 					node.set(member, v)
 	push_error("OmniSettings: unknown apply target '%s' (use bus:, engine:, project: or node:)." % target)
 	return Callable()
+
+## plays [param key]'s [code]preview[/code] sound on its bus, if it has one. the options screen calls this
+## when a slider moves. it skips a preview that comes too soon after the last one.
+static func play_preview(key: String) -> void:
+	var def: Dictionary = _defs.get(key, {})
+	var preview: Variant = def.get("preview")
+	if preview == null or str(preview) == "":
+		return
+	var stream: AudioStream = preview if preview is AudioStream else null
+	if stream == null and ResourceLoader.exists(str(preview)):
+		stream = load(str(preview)) as AudioStream
+	var tree := Engine.get_main_loop() as SceneTree
+	if stream == null or tree == null:
+		return
+	var now := Time.get_ticks_msec()
+	if _last_preview.has(key) and now - int(_last_preview[key]) < PREVIEW_GAP_MS:
+		return
+	_last_preview[key] = now
+	var bus := str(def.get("preview_bus", _bus_of(def)))
+	OmniButtonSound.play(tree.root, stream, StringName(bus))
+
+## the bus a setting's [code]bus:[/code] apply sets, or "Master".
+static func _bus_of(def: Dictionary) -> String:
+	var apply: Variant = def.get("apply")
+	if apply is Callable and (apply as Callable).get_method() == &"_apply_bus":
+		var args := (apply as Callable).get_bound_arguments()
+		if not args.is_empty():
+			return str(args[0])
+	return "Master"
 
 ## true if [param key] has been defined.
 static func has_setting(key: String) -> bool:

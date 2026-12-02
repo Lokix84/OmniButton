@@ -245,6 +245,7 @@ func _make_slider(def: Dictionary, row: HBoxContainer) -> HSlider:
 		show.call(v)
 		var value := lerpf(lo, hi, v / 100.0)
 		OmniSettings.set_value(key, value)
+		OmniSettings.play_preview(key)
 		setting_changed.emit(key, value))
 	holder.add_child(slider)
 	holder.add_child(shown)

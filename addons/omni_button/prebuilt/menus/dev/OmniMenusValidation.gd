@@ -313,6 +313,23 @@ func _check_options() -> void:
 	opts.setting_changed.connect(func(k, v): changes.append(k))
 	slider.value = 30.0
 	_check(is_equal_approx(OmniSettings.get_value("audio/music"), 0.3) and changes == ["audio/music"], "options: moving a slider changes the setting")
+	# a slider with a preview plays it on its bus as it moves, but not over and over while dragging
+	var beep := AudioStreamWAV.new()
+	beep.format = AudioStreamWAV.FORMAT_16_BITS
+	beep.mix_rate = 22050
+	beep.data = PackedByteArray()
+	beep.data.resize(22050)
+	OmniSettings._defs["audio/music"]["preview"] = beep
+	OmniSettings._last_preview.clear()
+	slider.value = 40.0
+	var preview_player: AudioStreamPlayer = OmniButtonSound._players.get(beep)
+	_check(preview_player != null and preview_player.playing and preview_player.bus == OmniSettings._bus_of(OmniSettings._defs["audio/music"]), "options: a slider plays its preview sound on its bus")
+	_check(OmniSettings._bus_of(OmniSettings._defs["audio/music"]) == "Music", "options: the preview bus comes from the bus: apply")
+	var first_time: int = OmniSettings._last_preview["audio/music"]
+	slider.value = 45.0
+	_check(OmniSettings._last_preview["audio/music"] == first_time, "options: a preview right after another one gets skipped")
+	OmniSettings._defs["audio/music"].erase("preview")
+	slider.value = 30.0
 	_joy(JOY_BUTTON_RIGHT_SHOULDER)
 	await _frames(2)
 	_joy(JOY_BUTTON_RIGHT_SHOULDER)

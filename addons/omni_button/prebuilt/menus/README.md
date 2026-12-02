@@ -163,6 +163,7 @@ A bool becomes an On / Off row, a `choices` list a choice row, anything else a 0
 Each setting takes the same options as `define`, plus:
 - `type`: `"int"`, `"float"`, `"bool"` or `"string"`. JSON numbers are all floats, so say `"int"` for whole numbers (the choices' values get converted too).
 - `format`: a format string for the slider's text (`"x%.1f"`), or `"percent"` for the value times 100.
+- `preview`: a sound file that plays while the slider moves, on the slider's bus (or `preview_bus`), so players hear the level they're picking. For example a UI volume slider that plays the hover sound. While dragging it plays at most every 0.15 seconds.
 - `apply`, where the value goes:
 
 | Target | Does |
