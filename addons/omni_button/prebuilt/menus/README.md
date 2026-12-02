@@ -156,9 +156,12 @@ A bool becomes an On / Off row, a `choices` list a choice row, anything else a 0
 		 "format": "x%.1f", "apply": "engine:time_scale"},
 		{"key": "video/pixelate", "default": true, "hidden": true, "apply": "node:/root/Effects:pixelate_enabled"}
 	],
-	"pages": [{"page": "Credits", "scene": "res://ui/credits.tscn"}]
+	"pages": [{"page": "Credits", "scene": "res://ui/credits.tscn"}],
+	"page_order": ["Gameplay", "Display", "Audio", "Credits"]
 }
 ```
+
+`page_order` sets the order of the tabs. Tabs you leave out come after the listed ones, in the order their first setting was defined (the built-in Audio, Display and Gameplay are defined first). From code, set `OmniSettings.page_order`.
 
 Each setting takes the same options as `define`, plus:
 - `type`: `"int"`, `"float"`, `"bool"` or `"string"`. JSON numbers are all floats, so say `"int"` for whole numbers (the choices' values get converted too).

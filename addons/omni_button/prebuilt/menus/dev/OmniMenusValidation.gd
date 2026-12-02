@@ -96,6 +96,7 @@ func _check_settings_file() -> void:
 			{"page": "FileCredits", "scene": "res://addons/omni_button/prebuilt/dialog/parts/omni_option_button.tscn"},
 			{"page": "FileDev", "scene": "res://addons/omni_button/prebuilt/dialog/parts/omni_option_button.tscn", "debug_only": true},
 		],
+		"page_order": ["FileTest", "Audio"],
 	}
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	f.store_string(JSON.stringify(data))
@@ -117,6 +118,8 @@ func _check_settings_file() -> void:
 	var format: Callable = OmniSettings.get_definition("filetest/speed")["format"]
 	_check(format.call(1.5) == "x1.5", "settings file: format strings turn into slider text")
 	_check(OmniSettings.get_pages().has("FileTest") and not OmniSettings.get_pages().has("filetest"), "settings file: pages come from the entries")
+	_check(OmniSettings.page_order == PackedStringArray(["FileTest", "Audio"]) and OmniSettings.get_pages()[0] == "FileTest", "settings file: page_order sets the tab order")
+	OmniSettings.page_order = PackedStringArray()
 	var pages := OmniOptionsMenu.get_custom_pages().map(func(p): return p["page"])
 	_check(pages.has("FileCredits") and pages.has("FileDev"), "settings file: scene pages get defined (debug_only shows in a debug build)")
 	_check(OmniSettings.define_from_file("user://does_not_exist.json") == 0, "settings file: a missing file defines nothing")
@@ -145,6 +148,10 @@ func _check_settings_file() -> void:
 
 func _check_settings() -> void:
 	_check(OmniSettings.get_pages() == PackedStringArray(["Audio", "Display", "Gameplay"]), "settings: built-in pages in order")
+	OmniSettings.page_order = PackedStringArray(["Gameplay", "Nope", "Audio"])
+	_check(OmniSettings.get_pages() == PackedStringArray(["Gameplay", "Audio", "Display"]), "settings: page_order puts its tabs first, the rest after")
+	_check(OmniSettings.sort_pages(PackedStringArray(["Credits", "Audio", "Gameplay"])) == PackedStringArray(["Gameplay", "Audio", "Credits"]), "settings: sort_pages places pages that aren't settings pages too")
+	OmniSettings.page_order = PackedStringArray()
 	_check(OmniSettings.get_value("audio/music") == 0.8 and OmniSettings.get_value("gameplay/text_speed") == 1.0, "settings: built-in defaults")
 	# windowed size: biggest whole multiple of 640x360 that fits the room left on the screen
 	_check(OmniSettings.window_base_size == Vector2i(640, 360), "settings: windowed base size is 640x360")

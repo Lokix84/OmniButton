@@ -104,6 +104,7 @@ func rebuild() -> void:
 	for p in custom:
 		if not _page_names.has(p["page"]):
 			_page_names.append(p["page"])
+	_page_names = OmniSettings.sort_pages(_page_names)
 	var t := get_dialog_theme()
 	for page in _page_names:
 		var tab := _make_button(page, t)

@@ -34,6 +34,10 @@ const DEFAULT_PATH := "user://settings.cfg"
 ## the biggest that fits the screen minus the taskbar and title bar). change it with
 ## [method set_window_base_size].
 static var window_base_size := Vector2i(640, 360)
+## the options screen tabs in this order, like [code]["Gameplay", "Display", "Audio"][/code]. tabs not
+## in the list come after, in the order their first setting was defined. empty keeps that order.
+## a settings file sets it with [code]"page_order"[/code].
+static var page_order := PackedStringArray()
 
 static var _defs: Dictionary = {}
 static var _values: Dictionary = {}
@@ -115,7 +119,8 @@ static func define(key: String, default_value: Variant, options: Dictionary = {}
 ## - [code]preview[/code]: a sound file path to play while the slider moves (see [method define]).[br]
 ## a key that's already defined (like a built-in) keeps everything the entry doesn't give, so
 ## [code]{"key": "display/window_size", "default": 1, "type": "int"}[/code] only changes its default.[br]
-## each page takes [code]page[/code], [code]scene[/code] and [code]debug_only[/code] (only shows in debug builds), see [method OmniOptionsMenu.define_page].
+## each page takes [code]page[/code], [code]scene[/code] and [code]debug_only[/code] (only shows in debug builds), see [method OmniOptionsMenu.define_page].[br]
+## [code]"page_order"[/code] (next to [code]"settings"[/code]) lists the tabs in the order you want, see [member page_order].
 static func define_from_file(path: String) -> int:
 	if not FileAccess.file_exists(path):
 		push_error("OmniSettings: no settings file at '%s'." % path)
@@ -152,6 +157,8 @@ static func define_from_file(path: String) -> int:
 			options = merged
 		define(key, default_value, options)
 		count += 1
+	if data.get("page_order") is Array:
+		page_order = PackedStringArray(data["page_order"])
 	for entry in data.get("pages", []):
 		if not entry is Dictionary or str(entry.get("page", "")) == "" or not ResourceLoader.exists(str(entry.get("scene", ""))):
 			push_error("OmniSettings: a page in '%s' needs a page name and a scene that exists: %s" % [path, entry])
@@ -251,7 +258,7 @@ static func get_definitions(page: String) -> Array[Dictionary]:
 	out.sort_custom(func(a, b): return a["order"] < b["order"])
 	return out
 
-## the options screen pages, in the order their first setting was defined.
+## the options screen pages, in [member page_order], then the order their first setting was defined.
 static func get_pages() -> PackedStringArray:
 	var firsts := {}
 	for def: Dictionary in _defs.values():
@@ -262,7 +269,18 @@ static func get_pages() -> PackedStringArray:
 			firsts[page] = def["order"]
 	var pages := firsts.keys()
 	pages.sort_custom(func(a, b): return firsts[a] < firsts[b])
-	return PackedStringArray(pages)
+	return sort_pages(PackedStringArray(pages))
+
+## [param pages] in [member page_order]: the listed ones first, in its order, then the rest as they came.
+static func sort_pages(pages: PackedStringArray) -> PackedStringArray:
+	var listed := PackedStringArray()
+	for page in page_order:
+		if pages.has(page):
+			listed.append(page)
+	for page in pages:
+		if not listed.has(page):
+			listed.append(page)
+	return listed
 
 #endregion
 
