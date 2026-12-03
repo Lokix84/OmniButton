@@ -28,7 +28,7 @@ signal quit_game
 @export var confirm_quit := true
 ## the question it asks before Quit to title.
 @export_multiline var quit_question := "Quit to the title screen?\nUnsaved progress will be lost."
-## shows a Quit game item too (off by default, and hidden on the web and phones).
+## shows a Quit game item too (off by default, and always hidden on the web and iOS).
 @export var show_quit_game := false:
 	set(value):
 		show_quit_game = value

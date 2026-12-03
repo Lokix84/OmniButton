@@ -19,7 +19,7 @@ signal continue_pressed
 		can_continue = value
 		if is_node_ready():
 			set_item_visible(&"continue", value)
-## shows Quit. off by default on the web and phones since games don't quit there.
+## shows Quit. always hidden on the web and on iPhone / iPad, where games don't quit themselves.
 @export var show_quit := true:
 	set(value):
 		show_quit = value
@@ -53,5 +53,7 @@ func _handle_item(item: StringName) -> void:
 		&"quit":
 			get_tree().quit()
 
+## true where a game can't quit itself: the web (it's a browser tab) and iOS (Apple doesn't let
+## apps close themselves). Android can.
 static func _quit_unsupported() -> bool:
-	return OS.has_feature("web") or OS.has_feature("mobile")
+	return OS.has_feature("web") or OS.has_feature("ios")

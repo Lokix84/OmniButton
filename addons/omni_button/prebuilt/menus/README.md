@@ -34,7 +34,7 @@ func _ready() -> void:
 ```
 
 - **Continue** is hidden until you set `can_continue`.
-- **Options** opens the options screen and **Quit** quits, with no code. Quit is hidden on the web and phones.
+- **Options** opens the options screen and **Quit** quits, with no code. Quit is hidden on the web and on iOS, where games can't quit themselves. Android shows it.
 - Cancel doesn't close the title screen.
 - `close_on_start` (on) closes it when Start or Continue is pressed. Turn it off if you change scenes yourself.
 
