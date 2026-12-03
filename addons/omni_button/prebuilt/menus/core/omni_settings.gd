@@ -378,7 +378,8 @@ static func _define_builtins() -> void:
 	define("audio/music", 0.8, {"page": "Audio", "label": "Music", "apply": _apply_bus.bind("Music")})
 	define("audio/sfx", 0.8, {"page": "Audio", "label": "Sound effects", "apply": _apply_bus.bind("SFX")})
 	var desktop := not (OS.has_feature("web") or OS.has_feature("mobile"))
-	define("display/window_mode", "windowed", {
+	# phones always run fullscreen (see _apply_window_mode), so that's their default too
+	define("display/window_mode", "fullscreen" if OS.has_feature("mobile") else "windowed", {
 		"page": "Display", "label": "Window mode", "hidden": not desktop,
 		"choices": [["Windowed", "windowed"], ["Fullscreen", "fullscreen"]],
 		"apply": _apply_window_mode,
@@ -423,6 +424,9 @@ static func set_bus_base_db(bus_name: String, db: float) -> void:
 static func _apply_window_mode(value: String) -> void:
 	if not _can_change_window():
 		return
+	# a phone has no windows, only fullscreen, even if a save from a computer says windowed
+	if OS.has_feature("mobile"):
+		value = "fullscreen"
 	if value == "fullscreen":
 		if DisplayServer.window_get_mode() != DisplayServer.WINDOW_MODE_FULLSCREEN:
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)

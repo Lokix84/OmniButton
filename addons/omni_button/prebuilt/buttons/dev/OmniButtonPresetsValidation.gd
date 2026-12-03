@@ -110,6 +110,18 @@ func _run() -> void:
 	await create_timer(0.35).timeout
 	_click(cd)
 	_check(fired[0] == 2, "it can be pressed again once the cooldown ends")
+	# a cooldown can start partway, for showing a timer that's already running
+	await create_timer(0.35).timeout
+	cd.cooldown_duration = 4.0
+	cd.cooldown_start_delay = 1.0
+	cd.start_cooldown(1.0)
+	await process_frame
+	var left := cd.get_cooldown_time_left()
+	_check(left > 0.9 and left <= 1.0, "start_cooldown(time_left) starts partway and skips the start delay")
+	_check(cd._cooldown.visible and absf(cd._cooldown.size.y - cd.size.y * 0.25) < 2.0, "a cooldown started partway shows its fill partway (a quarter left, this preset drains)")
+	cd.start_cooldown()
+	await process_frame
+	_check(cd.get_cooldown_time_left() == 0.0 and cd._cooldown_delay_pending, "start_cooldown() with no time still waits out the start delay")
 
 	for b in made.values():
 		b.queue_free()
@@ -313,6 +325,22 @@ func _check_touch_presets() -> void:
 	_touch(0, Vector2(5, 305), false)
 	await process_frame
 	zone.queue_free()
+
+	# floating with hide_when_idle off: the ring shows at its spot, follows the finger, then goes back.
+	var resting: OmniJoystick = load(DIR + "presets/omni_floating_joystick.tscn").instantiate()
+	resting.hide_when_idle = false
+	resting.position = Vector2(0, 300)
+	root.add_child(resting)
+	await process_frame
+	var rest := resting.base.position
+	_check(resting.base.visible, "floating joystick, hide_when_idle off: the ring shows while idle")
+	_touch(0, Vector2(330, 480), true)
+	await process_frame
+	var moved := resting.base.position != rest
+	_touch(0, Vector2(330, 480), false)
+	await process_frame
+	_check(moved and resting.base.visible and resting.base.position == rest, "floating joystick, hide_when_idle off: the ring follows the finger and goes back to its spot")
+	resting.queue_free()
 
 	# swipe pad: one swiped signal per gesture, snapped to four directions.
 	var pad: OmniSwipePad = load(DIR + "presets/omni_swipe_pad.tscn").instantiate()

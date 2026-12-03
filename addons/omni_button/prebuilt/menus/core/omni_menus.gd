@@ -6,7 +6,9 @@ extends Node
 ## the menus work without it (each one loads the settings the first time it needs them). the
 ## autoload just makes sure volume, window mode and text speed are set from the very first frame,
 ## even in a game that doesn't open a menu before you start playing. turn it off with
-## [b]Project Settings > omni_button/menus/enable_autoload[/b].
+## [b]Project Settings > omni_button/menus/enable_autoload[/b].[br][br]
+## on phones it also stops the back button from quitting the game: back presses Esc instead, so it
+## opens the pause menu, backs out of a menu or closes a window, like Esc does on a computer.
 ## [codeblock]
 ## OmniMenus.open_options()
 ## OmniMenus.setting_changed.connect(func(key, value): print(key, " = ", value))
@@ -34,6 +36,22 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	OmniSettings.ensure_loaded()
 	OmniSettings.watch(_on_setting_changed)
+	if OS.has_feature("mobile"):
+		get_tree().quit_on_go_back = false
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST and not get_tree().quit_on_go_back:
+		press_back()
+
+## presses Esc (down and up), what the phone back button does. opens the pause menu in play, backs
+## out of a menu, closes a window.
+func press_back() -> void:
+	for down in [true, false]:
+		var key := InputEventKey.new()
+		key.keycode = KEY_ESCAPE
+		key.physical_keycode = KEY_ESCAPE
+		key.pressed = down
+		Input.parse_input_event(key)
 
 func _exit_tree() -> void:
 	OmniSettings.unwatch(_on_setting_changed)

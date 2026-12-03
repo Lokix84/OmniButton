@@ -39,7 +39,7 @@ For phones and tablets. They work with the mouse too, so you can test them on yo
 How each one behaves:
 
 - **Joystick:** touch anywhere on the ring and drag. The thumb follows your finger up to the ring's edge, and `axis` goes from -1 to 1 on each axis (up is negative y, like Godot's `Input.get_vector`). A small dead zone in the middle reads as zero. Letting go snaps the thumb back and `axis` to zero. Resize the node to resize the ring.
-- **Floating joystick:** the node is a touch zone. Size and anchor it to cover the area the player's thumb rests on, usually the left half of the screen. The ring appears under the finger and hides when it lifts.
+- **Floating joystick:** the node is a touch zone. Size and anchor it to cover the area the player's thumb rests on, usually the left half of the screen. The ring appears under the finger and hides when it lifts. Turn `hide_when_idle` off to keep the ring showing at its spot in the scene (say the bottom left corner): it still jumps under the finger, and goes back to its spot when the finger lifts.
 - **Swipe pad:** sends `swiped` once per swipe, as soon as the finger has moved `swipe_threshold` pixels (40), snapped to `Vector2.LEFT`, `RIGHT`, `UP` or `DOWN`. Turn off `four_way` for the exact direction.
 - **Action button:** round, with no hover effect. Set `output_action` to an InputMap action and the button holds that action down while pressed, the same as a key would.
 

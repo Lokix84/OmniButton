@@ -312,7 +312,7 @@ func _check_options() -> void:
 	var look := opts.get_dialog_theme()
 	var widest: OmniButton = opts.tabs.get_tabs()[2] # "Gameplay"
 	_check(widest.custom_minimum_size.x >= look.option_width("Gameplay") and look.option_width("Accessibility") > look.option_width("Audio"), "options: each tab is as wide as its name")
-	_check(opts.pages.get_child(0).get_child_count() == 3, "options: one row per Audio setting")
+	_check(opts._page_box(0).get_child_count() == 3, "options: one row per Audio setting")
 	var slider := opts.get_control("audio/music") as HSlider
 	_check(slider != null and is_equal_approx(slider.value, 80.0), "options: the music slider shows 80 %")
 	_check(root.gui_get_focus_owner() == opts.get_control("audio/master"), "options: the first row has focus")
@@ -400,13 +400,13 @@ func _check_custom_pages() -> void:
 	_check(mult_label.text == "x2.0" and is_equal_approx(OmniSettings.get_value("gameplay/test_multiplier"), 2.0), "slider format: moving it updates the text and the value")
 	_check(opts.tabs.get_tabs().size() == 4 and opts._page_names[3] == "Credits", "custom pages: a defined page gets its own tab after the settings pages")
 	_check(not opts._page_names.has("Dev"), "custom pages: visible returning false leaves the page out")
-	var gameplay := opts.pages.get_child(2)
+	var gameplay := opts._page_box(2)
 	_check(gameplay.get_child(gameplay.get_child_count() - 1).name == "GameplayExtra" and opts.get_control("gameplay/text_speed") != null, "custom pages: a settings page name puts the content under its rows")
 	_check(opts.reset_button.visible, "custom pages: Reset shows on a settings page")
 	opts.tabs.current_tab = 3
 	await _frames(3)
-	var credits := opts.pages.get_child(3)
-	_check(credits.visible and credits.get_child(0).name == "CreditsBox", "custom pages: the content shows on its tab")
+	var credits := opts._page_box(3)
+	_check(credits.is_visible_in_tree() and credits.get_child(0).name == "CreditsBox", "custom pages: the content shows on its tab")
 	_check(not opts.reset_button.visible, "custom pages: Reset hides on a page with no settings")
 	_check(root.gui_get_focus_owner() == credits.get_child(0).get_node("Thanks"), "custom pages: switching to it focuses its first focusable control")
 	opts.close()
@@ -421,7 +421,7 @@ func _check_custom_pages() -> void:
 		OmniOptionsMenu.remove_page(page)
 	opts.open()
 	await _frames(3)
-	_check(opts.tabs.get_tabs().size() == 3 and opts.pages.get_child(2).get_child(opts.pages.get_child(2).get_child_count() - 1).name != "GameplayExtra", "custom pages: remove_page takes them out")
+	_check(opts.tabs.get_tabs().size() == 3 and opts._page_box(2).get_child(opts._page_box(2).get_child_count() - 1).name != "GameplayExtra", "custom pages: remove_page takes them out")
 	opts.close()
 	await _frames(3)
 	opts.queue_free()
@@ -475,11 +475,41 @@ func _check_stylized() -> void:
 	await create_timer(0.6).timeout
 	_check(is_equal_approx(stylizer.bands.progress, 1.0) and start.modulate.a > 0.99, "stylized title: the bands sweep in and the items appear")
 	_check(stylizer.bands.band_color == look.menu_band_color and stylizer.bands.background_color == look.menu_background_color, "stylized title: the bands use the look's colors")
+	_check(stylizer.bands.show_bands, "stylized title: the bands show by default")
+	var no_bands := look.duplicate() as OmniDialogTheme
+	no_bands.show_menu_bands = false
+	title.dialog_theme = no_bands
+	stylizer.apply_look()
+	await _frames(1)
+	_check(not stylizer.bands.show_bands and stylizer.bands.visible, "stylized title: a look with show_menu_bands off hides the bands but keeps the background")
+	title.dialog_theme = null
+	stylizer.apply_look()
+	await _frames(1)
+	_check(stylizer.bands.show_bands, "stylized title: back on the project look the bands show again")
+	var stair_step := (title.items_box as OmniStaircaseContainer).step
+	var straight := look.duplicate() as OmniDialogTheme
+	straight.straight_menus = true
+	title.dialog_theme = straight
+	stylizer.apply_look()
+	await _frames(1)
+	var straight_item := title.get_item(&"start")
+	_check(stylizer.bands.straight and is_zero_approx((title.items_box as OmniStaircaseContainer).step) and is_zero_approx((straight_item.panel_focus_style_box as StyleBoxFlat).skew.x), "stylized title: a look with straight_menus on stands the bands, the list and the highlight up")
+	title.dialog_theme = null
+	stylizer.apply_look()
+	await _frames(1)
+	_check(not stylizer.bands.straight and is_equal_approx((title.items_box as OmniStaircaseContainer).step, stair_step) and (title.get_item(&"start").panel_focus_style_box as StyleBoxFlat).skew.x > 0.0, "stylized title: back on the project look the lean comes back")
 	title.get_item(&"options").pressed.emit()
 	await _frames(3)
 	var opts := title.options_menu
 	_check(opts != null and opts.scene_file_path.ends_with("omni_options_menu_stylized.tscn") and opts.is_open(), "stylized title: Options opens the stylized options screen")
 	_check(opts.panel.has_theme_stylebox_override("panel"), "stylized options: the panel is a slanted plate")
+	var boxy := opts.get_dialog_theme().duplicate() as OmniDialogTheme
+	boxy.menu_plates_like_buttons = true
+	opts.dialog_theme = boxy
+	(opts.get_node("Stylizer") as OmniMenuStylizer).apply_look()
+	var boxy_plate := opts.panel.get_theme_stylebox("panel") as StyleBoxFlat
+	var button_box := boxy.option_normal as StyleBoxFlat
+	_check(boxy_plate != null and boxy_plate.bg_color == boxy.background_color and boxy_plate.border_color == button_box.border_color and boxy_plate.border_width_top == button_box.border_width_top and boxy_plate.content_margin_left == 40.0, "stylized options: a look with menu_plates_like_buttons draws the panel as the button box on the background color, keeping the plate's padding")
 	opts.close()
 	await create_timer(0.4).timeout
 	title.queue_free()
@@ -491,9 +521,46 @@ func _check_stylized() -> void:
 	_action(&"ui_cancel")
 	await _frames(2)
 	_check(pause.is_open() and paused and (pause.get_node("Stylizer") as OmniMenuStylizer).bands.shape == OmniMenuBands.Shape.SPLIT, "stylized pause: Esc pauses, with the split layout")
+	var pause_stylizer := pause.get_node("Stylizer") as OmniMenuStylizer
+	var pause_look := pause.get_dialog_theme()
+	var buttony := pause_look.duplicate() as OmniDialogTheme
+	buttony.pause_layout = OmniDialogTheme.PauseLayout.FULL_SCREEN
+	buttony.menu_items_like_buttons = true
+	buttony.centered_menus = true
+	pause.dialog_theme = buttony
+	pause_stylizer.apply_look()
+	await _frames(2)
+	var first_item: OmniButton = pause.get_items()[0]
+	var pause_list := pause.items_box as Control
+	var list_middle := pause_list.position.x + pause_list.size.x * 0.5
+	var screen_middle := (pause_list.get_parent() as Control).size.x * 0.5
+	_check(pause.title_label.horizontal_alignment == HORIZONTAL_ALIGNMENT_CENTER and absf(list_middle - screen_middle) < 2.0, "stylized pause: a look with centered_menus puts the title and items in the middle (list middle %.0f, row middle %.0f)" % [list_middle, screen_middle])
+	_check(pause_stylizer.bands.shape == OmniMenuBands.Shape.FULL and first_item.panel_style_box == buttony.option_normal and first_item.panel_focus_style_box == buttony.option_focus and first_item.label_horizontal_alignment == HORIZONTAL_ALIGNMENT_CENTER, "stylized pause: a look with a full screen pause_layout and menu_items_like_buttons covers the screen and draws the items as buttons")
+	var modal := pause_look.duplicate() as OmniDialogTheme
+	modal.pause_layout = OmniDialogTheme.PauseLayout.POPUP
+	pause.dialog_theme = modal
+	pause_stylizer.apply_look()
+	await _frames(2)
+	var modal_panel := pause.panel as Control
+	var modal_middle := modal_panel.position + modal_panel.size * 0.5
+	var room_middle := pause.root_control.size * 0.5
+	_check(not pause_stylizer.bands.visible and modal_panel.size.x < pause.root_control.size.x * 0.8 and modal_middle.distance_to(room_middle) < 2.0 and not modal_panel.has_theme_stylebox_override(&"panel"), "stylized pause: a look with a popup pause_layout shows it as a popup in the middle with the look's panel (middle %s, screen middle %s)" % [modal_middle, room_middle])
+	pause.dialog_theme = pause_look
+	pause_stylizer.apply_look()
+	await _frames(2)
+	_check(pause_stylizer.bands.visible and is_equal_approx(modal_panel.size.x, pause.root_control.size.x) and modal_panel.get_theme_stylebox(&"panel") is StyleBoxEmpty, "stylized pause: back on the project look it covers the screen again")
+	_check(pause_stylizer.bands.shape == OmniMenuBands.Shape.SPLIT and first_item.panel_style_box is StyleBoxEmpty and first_item.label_horizontal_alignment == HORIZONTAL_ALIGNMENT_LEFT and pause.title_label.horizontal_alignment == HORIZONTAL_ALIGNMENT_LEFT and pause_list.size_flags_horizontal == Control.SIZE_SHRINK_BEGIN, "stylized pause: back on the project look it's the split plate, plain items and left side again")
 	_action(&"ui_cancel")
 	await _frames(2)
 	_check(not pause.is_open() and not paused, "stylized pause: Esc resumes")
+	var menus_autoload := root.get_node_or_null("OmniMenus") as OmniMenusAutoload
+	if menus_autoload != null:
+		menus_autoload.press_back()
+		await _frames(3)
+		var opened_by_back := pause.is_open()
+		menus_autoload.press_back()
+		await _frames(3)
+		_check(opened_by_back and not pause.is_open(), "phone back button: presses Esc, so it opens the pause menu and closes it again")
 	pause.queue_free()
 	await _frames(1)
 
@@ -545,6 +612,15 @@ func _check_catalog() -> void:
 	var buy := cat.actions_box.get_child(0) as OmniButton
 	_check(root.gui_get_focus_owner() == buy, "catalog: confirming an item goes to its first action")
 	_check(not (potion.panel_style_box is StyleBoxEmpty) and cat.get_item_button(&"ether").panel_style_box is StyleBoxEmpty, "catalog: the picked item keeps a mark while focus is on its actions")
+	var button_items := look.duplicate() as OmniDialogTheme
+	button_items.menu_items_like_buttons = true
+	cat.dialog_theme = button_items
+	(cat.get_node("Stylizer") as OmniMenuStylizer).apply_look()
+	cat._mark_current()
+	_check(potion.panel_style_box == button_items.option_pressed and cat.get_item_button(&"ether").panel_style_box == button_items.option_normal, "catalog: with items drawn as buttons, the picked one gets the pressed box and the rest keep the normal one")
+	cat.dialog_theme = look
+	(cat.get_node("Stylizer") as OmniMenuStylizer).apply_look()
+	cat._mark_current()
 	buy.pressed.emit()
 	_check(actions == [[&"buy", &"potion"]], "catalog: an action sends its id and the picked item")
 	cat.show_details({"title": "Potion", "actions": [{"id": "buy", "text": "Buy"}]})

@@ -20,7 +20,8 @@ signal ended
 
 ## the ring shows up wherever the finger lands inside this node instead of staying put.
 @export var floating := false
-## floating only: hides the ring while nobody's touching the zone.
+## floating only: hides the ring while nobody's touching the zone. off keeps it showing at its
+## spot in the scene, and it goes back there when the finger lifts.
 @export var hide_when_idle := true
 
 @export_group("Input Actions")
@@ -46,6 +47,8 @@ const _MOUSE := -1
 ## which pointer is driving the stick: _NONE, _MOUSE, or a touch index.
 var _pointer := _NONE
 var _warned_actions := {}
+## where the ring sits in the scene, where a floating one goes back to when let go.
+var _rest_position := Vector2.ZERO
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -53,6 +56,7 @@ func _ready() -> void:
 	# this node handles all the touches, so the thumb never takes input itself.
 	thumb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	thumb.joystick_axis.connect(_on_thumb_axis)
+	_rest_position = base.position
 	if floating and hide_when_idle:
 		base.visible = false
 
@@ -113,6 +117,8 @@ func _end() -> void:
 		_on_thumb_axis(Vector2.ZERO)
 	if floating and hide_when_idle:
 		base.visible = false
+	elif floating:
+		base.position = _rest_position
 	ended.emit()
 
 func _on_thumb_axis(value: Vector2) -> void:
