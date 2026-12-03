@@ -20,6 +20,13 @@ const DEFAULT_PATH := "res://addons/omni_button/prebuilt/style/looks/omni_dialog
 ## room left above and below option text when an option grows to fit it.
 const OPTION_TEXT_MARGIN := 6.0
 
+## how the stylized pause menu sits on the screen.
+enum PauseLayout {
+	SCENE, ## the pause scene's own layout (the stylized one is a slanted plate over the left side).
+	FULL_SCREEN, ## covers the whole screen.
+	POPUP, ## a popup in the middle (the look's window panel, title and items centered, the game dimmed behind).
+}
+
 #region Palette
 @export_group("Palette")
 ## behind the windows' panels and toasts (the stylized menus' background is a darker shade of it).
@@ -50,6 +57,34 @@ const OPTION_TEXT_MARGIN := 6.0
 ## the shadow under panels and toasts (its alpha is how strong it is).
 @export var shadow_color := Color(0, 0, 0, 0.35):
 	set(v): shadow_color = v; _rebuild()
+#endregion
+
+#region Stylized menus
+@export_group("Stylized Menus")
+## draws the angled bands (and their accent stripe) on the stylized menus. off leaves the menus on
+## their plain background.
+@export var show_menu_bands := true:
+	set(v): show_menu_bands = v; _rebuild()
+## stands the stylized menus up straight: no lean on the items, their highlight, the list, the
+## pause menu's plate or the options plate, and the bands go upright.
+@export var straight_menus := false:
+	set(v): straight_menus = v; _rebuild()
+## how the stylized pause menu sits on the screen, see [enum PauseLayout].
+@export var pause_layout := PauseLayout.SCENE:
+	set(v): pause_layout = v; _rebuild()
+## centers the stylized pause and title menus' title and items across the screen (a popup pause
+## menu is always centered).
+@export var centered_menus := false:
+	set(v): centered_menus = v; _rebuild()
+## draws the stylized menus' items (title, pause, the catalog's list) as option buttons, text
+## centered, instead of plain text with a highlight shape behind the selected one.
+@export var menu_items_like_buttons := false:
+	set(v): menu_items_like_buttons = v; _rebuild()
+## draws the stylized menus' panels (the options screen's, the catalog's list and details) as the
+## option button's box (filled with [member background_color], so the buttons on it stand out)
+## instead of the dark plate with the accent edge.
+@export var menu_plates_like_buttons := false:
+	set(v): menu_plates_like_buttons = v; _rebuild()
 #endregion
 
 #region Shape
@@ -88,6 +123,9 @@ const OPTION_TEXT_MARGIN := 6.0
 	set(v): font_size = v; _rebuild()
 ## font for the stylized menus' title and items. empty uses [member font], made bold and slanted.
 @export var menu_font: Font
+## size of the dialog text: the dialogue box, narration and popup messages. 0 keeps the size set
+## on each window.
+@export_range(0, 100, 1) var body_font_size := 0
 #endregion
 
 #region Option buttons
@@ -310,6 +348,23 @@ static func _variation(t: Theme, name: String, base: String, color: Color, size:
 func option_width(text: String, padding: float = 56.0) -> float:
 	var f: Font = option_font if option_font != null else ThemeDB.fallback_font
 	return f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, option_max_font_size).x + padding
+
+## how far a leaning option button draws past its left and right edges (a slanted box sticks out by
+## half its height times the lean). a scroll area holding option buttons leaves this much room at its
+## sides, or it cuts their corners off.
+func option_lean_room() -> float:
+	var lean := 0.0
+	for box in [option_normal, option_hover, option_pressed, option_focus, option_disabled]:
+		if box is StyleBoxFlat:
+			lean = maxf(lean, absf((box as StyleBoxFlat).skew.x))
+	return ceilf(lean * option_height * 0.5) + 1.0 if lean > 0.0 else 0.0
+
+## gives [param room] (the MarginContainer around option buttons in a scroll area) [method option_lean_room]
+## at its left and right.
+func leave_lean_room(room: MarginContainer) -> void:
+	var lean := int(option_lean_room())
+	room.add_theme_constant_override("margin_left", lean)
+	room.add_theme_constant_override("margin_right", lean)
 
 ## puts the option button settings on [param button] (an [code]OmniButton[/code]).
 func style_option(button: Control) -> void:

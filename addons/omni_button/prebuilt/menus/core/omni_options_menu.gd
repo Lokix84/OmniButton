@@ -22,6 +22,8 @@ signal setting_changed(key: String, value: Variant)
 			_apply_title()
 ## width of the control on the right side of each row (slider, choice, on / off).
 @export var control_width: float = 260.0
+## space kept free above and below the panel. a page with more rows than fit scrolls.
+@export var page_screen_margin: float = 12.0
 ## button scene used for tabs, choices and on / off rows (the look styles it).
 @export var option_button_scene: PackedScene = preload("res://addons/omni_button/prebuilt/dialog/parts/omni_option_button.tscn")
 
@@ -111,9 +113,25 @@ func rebuild() -> void:
 		# as wide as its name needs, so long names like "Accessibility" don't wrap
 		tab.custom_minimum_size.x = maxf(120.0, t.option_width(page)) if t != null else 120.0
 		tabs.add_child(tab)
+		# a page with more rows than fit on screen scrolls (see _fit_pages)
+		var scroll := ScrollContainer.new()
+		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		scroll.follow_focus = true
+		pages.add_child(scroll)
+		# room at the sides so the scroll doesn't cut the corners off leaning buttons
+		var room := MarginContainer.new()
+		if t != null:
+			t.leave_lean_room(room)
+		room.add_theme_constant_override("margin_top", 0)
+		room.add_theme_constant_override("margin_bottom", 0)
+		room.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		room.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		scroll.add_child(room)
 		var box := VBoxContainer.new()
 		box.add_theme_constant_override("separation", 8)
-		pages.add_child(box)
+		box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		box.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		room.add_child(box)
 		for def in OmniSettings.get_definitions(page):
 			box.add_child(_make_row(def, t))
 		for p in custom:
@@ -133,6 +151,26 @@ func rebuild() -> void:
 		t.fit_option_group(tab_buttons)
 		t.fit_option_group([reset_button, back_button] as Array[Control])
 	_update_reset()
+	_fit_pages.call_deferred()
+
+## each page is as tall as its rows, but no taller than fits on screen. past that it scrolls.
+func _fit_pages() -> void:
+	if pages == null or not is_inside_tree():
+		return
+	# the panel around the pages (title, tabs, footer, margins) takes the rest of the screen
+	var panel: Control = pages
+	while panel.get_parent() is Container:
+		panel = panel.get_parent()
+	var chrome := panel.get_combined_minimum_size().y - pages.get_combined_minimum_size().y
+	var screen := root_control.size.y if root_control != null else get_viewport().get_visible_rect().size.y
+	var limit := maxf(80.0, screen - chrome - page_screen_margin * 2.0)
+	for i in pages.get_child_count():
+		var scroll := pages.get_child(i) as Control
+		scroll.custom_minimum_size.y = minf(_page_box(i).get_combined_minimum_size().y, limit)
+
+## the box holding the rows of page [param index].
+func _page_box(index: int) -> Control:
+	return pages.get_child(index).get_child(0).get_child(0) as Control
 
 ## Reset only shows on pages that have settings.
 func _update_reset() -> void:
@@ -303,7 +341,7 @@ func _first_row_control() -> Control:
 	var index := tabs.current_tab
 	if index < 0 or index >= pages.get_child_count():
 		return null
-	for row in pages.get_child(index).get_children():
+	for row in _page_box(index).get_children():
 		if not row.has_meta(&"_omni_setting_row"):
 			var inside := _first_focusable(row)
 			if inside != null:

@@ -67,9 +67,12 @@ signal _released
 var _busy := false
 var _waiting := false
 var _button_nodes: Array[Control] = []
+## the message's height from the scene. a longer message makes it taller, never shorter.
+var _message_height := 0.0
 
 func _ready() -> void:
 	super()
+	_message_height = message_label.custom_minimum_size.y
 	_apply_texts()
 	if Engine.is_editor_hint():
 		_preview_buttons()
@@ -122,6 +125,7 @@ func is_busy() -> bool:
 
 func _show_and_wait() -> int:
 	_build_buttons()
+	_fit_message()
 	_waiting = true
 	open()
 	if type_message and message != "" and OmniTextWindow.text_speed_scale > 0.0:
@@ -159,6 +163,9 @@ func _on_close() -> void:
 
 func _on_dialog_theme(t: OmniDialogTheme) -> void:
 	t.style_text(message_label)
+	if t.body_font_size > 0:
+		message_label.set("min_font_size", t.body_font_size)
+		message_label.set("max_font_size", t.body_font_size)
 	for b in _button_nodes:
 		if is_instance_valid(b):
 			t.style_option(b)
@@ -202,6 +209,22 @@ func _build_buttons() -> void:
 			b.connect("pressed", _on_button_pressed.bind(i))
 		_button_nodes.append(b)
 	_fit_buttons()
+
+## makes the message tall enough for all its text at its biggest font size, so a long message
+## never gets cut off (the window grows with it).
+func _fit_message() -> void:
+	await get_tree().process_frame
+	if not is_instance_valid(message_label) or message == "":
+		return
+	var font: Font = message_label.get("label_font")
+	if font == null:
+		font = ThemeDB.fallback_font
+	var pad: Vector2 = message_label.get("label_padding")
+	var width := message_label.size.x - pad.x * 2.0
+	var text_h := font.get_multiline_string_size(message, HORIZONTAL_ALIGNMENT_LEFT, width,
+		int(message_label.get("max_font_size")), -1,
+		TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND).y
+	message_label.custom_minimum_size.y = maxf(_message_height, ceilf(text_h + pad.y * 2.0 + OmniDialogTheme.OPTION_TEXT_MARGIN))
 
 ## one font size for all the buttons. they stay hidden until it's set so you don't see the sizes jump.
 func _fit_buttons() -> void:

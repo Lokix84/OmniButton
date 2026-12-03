@@ -35,6 +35,17 @@ style/
 | `band_color` | The big angled bands on the stylized menus. |
 | `shadow_color` | The shadow under panels and toasts. |
 
+**Stylized Menus.** How the stylized menus (title, pause, options, catalog) are laid out and drawn.
+
+| Value | Does |
+|---|---|
+| `show_menu_bands` | The angled bands and their thin accent stripe. Off keeps just the background. |
+| `straight_menus` | Stands the menus up straight: the items and their highlight don't lean, the item list doesn't step sideways, the pause and options plates have upright edges, and any bands stand upright. |
+| `pause_layout` | How the pause menu sits on the screen. `SCENE` is the pause scene's own layout (the stylized one is a slanted plate over the left side), `FULL_SCREEN` covers the whole screen, and `POPUP` is a popup in the middle: the look's window panel around a centered title and items, with the game dimmed behind it. |
+| `centered_menus` | Centers the pause and title menus' title and items across the screen (a popup pause menu is always centered). |
+| `menu_items_like_buttons` | Draws the menu items (title, pause, the catalog's list) as option buttons with centered text, instead of plain text with a highlight behind the selected one. |
+| `menu_plates_like_buttons` | Draws the menu panels (the options screen's, the catalog's list and details) with the option button's normal box, filled with `background_color` so the buttons on them stand out, instead of the dark plate with the accent edge. |
+
 **Shape.**
 
 | Value | Does |
@@ -46,7 +57,7 @@ style/
 | `panel_padding` | Space inside panels; toasts use a bit less. |
 | `text_shadow_offset` | A hard shadow under text, like the Retro look. (0, 0) is none. |
 
-**Fonts.** `font` for everything (empty: Godot's default), `font_size` for body text (names use it too, titles are 4 bigger, the continue marker 2 smaller, menu titles double), and `menu_font` for the stylized menus (empty: `font`, made bold and slanted).
+**Fonts.** `font` for everything (empty: Godot's default), `font_size` for body text (names use it too, titles are 4 bigger, the continue marker 2 smaller, menu titles double), and `menu_font` for the stylized menus (empty: `font`, made bold and slanted). `body_font_size` sets the dialog text size: the dialogue box, narration and popup messages (0 keeps each window's own size). A popup's message grows taller to fit long text instead of cutting it off.
 
 **Option Buttons.** Height, the font size range, wrapping and text padding of popup buttons, dialogue answers and options screen buttons.
 

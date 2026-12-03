@@ -378,9 +378,17 @@ func _pick(item: StringName) -> void:
 	item_selected.emit(item)
 
 ## keeps a dim highlight on the picked item while focus is somewhere else (tabs, actions), so you
-## can see what the details are about.
+## can see what the details are about. with a look that draws the items as buttons, the picked one
+## gets the pressed box (like the picked tab) and the rest keep the normal one.
 func _mark_current() -> void:
 	if not _stylized():
+		return
+	var t := get_dialog_theme()
+	if t != null and t.menu_items_like_buttons:
+		for b in get_stylized_items():
+			var box := t.option_pressed if b.get_meta(&"_catalog_item", &"") == _selected else t.option_normal
+			if b.panel_style_box != box:
+				b.panel_style_box = box
 		return
 	for b in get_stylized_items():
 		if b.get_meta(&"_catalog_item", &"") == _selected and b.panel_focus_style_box is StyleBoxFlat:

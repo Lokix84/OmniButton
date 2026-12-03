@@ -241,6 +241,12 @@ func _on_close() -> void:
 
 func _on_dialog_theme(t: OmniDialogTheme) -> void:
 	t.style_text(body)
+	if t.body_font_size > 0:
+		body.set("fixed_font_size", t.body_font_size)
+	# answers in a scroll area sit in a MarginContainer (OptionsRoom in the dialogue box), given room
+	# at the sides so the scroll doesn't cut the corners off leaning answers
+	if options_box != null and options_box.get_parent() is MarginContainer:
+		t.leave_lean_room(options_box.get_parent() as MarginContainer)
 	if skip_button != null:
 		t.style_option(skip_button)
 	for b in _option_nodes:

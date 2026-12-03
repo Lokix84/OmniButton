@@ -26,6 +26,18 @@ enum Shape {
 	set(value):
 		accent_color = value
 		queue_redraw()
+## draws the bands and their accent stripe. off leaves just the background (FULL) or the plate
+## (SPLIT). [OmniMenuStylizer] sets it from the look's [member OmniDialogTheme.show_menu_bands].
+@export var show_bands := true:
+	set(value):
+		show_bands = value
+		queue_redraw()
+## stands the bands and the SPLIT plate upright instead of slanted. [OmniMenuStylizer] sets it
+## from the look's [member OmniDialogTheme.straight_menus].
+@export var straight := false:
+	set(value):
+		straight = value
+		queue_redraw()
 ## how much of the solid background (FULL shape) gets drawn. turn it down to let a picture behind
 ## the bands show through, like the catalog screen's location art.
 @export_range(0.0, 1.0, 0.01) var background_opacity := 1.0:
@@ -54,6 +66,8 @@ func _draw() -> void:
 			var bg := background_color
 			bg.a *= t * background_opacity
 			draw_rect(Rect2(Vector2.ZERO, size), bg)
+			if not show_bands:
+				return
 			var off := -(1.0 - t) * w * 1.3
 			# a darker band behind, a wide main band, and a thin accent stripe along its edge.
 			_quad(off * 1.15, [0.30, 0.66, 0.74, 0.38], band_color.darkened(0.45), w, h)
@@ -64,14 +78,20 @@ func _draw() -> void:
 			var off := -(1.0 - t) * w * 0.75
 			var plate := background_color
 			plate.a = 0.94
-			draw_colored_polygon(PackedVector2Array([Vector2(off, 0), Vector2(0.56 * w + off, 0),
-				Vector2(0.44 * w + off, h), Vector2(off, h)]), plate)
+			_quad(off, [0.0, 0.0, 0.56, 0.44], plate, w, h)
+			if not show_bands:
+				return
 			_quad(off, [0.44, 0.56, 0.60, 0.48], band_color, w, h)
 			_quad(off, [0.48, 0.60, 0.61, 0.49], accent_color, w, h)
 
 ## one slanted band. [param x] has the bottom left, top left, top right and bottom right x positions
 ## as fractions of the width.
+## [member straight] stands it upright, halfway between its slanted edges.
 func _quad(off: float, x: Array, color: Color, w: float, h: float) -> void:
+	if straight:
+		var left := (float(x[0]) + float(x[1])) * 0.5
+		var right := (float(x[2]) + float(x[3])) * 0.5
+		x = [left, left, right, right]
 	draw_colored_polygon(PackedVector2Array([
 		Vector2(x[0] * w + off, h), Vector2(x[1] * w + off, 0),
 		Vector2(x[2] * w + off, 0), Vector2(x[3] * w + off, h)]), color)
