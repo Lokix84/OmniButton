@@ -53,7 +53,7 @@ Remember that a paused game stops nodes that aren't set to keep running: things 
 
 The title and pause menus open it on their own: each makes one the first time (from **Project Settings > omni_button/menus/options_scene**). To share one, drop `omni_options_menu.tscn` into the scene and point both menus' **Options Menu** at it (the demo does this). From code, anywhere: `OmniMenus.open_options()`.
 
-Controls: the d-pad / arrows move between rows. On a slider, left / right changes it. On a choice or an On / Off row, left / right steps through the values and confirm steps forward. The shoulder buttons switch tabs. Cancel or **Back** closes and saves. **Reset to defaults** resets the page that's showing (it's hidden on pages with no settings).
+Controls: the d-pad / arrows move between rows. On a slider, left / right changes it. On a choice or an On / Off row, left / right steps through the values and confirm steps forward. The shoulder buttons switch tabs. Cancel or **Back** closes and saves. **Reset to defaults** resets the page that's showing (it's hidden on pages with no settings). A page with more rows than fit on the screen scrolls, and the focused row stays in view (`page_screen_margin` sets the space kept free above and below the panel). On a touch screen, drag a page to scroll it, tap a row to pick it, and tap or drag a slider to set it.
 
 **Pages of your own.** For a tab that isn't a list of settings, like credits or dev tools, give it a scene (or a function that makes a Control). It's made fresh each time the options screen opens, and gets a tab after the settings pages:
 
@@ -81,7 +81,7 @@ They use the same scripts as the panel versions, so the signals, settings, input
 
 **Colors** come from the look's **Stylized Menus** group: `accent_color` (the selected-item shape and stripes), `accent_text_color`, `menu_background_color`, `menu_band_color`, `menu_text_color`, and `menu_font` (empty: the look's font, made bold and slanted). Modern (blue), Retro (gold, pixel font) and the high-contrast **Bold** look (red, black and white, with slanted buttons in dialogs too) all set them.
 
-**Tuning** is on the `Stylizer` node in each scene (`OmniMenuStylizer`): title and item size, how far the text leans (`slant`), the width and height of each item (`item_size_px`), the sweep time, the delay between items, and the select pop. The bands are an `OmniMenuBands` node (`FULL` or `SPLIT` shape) and the item list an `OmniStaircaseContainer` (`step` sets the slant of the list). A menu's `animation_duration` of 0 turns all the motion off.
+**Tuning** is on the `Stylizer` node in each scene (`OmniMenuStylizer`): title and item size, how far the text leans (`slant`), the width and height of each item (`item_size_px`; if any item's text is too wide for it, the whole list drops to half the item size, which keeps a pixel font crisp), the sweep time, the delay between items, and the select pop. The bands are an `OmniMenuBands` node (`FULL` or `SPLIT` shape; a look with `show_menu_bands` off hides the bands and keeps the background, and one with `straight_menus` on takes the lean out of the whole menu) and the item list an `OmniStaircaseContainer` (`step` sets the slant of the list). A menu's `animation_duration` of 0 turns all the motion off.
 
 ## The catalog screen
 
@@ -121,7 +121,7 @@ The built-in settings:
 | `audio/master` | 100 % | slider | the "Master" audio bus |
 | `audio/music` | 80 % | slider | the "Music" bus |
 | `audio/sfx` | 80 % | slider | the "SFX" bus |
-| `display/window_mode` | Windowed | choice | the game window (hidden on the web and phones). Going windowed (or a window too big for the screen) sizes the window from **Window size** and centers it, title bar on screen. |
+| `display/window_mode` | Windowed | choice | the game window (hidden on the web and phones; phones always run fullscreen, even with a save that says windowed). Going windowed (or a window too big for the screen) sizes the window from **Window size** and centers it, title bar on screen. |
 | `display/window_size` | Fit screen | choice: Fit screen, 640x360, 1280x720, ... | the windowed size, in whole-number multiples of `OmniSettings.window_base_size` (640x360) so pixel art stays crisp. Only the multiples that fit the screen are offered; **Fit screen** is the biggest of them. Change the base with `OmniSettings.set_window_base_size(Vector2i(320, 180))`. |
 | `display/vsync` | On | On / Off | VSync (hidden on the web and phones) |
 | `gameplay/text_speed` | Normal | choice: Slow, Normal, Fast, Instant | how fast dialog text types |
@@ -211,6 +211,8 @@ Hide or show items with `set_item_visible(&"go_to_hub", false)`.
 ## The OmniMenus autoload
 
 Optional. It loads and applies the settings on the first frame (so volumes are right even before any menu opens), and gives you `OmniMenus.open_options()` and `OmniMenus.setting_changed`. `open_options()` puts the screen on canvas layer 30; if your game's screens sit higher, raise `OmniMenus.options_layer`. Turn it off with **Project Settings > omni_button/menus/enable_autoload**; the menus still work.
+
+On phones it also stops the back button from quitting the game. Back presses Esc instead (`OmniMenus.press_back()`), so it opens the pause menu during play, backs out of a menu, or closes a window, the same as Esc on a computer.
 
 ## Folders
 

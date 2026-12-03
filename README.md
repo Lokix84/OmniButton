@@ -4,7 +4,7 @@ OmniButton is a Godot 4 plugin, in GDScript, for game UI: one button node that h
 
 | Part | What it gives you |
 |---|---|
-| **OmniButton** | Press, release, toggle, hover scaling, hold build-up, swipe, cooldowns, typewriter text, a virtual joystick, and press / hover / cancel sounds, all set up in the Inspector. |
+| **OmniButton** | Press, release, toggle, hover scaling, hold build-up, swipe, cooldowns, typewriter text, a virtual joystick, and press / hover / cancel sounds, all set up in the Inspector. On touch screens, scroll lists drag, tooltips show on a long press, and sliders follow the finger, with no setup. |
 | **Button presets** | Drag-and-drop buttons: menu, toggle, icon, item, hold-to-confirm, cooldown, joysticks, swipe pad, action button, typewriter title, tab bar. |
 | **Dialog windows** | Popups, toasts, an RPG dialogue box and narration, from one line of code (`await OmniDialog.say(...)`), with conversations in JSON files. |
 | **Menus** | Title screen, pause menu and options screen with saved player settings, in a panel style and a full-screen stylized style. |
@@ -63,7 +63,7 @@ Run the headless behavior checks with:
 godot --headless --path . --script res://addons/omni_button/dev/OmniButtonValidation.gd
 ```
 
-Next to it in `addons/omni_button/dev/` are the checks for button sounds (`OmniButtonSoundValidation.gd`) and the Tools menu helpers (`OmniSceneCopyValidation.gd`, `OmniLookApplyValidation.gd`). The dialog system's checks are in `addons/omni_button/prebuilt/dialog/dev/` (one script per part: overlay, popup, dialogue, look, data files), the presets' in `addons/omni_button/prebuilt/buttons/dev/OmniButtonPresetsValidation.gd`, the cursor's in `addons/omni_button/prebuilt/cursor/dev/OmniVirtualCursorValidation.gd`, and the menus' in `addons/omni_button/prebuilt/menus/dev/OmniMenusValidation.gd`, run the same way.
+Next to it in `addons/omni_button/dev/` are the checks for button sounds (`OmniButtonSoundValidation.gd`), the touch gestures (`OmniTouchGesturesValidation.gd`, which sends fake touches and so needs a window: run it without `--headless`) and the Tools menu helpers (`OmniSceneCopyValidation.gd`, `OmniLookApplyValidation.gd`). The dialog system's checks are in `addons/omni_button/prebuilt/dialog/dev/` (one script per part: overlay, popup, dialogue, look, data files), the presets' in `addons/omni_button/prebuilt/buttons/dev/OmniButtonPresetsValidation.gd`, the cursor's in `addons/omni_button/prebuilt/cursor/dev/OmniVirtualCursorValidation.gd`, and the menus' in `addons/omni_button/prebuilt/menus/dev/OmniMenusValidation.gd`, run the same way.
 
 The checks cover input/state cleanup, missing joystick-area and freed-bounds fallbacks, and a 500-control idle-processing stress case. The printed setup time is a local smoke-test measurement, not a cross-device performance guarantee; use Godot's profiler with your actual HUD and target hardware for final budgets.
 

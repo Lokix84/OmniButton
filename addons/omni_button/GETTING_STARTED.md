@@ -127,6 +127,8 @@ Optional: drop `prebuilt/cursor/omni_virtual_cursor.tscn` into a menu scene for 
 3. On the joystick set **Action Left / Right / Up / Down** to your movement actions, and on the action button set **Output Action** to `jump`. Your existing `Input.get_vector(...)` and `Input.is_action_pressed("jump")` code now works with touch too.
 4. Show them only on touch screens: `$CanvasLayer.visible = DisplayServer.is_touchscreen_available()`.
 
+Menus need nothing extra for touch. A finger can drag any scroll list (even when the drag starts on a button), tap to pick, hold still on something to see its tooltip, and tap or drag sliders. This works even with **Emulate Mouse From Touch** off. See *Touch in scroll lists* in the [README](README.md#behavior-notes).
+
 ### Button sounds
 
 Pick a click once for the whole game: **Project Settings > omni_button > sound > press_sound** (and `hover_sound`, `cancel_sound` for Back buttons and Esc). Every button you can press plays them; buttons that only show text stay quiet. Balance them with the `*_volume_db` settings, and put them on a bus of your own (`sound/bus`) so a volume slider can turn them all down. A button that needs a different sound sets it in its own **Sound** group in the Inspector.
@@ -185,6 +187,7 @@ For crisp text at any resolution, also set **Display > Window > Stretch > Mode**
 - **The `OmniDialog` / `OmniMenus` autoload is missing.** Untick and re-tick the plugin, and check the `enable_autoload` settings.
 - **Things freeze while the pause menu is open.** That's the pause. Set **Process > Mode > Always** on nodes that should keep moving.
 - **Volume sliders don't change anything.** Your audio buses must be named **Music** and **SFX** (Master always exists).
+- **Tapping a button in a scroll list fires on the lift, not the touch.** That's on purpose: the touch could still become a drag that scrolls the list. Outside scroll lists, and with a mouse, buttons fire as soon as they're pressed.
 - **Window mode does nothing** when the game runs inside the editor's Game tab. Turn off **Embed Game on Next Play**, or test an exported build.
 - **Editing a preset changed all of them.** The presets share their style files. Use **Make Unique** on a style before editing it for one button.
 - **Don't edit the shipped files** (presets, styles, looks, screens). Updating the plugin replaces them: duplicate or inherit them instead.

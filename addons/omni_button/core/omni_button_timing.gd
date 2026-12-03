@@ -138,12 +138,14 @@ static func process_runtime(_o: OmniButton, delta: float) -> void:
 				_o._invalidate_state_visuals()
 
 # cooldown and hold.
-static func start_cooldown(_o: OmniButton) -> void:
+## [param time_left] below 0 starts it from the top, otherwise it starts partway with that much to go.
+static func start_cooldown(_o: OmniButton, time_left := -1.0) -> void:
 	if _o._cooldown_trigger == _o.CooldownTrigger.NONE: return
 	_o._cooldown_active = false
 	_o._cooldown_elapsed = 0.0
 	_o._cooldown_time_left = 0.0
-	_o._cooldown_delay_pending = _o.cooldown_start_delay > 0.0
+	# one started partway is already running, so it doesn't wait
+	_o._cooldown_delay_pending = time_left < 0.0 and _o.cooldown_start_delay > 0.0
 	_o._cooldown_delay_left = _o.cooldown_start_delay
 	if _o._dbg: _o._debug("Cooldown scheduled delay=%s duration=%s trigger=%s" % [str(_o.cooldown_start_delay), str(_o.cooldown_duration), str(_o._cooldown_trigger)])
 	if _o._cooldown != null and is_instance_valid(_o._cooldown):
@@ -152,12 +154,12 @@ static func start_cooldown(_o: OmniButton) -> void:
 		_o._cooldown.position = Vector2.ZERO
 	_o.set_process(true)
 	if not _o._cooldown_delay_pending:
-		begin_cooldown_now(_o)
+		begin_cooldown_now(_o, time_left)
 
-static func begin_cooldown_now(_o: OmniButton) -> void:
+static func begin_cooldown_now(_o: OmniButton, time_left := -1.0) -> void:
 	_o._cooldown_active = true
-	_o._cooldown_elapsed = 0.0
-	_o._cooldown_time_left = _o.cooldown_duration
+	_o._cooldown_time_left = _o.cooldown_duration if time_left < 0.0 else clampf(time_left, 0.0, _o.cooldown_duration)
+	_o._cooldown_elapsed = _o.cooldown_duration - _o._cooldown_time_left
 	if _o._dbg: _o._debug("Cooldown started duration=%s trigger=%s" % [str(_o.cooldown_duration), str(_o._cooldown_trigger)])
 	OmniButtonVisuals.ensure_cooldown(_o)
 	OmniButtonTiming.update_cooldown_visual(_o)

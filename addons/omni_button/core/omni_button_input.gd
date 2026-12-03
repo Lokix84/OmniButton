@@ -59,12 +59,10 @@ static func gui_input(_o: OmniButton, event: InputEvent) -> void:
 
 			if _o._action_enabled(_o.ACT_SWIPE) and _o.mouse_swipe_init == _o.SwipeInitMode.ON_PRESSED:
 				_o._swipe_start = mb.position
-			_emit_pressed(_o, "mouse")
-			# toggle on press if it's TOGGLE_ON_PRESS, or momentary with the toggle action on
-			if _o.interaction_mode == _o.InteractionMode.TOGGLE_ON_PRESS or (_o.interaction_mode == _o.InteractionMode.MOMENTARY and _o._action_enabled(_o.ACT_TOGGLE)):
-				_toggle_and_emit(_o, "mouse press")
-			if _o._cooldown_trigger == _o.CooldownTrigger.ON_PRESS or _o._cooldown_trigger == _o.CooldownTrigger.ON_PRESS_AND_RELEASE:
-				_o.call_deferred("start_cooldown")
+			# a finger (the mouse godot makes from a touch) in a scroll list waits for the lift, like a real touch
+			_o._touch_press_waiting = mb.device == InputEvent.DEVICE_ID_EMULATION and OmniTouchGestures.in_scroll(_o)
+			if not _o._touch_press_waiting:
+				_count_press(_o, "mouse")
 			if _o._hold_duration > 0.0 and not _o._is_holding:
 				OmniButtonState.begin_hold_build_up(_o)
 			_finish_press_visuals(_o)
@@ -74,6 +72,9 @@ static func gui_input(_o: OmniButton, event: InputEvent) -> void:
 			# same as the touch release path: mouse_swipe_exit = ON_RELEASED ends the swipe on release.
 			if _o._action_enabled(_o.ACT_SWIPE) and _o.mouse_swipe_exit == _o.SwipeExitMode.ON_RELEASED:
 				_end_swipe(_o, true)
+			if _o._touch_press_waiting and inside:
+				_count_press(_o, "touch tap")
+			_o._touch_press_waiting = false
 			OmniButtonState.reset_press_state(_o, true, false)
 			_emit_released(_o, "mouse", inside)
 			if _o._cooldown_trigger == _o.CooldownTrigger.ON_RELEASE or _o._cooldown_trigger == _o.CooldownTrigger.ON_PRESS_AND_RELEASE:
@@ -142,11 +143,10 @@ static func gui_input(_o: OmniButton, event: InputEvent) -> void:
 				_begin_follow_or_joystick(_o, gp, "touch")
 				if _o._action_enabled(_o.ACT_SWIPE) and _o.touch_swipe_init == _o.SwipeInitMode.ON_PRESSED:
 					_o._swipe_start = st.position
-				_emit_pressed(_o, "touch")
-				if _o.interaction_mode == _o.InteractionMode.TOGGLE_ON_PRESS or (_o.interaction_mode == _o.InteractionMode.MOMENTARY and _o._action_enabled(_o.ACT_TOGGLE)):
-					_toggle_and_emit(_o, "touch press")
-				if _o._cooldown_trigger == _o.CooldownTrigger.ON_PRESS or _o._cooldown_trigger == _o.CooldownTrigger.ON_PRESS_AND_RELEASE:
-					_o.call_deferred("start_cooldown")
+				# inside a scroll list the touch could still turn into a drag, so it waits for the lift
+				_o._touch_press_waiting = OmniTouchGestures.in_scroll(_o)
+				if not _o._touch_press_waiting:
+					_count_press(_o, "touch")
 				if _o._hold_duration > 0.0 and not _o._is_holding:
 					OmniButtonState.begin_hold_build_up(_o)
 				_finish_press_visuals(_o)
@@ -158,6 +158,10 @@ static func gui_input(_o: OmniButton, event: InputEvent) -> void:
 				emit_swipe_ended(_o)
 				_o._swipe_start = Vector2.ZERO
 			_o._touch_swipe_eligible = false
+			# a waiting press is a tap now (lifted on the button without scrolling)
+			if _o._touch_press_waiting and inside:
+				_count_press(_o, "touch tap")
+			_o._touch_press_waiting = false
 			OmniButtonState.reset_press_state(_o, true, false)
 			_emit_released(_o, "touch", inside)
 			if _o._cooldown_trigger == _o.CooldownTrigger.ON_RELEASE or _o._cooldown_trigger == _o.CooldownTrigger.ON_PRESS_AND_RELEASE:
@@ -361,6 +365,14 @@ static func _begin_follow_or_joystick(_o: OmniButton, global_pos: Vector2, debug
 	elif _o._follow_mode == _o.FollowMode.FOLLOW_BOTH:
 		_o._enable_top_level(true)
 		_o._ensure_joystick().move_to_global(global_pos)
+
+## a press counting: pressed, the press toggle, the press cooldown.
+static func _count_press(_o: OmniButton, source: String) -> void:
+	_emit_pressed(_o, source)
+	if _o.interaction_mode == _o.InteractionMode.TOGGLE_ON_PRESS or (_o.interaction_mode == _o.InteractionMode.MOMENTARY and _o._action_enabled(_o.ACT_TOGGLE)):
+		_toggle_and_emit(_o, source)
+	if _o._cooldown_trigger == _o.CooldownTrigger.ON_PRESS or _o._cooldown_trigger == _o.CooldownTrigger.ON_PRESS_AND_RELEASE:
+		_o.call_deferred("start_cooldown")
 
 static func _emit_pressed(_o: OmniButton, source: String) -> void:
 	OmniButtonSound.press(_o)

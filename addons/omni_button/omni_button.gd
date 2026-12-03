@@ -655,7 +655,10 @@ var _label_autowrap: TextServer.AutowrapMode = TextServer.AUTOWRAP_OFF
 ## theme variation used on the panel background.
 @export var panel_theme_variation: String = ""
 ## the normal panel style. any state style you leave empty uses this one.
-@export var panel_style_box: StyleBox
+@export var panel_style_box: StyleBox:
+	set(value):
+		panel_style_box = value
+		queue_refresh(false, true, false)
 ## panel style while hovered. empty uses panel_style_box.
 @export var panel_hover_style_box: StyleBox:
 	set(value):
@@ -833,6 +836,9 @@ var _is_swiping := false
 ## true once a swipe has fired in this gesture. swipe_ended only goes out if this is set.
 var _swipe_emitted := false
 var _touch_swipe_eligible := false
+## a touch press inside a scroll list waits for the finger to lift before it counts (it could still
+## turn into a drag that scrolls, see OmniTouchGestures).
+var _touch_press_waiting := false
 
 # text fitting
 # remember the last autosize so adding text on the end goes quicker
@@ -945,6 +951,8 @@ func _ready() -> void:
 	if not Engine.is_editor_hint() and _follow_mode == FollowMode.VIRTUAL_JOYSTICK and joystick_hide_when_inactive:
 		visible = false
 	_update_unhandled_input_processing()
+	if not Engine.is_editor_hint():
+		OmniTouchGestures.ensure(self)
 
 func _exit_tree() -> void:
 	if is_in_group("_omni_button_editor_poll"):
@@ -1032,6 +1040,17 @@ func _gui_input(event: InputEvent) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	OmniButtonInput.unhandled_input(self, event)
 
+## lets go of a press without it counting: no pressed or released, the look goes back to normal.
+## OmniTouchGestures calls it when a touch on the button turns into a drag that scrolls its list.
+func cancel_press() -> void:
+	if not _is_pressed:
+		return
+	_touch_press_waiting = false
+	if _vj_active:
+		OmniButtonInput._end_joystick_if_active(self, "press cancelled")
+	OmniButtonState.reset_press_state(self, true, false)
+	OmniButtonInput._finish_release_visuals(self)
+
 func _validate_property(property: Dictionary) -> void:
 	OmniButtonEditor.validate_property(self, property)
 
@@ -1092,9 +1111,16 @@ func update_virtual_joystick(global_point: Vector2) -> void:
 func stop_virtual_joystick() -> void:
 	_ensure_joystick().stop_virtual_joystick()
 
-## starts the cooldown right now, like its [member cooldown_trigger] just happened.
-func start_cooldown() -> void:
-	OmniButtonTiming.start_cooldown(self)
+## starts the cooldown right now, like its [member cooldown_trigger] just happened. give
+## [param time_left] to start it partway, with that many seconds still to go out of
+## [member cooldown_duration] (handy for showing a cooldown that's already running somewhere else,
+## like an ability timer). a cooldown started partway skips [member cooldown_start_delay].
+func start_cooldown(time_left: float = -1.0) -> void:
+	OmniButtonTiming.start_cooldown(self, time_left)
+
+## seconds left on the cooldown, 0 when it isn't running.
+func get_cooldown_time_left() -> float:
+	return _cooldown_time_left if _cooldown_active else 0.0
 
 ## sends [signal log] and runs [member log_action], or just prints [param message] if there's no action set.
 func print_log(message: String) -> void:
