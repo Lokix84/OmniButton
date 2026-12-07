@@ -75,17 +75,22 @@ func _check_when_tall() -> void:
 	pause = scene.instantiate()
 	pause.animation_duration = 0.0
 	pause.pause_tree = false
-	(pause.get_node("Stylizer") as OmniMenuStylizer).when_tall = OmniMenuStylizer.TallLayout.BOTTOM_HALF
+	var bottom: OmniMenuStylizer = pause.get_node("Stylizer")
+	bottom.when_tall = OmniMenuStylizer.TallLayout.BOTTOM
+	bottom.tall_share = 0.6
+	bottom.tall_text_scale = 1.5
 	_screen(Vector2i(360, 640))
 	root.add_child(pause)
 	await process_frame
 	await process_frame
 	var panel := pause.panel
-	_check(panel.anchor_top == 0.5 and panel.anchor_left == 0.0 and panel.anchor_right == 1.0 and panel.anchor_bottom == 1.0, "when_tall: BOTTOM_HALF puts the panel across the bottom half")
+	_check(is_equal_approx(panel.anchor_top, 0.4) and panel.anchor_left == 0.0 and panel.anchor_right == 1.0 and panel.anchor_bottom == 1.0, "when_tall: BOTTOM puts the panel across tall_share of the screen")
+	var big: OmniButton = pause.get_items()[0]
+	_check(big.fixed_font_size == roundi(bottom.item_size * 1.5) and big.custom_minimum_size.y == roundf(bottom.item_size_px.y * 1.5), "when_tall: tall_text_scale makes the text and items bigger (%d, %s)" % [big.fixed_font_size, big.custom_minimum_size])
 	_screen(Vector2i(1152, 648))
 	await process_frame
 	await process_frame
-	_check(panel.anchor_top == 0.0, "when_tall: and back when it turns wide")
+	_check(panel.anchor_top == 0.0 and big.fixed_font_size == bottom.item_size, "when_tall: and back when it turns wide")
 	pause.queue_free()
 	await process_frame
 

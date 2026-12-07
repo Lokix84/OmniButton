@@ -46,8 +46,15 @@ extends Node
 ## a menu that isn't the pause menu becomes a popup in the middle too, when the look's pause menu is
 ## one ([member OmniDialogTheme.pause_layout] POPUP), like a hub's menu bar. other layouts keep the scene's.
 @export var popup_like_pause := false
+
+@export_group("Tall Screen")
 ## what happens on a tall screen (a phone held upright), see [enum TallLayout]. a popup stays a popup.
 @export var when_tall := TallLayout.SAME
+## BOTTOM only: how much of the screen's height the menu takes, from the bottom up.
+@export_range(0.2, 1.0, 0.01) var tall_share := 0.5
+## the item text and the items' height times this on a tall screen ([member when_tall] not SAME),
+## so a phone held upright gets bigger text to tap. whole numbers and halves keep a pixel font crisp.
+@export_range(1.0, 3.0, 0.25) var tall_text_scale := 1.0
 
 ## where the menu goes on a tall screen ([member when_tall]).
 enum TallLayout {
@@ -55,9 +62,9 @@ enum TallLayout {
 	SAME,
 	## covers the screen: title on top, the items centered under it, as wide as the screen leaves.
 	FULL_WIDTH,
-	## the bottom half of the screen, the items as wide as it, so the top half shows what's behind
-	## (like a hub's map).
-	BOTTOM_HALF,
+	## across the bottom of the screen ([member tall_share] of it, half by default), the items as wide
+	## as it, so the top shows what's behind (like a hub's map).
+	BOTTOM,
 }
 
 @export_group("Motion")
@@ -145,6 +152,8 @@ func _apply_look_now() -> void:
 		layout = OmniDialogTheme.PauseLayout.POPUP
 	var popup := layout == OmniDialogTheme.PauseLayout.POPUP
 	_tall = when_tall if not popup and not Engine.is_editor_hint() and _is_tall() else TallLayout.SAME
+	if _tall != TallLayout.SAME:
+		_size = roundi(_size * tall_text_scale)
 	var stacked := _tall != TallLayout.SAME
 	_use(bands, &"shape", layout == OmniDialogTheme.PauseLayout.FULL_SCREEN or _tall == TallLayout.FULL_WIDTH, OmniMenuBands.Shape.FULL)
 	var list := _overlay.get("items_box") as Control
@@ -156,7 +165,7 @@ func _apply_look_now() -> void:
 	_popup(popup)
 	# after _popup, which puts the panel's anchors back to the scene's when it isn't one
 	if not popup:
-		_bottom_half(_tall == TallLayout.BOTTOM_HALF)
+		_at_bottom(_tall == TallLayout.BOTTOM)
 	# a full screen pause menu with its items in the middle keeps them out of the pause menu's side_room
 	if not popup and not stacked:
 		var room := float(_overlay.get("side_room")) if _overlay is OmniPauseMenu else 0.0
@@ -238,12 +247,12 @@ func _is_tall() -> bool:
 	var screen := _overlay.get_viewport().get_visible_rect().size
 	return screen.y > screen.x
 
-## the menu's panel over the bottom half of the screen, all the way across, or back to the scene's.
-func _bottom_half(on: bool) -> void:
+## the menu's panel across the bottom of the screen ([member tall_share] of it), or back to the scene's.
+func _at_bottom(on: bool) -> void:
 	var p := _overlay.get("panel") as Control
 	if p == null:
 		return
-	var at := {"anchor_left": 0.0, "anchor_top": 0.5, "anchor_right": 1.0, "anchor_bottom": 1.0}
+	var at := {"anchor_left": 0.0, "anchor_top": 1.0 - tall_share, "anchor_right": 1.0, "anchor_bottom": 1.0}
 	for property in at:
 		_use(p, property, on, at[property])
 	for side in SIDES:
@@ -262,7 +271,7 @@ func _item_px() -> Vector2:
 		room -= plate_panel.get_theme_stylebox(&"panel").get_minimum_size().x
 	# the highlight leans out past the right edge and its shadow sits further right
 	room -= _lean * 1.5 * item_size_px.y + 12.0
-	return Vector2(maxf(room, item_size_px.x), item_size_px.y)
+	return Vector2(maxf(room, item_size_px.x), roundf(item_size_px.y * tall_text_scale))
 
 ## [param value] on [param node]'s [param property] when [param on], otherwise what the scene had
 ## there (kept the first time it's asked for). a theme override the scene didn't have goes back to
