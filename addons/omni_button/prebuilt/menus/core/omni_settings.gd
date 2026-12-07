@@ -32,7 +32,8 @@ const DEFAULT_PATH := "user://settings.cfg"
 ## the windowed sizes are whole-number multiples of this, so pixel art stays crisp: 640x360,
 ## 1280x720, 1920x1080... the [code]display/window_size[/code] setting picks one (or "Fit screen",
 ## the biggest that fits the screen minus the taskbar and title bar). change it with
-## [method set_window_base_size].
+## [method set_window_base_size]. it's the landscape size: in portrait ([code]display/orientation[/code])
+## the windows are it turned on its side, 360x640 and up.
 static var window_base_size := Vector2i(640, 360)
 ## the options screen tabs in this order, like [code]["Gameplay", "Display", "Audio"][/code]. tabs not
 ## in the list come after, in the order their first setting was defined. empty keeps that order.
@@ -93,7 +94,7 @@ static func define(key: String, default_value: Variant, options: Dictionary = {}
 	_defs[key] = def
 	# a value still on the old default (not from the settings file) follows a new default
 	if not _values.has(key) or (old_default_kept and not _file_values.has(key)):
-		_values[key] = _file_values.get(key, default_value)
+		_values[key] = _in_range(def, _file_values.get(key, default_value))
 		if _loaded:
 			_apply(key)
 
@@ -114,9 +115,14 @@ static func define(key: String, default_value: Variant, options: Dictionary = {}
 ## - [code]type[/code]: [code]"int"[/code], [code]"float"[/code], [code]"bool"[/code] or [code]"string"[/code]. JSON numbers are all floats, so say [code]"int"[/code] for whole numbers.[br]
 ## - [code]format[/code]: a format string for the slider text ([code]"x%.1f"[/code]), or [code]"percent"[/code] for the value times 100.[br]
 ## - [code]apply[/code]: where the value goes. [code]"bus:Music"[/code] (a bus volume), [code]"engine:time_scale"[/code]
-## (an [Engine] property), [code]"project:some/setting"[/code] (a project setting), or
+## (an [Engine] property), [code]"project:some/setting"[/code] (a project setting), [code]"styles:"[/code]
+## (the UI style by name, [method OmniStyles.use]), or
 ## [code]"node:/root/Game:property"[/code] (a property on a node, or a method of that name, called with the value).[br]
 ## - [code]preview[/code]: a sound file path to play while the slider moves (see [method define]).[br]
+## - [code]debug_only[/code]: [code]true[/code] keeps it off the options screen outside debug builds (a cheat or test switch).[br]
+## - [code]platform[/code]: a feature tag like [code]"mobile"[/code] or [code]"web"[/code]: it only shows on the options
+## screen where [method OS.has_feature] has it, and in debug builds, so you can still try it from the
+## editor. a page whose settings all hide this way hides too (a phone only tab).[br]
 ## a key that's already defined (like a built-in) keeps everything the entry doesn't give, so
 ## [code]{"key": "display/window_size", "default": 1, "type": "int"}[/code] only changes its default.[br]
 ## each page takes [code]page[/code], [code]scene[/code] and [code]debug_only[/code] (only shows in debug builds), see [method OmniOptionsMenu.define_page].[br]
@@ -146,7 +152,12 @@ static func define_from_file(path: String) -> int:
 			options["format"] = _json_format(options["format"])
 		if options.get("apply") is String:
 			options["apply"] = _json_target(options["apply"])
-		for k in ["key", "default", "type"]:
+		if options.get("debug_only", false):
+			options["hidden"] = bool(options.get("hidden", false)) or not OS.is_debug_build()
+		if options.has("platform"):
+			var here := OS.has_feature(str(options["platform"])) or OS.is_debug_build()
+			options["hidden"] = bool(options.get("hidden", false)) or not here
+		for k in ["key", "default", "type", "debug_only", "platform"]:
 			options.erase(k)
 		# one that's already defined (like a built-in) keeps what the entry doesn't give
 		if _defs.has(key):
@@ -193,6 +204,9 @@ static func _json_target(target: String) -> Callable:
 			return func(v): Engine.set(rest, v)
 		"project":
 			return func(v): ProjectSettings.set_setting(rest, v)
+		"styles":
+			# the UI style by name (OmniStyles.use)
+			return func(v): OmniStyles.use(str(v))
 		"node":
 			# the last ":" splits the node path from the property, and the node gets looked up each
 			# time so it can be an autoload that isn't there yet when the file loads.
@@ -208,7 +222,7 @@ static func _json_target(target: String) -> Callable:
 					node.call(member, v)
 				else:
 					node.set(member, v)
-	push_error("OmniSettings: unknown apply target '%s' (use bus:, engine:, project: or node:)." % target)
+	push_error("OmniSettings: unknown apply target '%s' (use bus:, engine:, project:, styles: or node:)." % target)
 	return Callable()
 
 ## plays [param key]'s [code]preview[/code] sound on its bus, if it has one. the options screen calls this
@@ -248,6 +262,16 @@ static func has_setting(key: String) -> bool:
 ## [code]default[/code], [code]kind[/code] and [code]label[/code].
 static func get_definition(key: String) -> Dictionary:
 	return _defs.get(key, {})
+
+## swaps a choice setting's [param choices] ([label, value] pairs), say for only the difficulties
+## the player has unlocked. the options screen shows the new list the next time it opens. the saved
+## value stays as it is, even when it's not in the list.
+static func set_choices(key: String, choices: Array) -> void:
+	if not _defs.has(key):
+		push_warning("OmniSettings: no setting '%s' to set choices on." % key)
+		return
+	var type := typeof(_defs[key].get("default"))
+	_defs[key]["choices"] = choices.map(func(c): return [str(c[0]), type_convert(c[1], type)])
 
 ## the definitions on [param page] of the options screen, in the order they were defined.
 static func get_definitions(page: String) -> Array[Dictionary]:
@@ -338,11 +362,22 @@ static func load_settings(path: String = "") -> void:
 				_file_values[section + "/" + name] = file.get_value(section, name)
 		for key: String in _defs:
 			if _file_values.has(key):
-				_values[key] = _file_values[key]
+				_values[key] = _in_range(_defs[key], _file_values[key])
 	elif err != ERR_FILE_NOT_FOUND:
 		push_warning("OmniSettings: couldn't read '%s' (error %d); using defaults." % [path if path != "" else get_path(), err])
 	_loaded = true
 	apply_all()
+
+## a slider's saved [param value] kept inside the min and max it was given, so a range made smaller
+## later (or a hand edited file) can't load past it. anything else comes back as it is.
+static func _in_range(def: Dictionary, value: Variant) -> Variant:
+	if def.get("kind") != Kind.SLIDER or not (value is float or value is int):
+		return value
+	if def.has("min"):
+		value = maxf(value, def["min"]) if value is float else maxi(value, int(def["min"]))
+	if def.has("max"):
+		value = minf(value, def["max"]) if value is float else mini(value, int(def["max"]))
+	return value
 
 ## writes every setting to the settings file.
 static func save(path: String = "") -> void:
@@ -390,6 +425,13 @@ static func _define_builtins() -> void:
 		"apply": _apply_window_size,
 	})
 	define("display/vsync", true, {"page": "Display", "label": "VSync", "hidden": not desktop, "apply": _apply_vsync})
+	# no page, so it's off the options screen until your game gives it one (most games only do one
+	# way round). see _apply_orientation
+	define("display/orientation", "landscape", {
+		"label": "Screen orientation",
+		"choices": [["Landscape", "landscape"], ["Portrait", "portrait"]],
+		"apply": _apply_orientation,
+	})
 	define("gameplay/text_speed", 1.0, {
 		"page": "Gameplay", "label": "Text speed",
 		"choices": [["Slow", 0.5], ["Normal", 1.0], ["Fast", 2.0], ["Instant", 0.0]],
@@ -466,9 +508,9 @@ static func _window_size_choices() -> Array:
 	var most := 4
 	if DisplayServer.get_name() != "headless" and DisplayServer.get_screen_count() > 0:
 		var room := _usable_rect().size - Vector2i(16, 39)
-		most = fitted_window_size(room).x / maxi(1, window_base_size.x)
+		most = fitted_window_size(room, _window_base()).x / maxi(1, _window_base().x)
 	for n in range(1, maxi(1, most) + 1):
-		var size := window_base_size * n
+		var size := _window_base() * n
 		choices.append(["%dx%d" % [size.x, size.y], n])
 	return choices
 
@@ -492,8 +534,8 @@ static func _fit_window() -> void:
 	var deco := _window_decorations()
 	var room := usable.size - deco
 	# the picked size, or the biggest that fits when it's "Fit screen" or too big for this screen
-	var size := fitted_window_size(room)
-	var wanted := window_base_size * int(_values.get("display/window_size", 0))
+	var size := fitted_window_size(room, _window_base())
+	var wanted := _window_base() * int(_values.get("display/window_size", 0))
 	if wanted.x > 0 and wanted.x <= room.x and wanted.y <= room.y:
 		size = wanted
 	DisplayServer.window_set_size(size)
@@ -501,6 +543,37 @@ static func _fit_window() -> void:
 	var pos := usable.position + (usable.size - size) / 2
 	pos.y = maxi(pos.y, usable.position.y + deco.y - deco.x / 2)
 	DisplayServer.window_set_position(pos)
+
+## true when [code]display/orientation[/code] is portrait.
+static func is_portrait() -> bool:
+	return str(_values.get("display/orientation", "landscape")) == "portrait"
+
+## [member window_base_size], on its side in portrait.
+static func _window_base() -> Vector2i:
+	var long := maxi(window_base_size.x, window_base_size.y)
+	var short := mini(window_base_size.x, window_base_size.y)
+	return Vector2i(short, long) if is_portrait() else Vector2i(long, short)
+
+## turns the game on its side: the game's size (Project Settings > Display > Window > Size, with a
+## stretch mode on) goes tall, 640x360 to 360x640, anchored ui follows it by itself. a phone turns the
+## screen (either way up, with the sensor), a computer makes the window tall.
+static func _apply_orientation(value: String) -> void:
+	var portrait := value == "portrait"
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree != null and tree.root != null:
+		var w := int(ProjectSettings.get_setting("display/window/size/viewport_width", 640))
+		var h := int(ProjectSettings.get_setting("display/window/size/viewport_height", 360))
+		var long := maxi(w, h)
+		var short := mini(w, h)
+		tree.root.content_scale_size = Vector2i(short, long) if portrait else Vector2i(long, short)
+	if _defs.has("display/window_size"):
+		_defs["display/window_size"]["choices"] = _window_size_choices()
+	if DisplayServer.get_name() == "headless":
+		return
+	if OS.has_feature("mobile"):
+		DisplayServer.screen_set_orientation(DisplayServer.SCREEN_SENSOR_PORTRAIT if portrait else DisplayServer.SCREEN_SENSOR_LANDSCAPE)
+	elif _can_change_window() and DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_WINDOWED:
+		_fit_window()
 
 static func _apply_vsync(on: bool) -> void:
 	if not _can_change_window():

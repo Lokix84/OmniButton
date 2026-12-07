@@ -157,6 +157,21 @@ func _run() -> void:
 	await process_frame
 	_check(a.is_top(), "freeing an open overlay removes it from the stack")
 
+	# closing everything, top first
+	var c: OmniOverlay = OverlayScene.instantiate()
+	c.animation_duration = 0.0
+	c.layer = 12
+	root.add_child(c)
+	await process_frame
+	await c.open()
+	var order: Array[String] = []
+	a.closed.connect(func(): order.append("a"), CONNECT_ONE_SHOT)
+	c.closed.connect(func(): order.append("c"), CONNECT_ONE_SHOT)
+	await OmniOverlay.close_all()
+	_check(OmniOverlay.get_top() == null and order == ["c", "a"], "close_all closes every window, the top one first (%s)" % [order])
+	c.queue_free()
+	await a.open()
+
 	# scaling to the game's resolution (the game's base size, from the stretch settings)
 	var old_base := root.content_scale_size
 	root.content_scale_size = Vector2i(576, 324)
@@ -167,6 +182,7 @@ func _run() -> void:
 	await process_frame
 	_check(is_equal_approx(a.get_screen_scale(), 320.0 / 1152.0) and a.root_control.size.is_equal_approx(Vector2(1152, 864)),
 		"a different aspect ratio scales by the tighter side and the root still covers the screen")
+	_check(a.get_room().is_equal_approx(a.root_control.size), "get_room is the screen in the window's own units")
 	a.fit_to_screen = false
 	_check(a.get_screen_scale() == 1.0 and a.root_control.size.is_equal_approx(Vector2(320, 240)), "fit_to_screen off lays out in the game's own pixels")
 	a.fit_to_screen = true

@@ -25,6 +25,10 @@ class_name OmniDialogueBox
 @export var keep_portraits: bool = false
 ## what the portrait of whoever isn't talking gets multiplied by while [member keep_portraits] is on. white leaves it alone.
 @export var listener_modulate: Color = Color(0.5, 0.5, 0.5, 1.0)
+## mirrors the right side's portrait, so pictures drawn facing right face the middle from both sides.
+@export var flip_right_portrait: bool = false
+## speaker name -> their portrait (a [Texture2D] or a resource path), for lines that don't give one. a line's own portrait still wins. fill it once and story files only need the name.
+@export var speaker_portraits: Dictionary = {}
 
 ## shows one line, then closes unless another line comes right after (so a bunch of [method say] calls in a row reads as one conversation). [param portrait] is a [Texture2D] or a resource path, [param side] is [code]"left"[/code] or [code]"right"[/code].
 func say(speaker: String, text: String, portrait: Variant = null, side: String = "left") -> void:
@@ -61,8 +65,11 @@ func _on_close() -> void:
 func _set_speaker(speaker: String, portrait: Variant, side: String) -> void:
 	name_label.text = speaker
 	name_label.visible = speaker != ""
+	if portrait == null or (portrait is String and portrait == ""):
+		portrait = speaker_portraits.get(speaker)
 	var tex := to_texture(portrait)
 	var right := side.to_lower() == "right"
+	portrait_right.flip_h = flip_right_portrait
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if right else HORIZONTAL_ALIGNMENT_LEFT
 	if not keep_portraits:
 		portrait_left.texture = tex if not right else null

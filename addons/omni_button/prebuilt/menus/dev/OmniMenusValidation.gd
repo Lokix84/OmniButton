@@ -139,6 +139,13 @@ func _check_settings_file() -> void:
 	f.close()
 	OmniSettings.define_from_file(path)
 	OmniSettings.set_value("display/window_size", was)
+	# a saved slider value past a range made smaller since loads as the end of the range
+	OmniSettings._file_values["omni_test/speed"] = 5.0
+	OmniSettings.define("omni_test/speed", 1.0, {"min": 0.25, "max": 2.0})
+	_check(is_equal_approx(float(OmniSettings.get_value("omni_test/speed")), 2.0), "settings file: a saved slider value past its max loads as the max (got %s)" % OmniSettings.get_value("omni_test/speed"))
+	OmniSettings._file_values.erase("omni_test/speed")
+	OmniSettings._defs.erase("omni_test/speed")
+	OmniSettings._values.erase("omni_test/speed")
 	OmniOptionsMenu.remove_page("FileCredits")
 	OmniOptionsMenu.remove_page("FileDev")
 	ProjectSettings.set_setting("omni_test/flag", null)
@@ -510,6 +517,16 @@ func _check_stylized() -> void:
 	var boxy_plate := opts.panel.get_theme_stylebox("panel") as StyleBoxFlat
 	var button_box := boxy.option_normal as StyleBoxFlat
 	_check(boxy_plate != null and boxy_plate.bg_color == boxy.background_color and boxy_plate.border_color == button_box.border_color and boxy_plate.border_width_top == button_box.border_width_top and boxy_plate.content_margin_left == 40.0, "stylized options: a look with menu_plates_like_buttons draws the panel as the button box on the background color, keeping the plate's padding")
+	var windowy := opts.get_dialog_theme().duplicate() as OmniDialogTheme
+	windowy.menu_plates_like_buttons = false
+	windowy.menu_plates_like_windows = true
+	opts.dialog_theme = windowy
+	(opts.get_node("Stylizer") as OmniMenuStylizer).apply_look()
+	var window_plate := opts.panel.get_theme_stylebox("panel")
+	var window_box := windowy.theme.get_stylebox(&"panel", &"PanelContainer")
+	_check(window_plate != null and window_plate.get_class() == window_box.get_class() and window_plate.content_margin_left == 26.0
+			and (not window_plate is StyleBoxFlat or (window_plate as StyleBoxFlat).border_width_left == (window_box as StyleBoxFlat).border_width_left),
+			"stylized options: a look with menu_plates_like_windows draws the panel as the window panel, even on every side")
 	opts.close()
 	await create_timer(0.4).timeout
 	title.queue_free()
@@ -641,7 +658,30 @@ func _check_catalog() -> void:
 	cat.set_current_tab(&"a_really_long_tab_name_six")
 	await _frames(3)
 	var tab_scroll := cat.tabs.get_parent() as ScrollContainer
-	_check(cat.panel.size.x <= cat.root_control.size.x + 1.0 and tab_scroll != null and tab_scroll.scroll_horizontal > 0, "catalog: a long tab row scrolls instead of pushing the screen wider")
+	_check(cat.panel.size.x <= cat.root_control.size.x + 1.0 and cat.tabs.get_node_or_null(^"Rows") != null
+			and cat.tabs.size.x <= tab_scroll.size.x + 1.0 and cat.tabs.get_tabs().size() == 6,
+			"catalog: a long tab row goes in rows instead of pushing the screen wider")
+	cat.set_tabs(["Buy", "Sell"])
+	await _frames(3)
+	_check(cat.tabs.get_node_or_null(^"Rows") == null and cat.tabs.get_tabs().size() == 2, "catalog: tabs that fit go back in one row")
+	# the second tab row
+	var subs: Array = []
+	cat.sub_tab_changed.connect(func(id): subs.append(id))
+	cat.set_sub_tabs(["Chapter One", {"id": "two", "text": "Chapter Two"}, "Chapter Three"], &"two")
+	await _frames(2)
+	_check(cat.sub_tabs != null and cat.sub_tabs != cat.tabs and cat.sub_tabs.get_tabs().size() == 3 and cat.get_current_sub_tab() == &"two" and subs.is_empty(),
+			"catalog: set_sub_tabs makes a second row and turns the given tab on without a signal")
+	var sub_row := cat.sub_tabs.get_parent() as Control
+	_check(sub_row.get_index() == tab_scroll.get_index() + 1 and sub_row.visible, "catalog: the second row goes right under the first")
+	var key := InputEventKey.new()
+	key.keycode = KEY_C
+	key.pressed = true
+	cat._unhandled_input(key)
+	_check(cat.get_current_sub_tab() == &"chapter_three" and subs == [&"chapter_three"], "catalog: C steps the second row and sends sub_tab_changed (%s)" % [subs])
+	cat.set_current_sub_tab(&"chapter_one")
+	_check(subs.back() == &"chapter_one", "catalog: set_current_sub_tab sends sub_tab_changed")
+	cat.set_sub_tabs([])
+	_check(not sub_row.visible and cat.get_current_sub_tab() == &"", "catalog: no sub tabs hides the second row")
 	var footer_hits: Array = []
 	cat.footer_pressed.connect(func(id): footer_hits.append(id))
 	cat.set_footer_buttons(["Training Ground"])
@@ -667,6 +707,22 @@ func _check_catalog() -> void:
 	await _frames(2)
 	_check(not cat.is_open(), "catalog: Back closes it")
 	cat.queue_free()
+	await _frames(1)
+	# tabs that are pages of the picked item go over the details
+	var paged: OmniCatalogMenu = load(M + "screens/omni_catalog_menu_stylized.tscn").instantiate()
+	paged.tabs_over_details = true
+	root.add_child(paged)
+	await _frames(1)
+	var paged_row := paged.tabs.get_parent()
+	_check(paged_row.get_index() == 0 and paged_row.get_parent().is_ancestor_of(paged.details_box), "catalog: tabs_over_details puts the tab row at the top of the details")
+	paged.queue_free()
+	# tooltips get a look's panel, font and text color
+	var tip_look := OmniDialogTheme.new()
+	tip_look.text_color = Color(0.9, 0.2, 0.3)
+	tip_look.style_tooltips(0.5)
+	var default_theme := ThemeDB.get_default_theme()
+	_check(default_theme.get_color("font_color", "TooltipLabel") == tip_look.text_color and default_theme.get_font_size("font_size", "TooltipLabel") == maxi(8, roundi(tip_look.font_size * 0.5))
+			and default_theme.has_stylebox("panel", "TooltipPanel"), "style_tooltips gives tooltips the look, scaled")
 	await _frames(1)
 
 func _check_autoload() -> void:

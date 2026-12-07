@@ -202,6 +202,18 @@ func is_open() -> bool:
 static func get_top() -> OmniOverlay:
 	return null if _stack.is_empty() else _stack.back()
 
+## closes every open window, the top one first, one after another (like leaving a game for its
+## title screen). you can await it.
+static func close_all() -> void:
+	var top := get_top()
+	while top != null:
+		await top.close()
+		var next := get_top()
+		# one that won't close (a closing that got stopped) would loop forever
+		if next == top:
+			break
+		top = next
+
 ## returns [code]true[/code] while this is the last window opened, the one that reacts to cancel and keeps focus.
 func is_top() -> bool:
 	return _is_open and not _stack.is_empty() and _stack.back() == self
@@ -279,9 +291,28 @@ const DEFAULT_REFERENCE_SIZE := Vector2i(1152, 648)
 static func get_reference_size() -> Vector2:
 	return Vector2(ProjectSettings.get_setting(REFERENCE_SIZE_SETTING, DEFAULT_REFERENCE_SIZE))
 
+## [method get_reference_size] the same way round as [param screen]: on a tall screen (portrait) a wide
+## reference turns on its side, 1280x720 to 720x1280, so windows keep their size and get the height
+## to lay out in.
+static func get_reference_size_for(screen: Vector2) -> Vector2:
+	var reference := get_reference_size()
+	if (screen.y > screen.x) != (reference.y > reference.x):
+		return Vector2(reference.y, reference.x)
+	return reference
+
 ## returns how much the window is scaled to fit the game's resolution (1 if it isn't).
 func get_screen_scale() -> float:
 	return scale.x
+
+## the screen's size in the window's own units, the size it's laid out in before it's scaled to fit
+## ([member fit_to_screen]). a window that sizes itself to the screen (the whole width less a margin,
+## say) uses this. works before the window first opens too.
+func get_room() -> Vector2:
+	var screen := get_viewport().get_visible_rect().size if is_inside_tree() else Vector2.ZERO
+	var reference := get_reference_size_for(screen)
+	if not fit_to_screen or reference.x <= 0.0 or reference.y <= 0.0 or screen.x <= 0.0 or screen.y <= 0.0:
+		return screen
+	return screen / minf(screen.x / reference.x, screen.y / reference.y)
 
 ## scales the layer so a window laid out for the reference size takes up the same amount of screen,
 ## and sizes [member root_control] to cover the whole screen at that scale.
@@ -289,7 +320,7 @@ func _fit_to_screen() -> void:
 	if Engine.is_editor_hint() or root_control == null or not is_inside_tree():
 		return
 	var screen := get_viewport().get_visible_rect().size
-	var reference := get_reference_size()
+	var reference := get_reference_size_for(screen)
 	var s := 1.0
 	if fit_to_screen and reference.x > 0.0 and reference.y > 0.0 and screen.x > 0.0 and screen.y > 0.0:
 		s = minf(screen.x / reference.x, screen.y / reference.y)

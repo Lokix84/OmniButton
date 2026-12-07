@@ -27,7 +27,8 @@ dialog/
 │   ├── popup/          omni_popup.tscn         alert, confirm, choice
 │   ├── toast/          omni_toast.tscn         short messages that go away on their own
 │   ├── dialogue_box/   omni_dialogue_box.tscn  speaker, portrait, typing text, answers
-│   └── narration/      omni_narration.tscn     full screen text over an optional background
+│   ├── narration/      omni_narration.tscn     full screen text over an optional background
+│   └── choice_rows/    omni_choice_rows.tscn   pick one per row, then Confirm
 ├── parts/          CUSTOMIZE SHAPE: the repeated pieces windows are built from
 │   ├── omni_option_button.tscn   every popup button and dialogue answer
 │   └── omni_toast_item.tscn      each toast
@@ -58,11 +59,15 @@ The method names are the same either way.
 | Choice | `var i := await OmniDialog.choose(text, answers, title)` | `var i := await $Popup.choose(...)` |
 | Popup set up in the Inspector | — | `var i := await $Popup.show_configured()` |
 | Toast | `OmniDialog.toast(text, duration)` | `$Toast.toast(text, duration)` |
+| One pick per row | — | `var picks := await $ChoiceRows.choose_each(title, rows)` |
 
 - `portrait` and `background` are a `Texture2D` or a resource path. `side` is `"left"` or `"right"`.
 - `ask` / `choose` return the index picked. Canceling a choice returns `-1`, and canceling a confirm counts as No.
+- **Pick one per row** (`windows/choice_rows/omni_choice_rows.tscn`, `OmniChoiceRows`): rows that each have a picture, a name and their own choices, like a level up for every character at once. Each row is `{"image", "text", "choices"}`, and a choice is a String or `{"title", "text"}`. The player picks one in every row, then **Confirm** (it's off until every row has a pick). `choose_each` returns the index picked in each row, like `[1, 0]`, and `confirmed(picks)` fires too. On a wide screen a row's choices sit beside its name and share the width; on a tall one they stack under it; more rows than fit scroll. All the choices share one text size, and one with long text gets taller. It can't be canceled unless you turn on **Close On Cancel**, and then canceling returns `[]`. `pick(row, choice)` and `confirm()` do the same from code. **Layout** in the Inspector sets the room left at the screen's edges, the picture size and the name's width.
 - A run of `say()` calls reads as one conversation: the box stays open between lines and closes after the last one.
 - **Two speakers at once:** turn on **Portraits > Keep Portraits** on the dialogue box. Each side keeps its portrait until someone else speaks on that side, and whoever isn't talking is dimmed (**Listener Modulate**). Portraits clear when the box closes; `clear_portraits("left")` (or `"right"` / `"both"`) takes one off sooner, and so does a `say` line's `"clear_portraits"` field in a story file. With the autoload, set it from code: `OmniDialog.get_dialogue().keep_portraits = true`.
+- **Portraits by speaker:** fill **Portraits > Speaker Portraits** (speaker name to a texture or path) and a line with no `portrait` uses its speaker's, so a story file only needs the name. A line's own portrait still wins. From code: `OmniDialog.get_dialogue().speaker_portraits["Guard"] = "res://portraits/guard.png"`.
+- **Facing the middle:** turn on **Portraits > Flip Right Portrait** to mirror the right side's picture, so portraits drawn facing right look toward the middle from both sides.
 - Every call can be awaited and returns when the window is done. A call made while a window is busy waits for its turn.
 - **Autoload:** creates each window the first time it's needed and reuses it.
 - **Dropped-in window:** uses its own Inspector settings, such as slower text or a different animation. Dropped-in windows are hidden until shown. Click the eye icon in the Scene dock to preview one while you edit.
@@ -262,4 +267,5 @@ Each problem says which entry and line it's on, for example `gate, line 4`.
 - **Toasts:** never take focus. A popup open at the same time keeps working.
 - **Dialogue box:** keeps the same size the whole time. On a line with answers, the question types on the left and the answers appear on the right once it's done. Long answers wrap and share one font size. An answer that still doesn't fit gets taller, and the answer list scrolls.
 - **Pausing:** windows keep working while the game is paused, and can pause it themselves (**Window > Pause Tree**).
-- **Any game resolution:** the windows are laid out for a 1152x648 screen and scale to your game's resolution, so they take the same share of the screen at 320x180, 640x360 or 1920x1080. This works best with **Project Settings > Display > Window > Stretch > Mode** set to `canvas_items`, which keeps text sharp. If you lay your windows out for a different size, set **Project Settings > omni_button/dialog/reference_size** to it; `(0, 0)` turns scaling off for every window, and **Window > Fit To Screen** turns it off for one.
+- **Closing everything:** `await OmniOverlay.close_all()` closes every open window, the top one first, like when leaving a game for its title screen. `OmniOverlay.get_top()` is the window on top, or null.
+- **Any game resolution:** the windows are laid out for a 1152x648 screen and scale to your game's resolution, so they take the same share of the screen at 320x180, 640x360 or 1920x1080. This works best with **Project Settings > Display > Window > Stretch > Mode** set to `canvas_items`, which keeps text sharp. If you lay your windows out for a different size, set **Project Settings > omni_button/dialog/reference_size** to it; `(0, 0)` turns scaling off for every window, and **Window > Fit To Screen** turns it off for one. On a tall screen (portrait, see `display/orientation` in the menus README) the reference turns on its side, so a window keeps its size and gets the height to lay out in. A window that sizes itself to the screen (the whole width less a margin, say) reads the screen's size in its own units from `get_room()`.

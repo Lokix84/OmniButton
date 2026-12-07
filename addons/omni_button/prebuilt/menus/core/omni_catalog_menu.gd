@@ -19,7 +19,8 @@ extends OmniOverlay
 ## shop.open()
 ## [/codeblock]
 ## controls: up / down move through the list, right goes over to the actions, the shoulder buttons
-## (or Q / E) switch tabs, confirm on an item jumps to its first action, cancel or [b]Back[/b] closes.
+## (or Q / E) switch tabs, the triggers (or Z / C) switch the second row's tabs
+## ([method set_sub_tabs]), confirm on an item jumps to its first action, cancel or [b]Back[/b] closes.
 ## for screens with levels (pick an act, then its episodes), turn [member OmniOverlay.close_on_cancel]
 ## off and handle [signal OmniOverlay.canceled]: Back and cancel then send it without closing.
 
@@ -35,6 +36,8 @@ signal action_pressed(action: StringName, item: StringName)
 signal item_added(button: OmniButton)
 ## a footer button from [method set_footer_buttons] got pressed.
 signal footer_pressed(button: StringName)
+## a tab in the second row changed (a click, the triggers, or [method set_current_sub_tab]). gives its id.
+signal sub_tab_changed(tab: StringName)
 
 ## big text at the top. empty hides it.
 @export var title: String = "":
@@ -61,6 +64,13 @@ signal footer_pressed(button: StringName)
 		background_dim = value
 		if is_node_ready():
 			_apply_background()
+## on a tall screen (portrait) the list goes over the details in place of beside them.
+@export var stack_when_tall := true
+## stacked, the list's share of the height (the details get the rest).
+@export_range(0.1, 0.9, 0.05) var stacked_list_share := 0.35
+## puts the tab rows on top of the details, in place of across the whole screen: for tabs that are
+## pages of the picked item (a character's weapon and armor, say).
+@export var tabs_over_details := false
 ## button scene for the tabs, list items and actions (the look styles it).
 @export var option_button_scene: PackedScene = preload("res://addons/omni_button/prebuilt/dialog/parts/omni_option_button.tscn")
 
@@ -81,9 +91,17 @@ signal footer_pressed(button: StringName)
 @onready var actions_box: Container = %Actions
 @onready var back_button: OmniButton = %Back
 
+## the second tab row, under the first. made by the first [method set_sub_tabs], null till then.
+var sub_tabs: OmniTabBar
+
 var _tab_ids: Array[StringName] = []
+var _sub_tab_ids: Array[StringName] = []
+## a trigger that's held down, so holding it steps once.
+var _trigger_held := false
 var _selected := &""
 var _quiet := false
+## the list plate's size from the scene, for going back to side by side.
+var _list_min := Vector2.ZERO
 
 func _ready() -> void:
 	super()
@@ -95,12 +113,63 @@ func _ready() -> void:
 		return
 	back_button.cancel_button = true
 	back_button.pressed.connect(func(): if is_top(): cancel())
+	var list := _plate_of(items_box)
+	if list != null:
+		_list_min = list.custom_minimum_size
+	if tabs_over_details:
+		_move_tabs_to_details()
+	get_viewport().size_changed.connect(_fit_shape)
+	get_viewport().size_changed.connect(_lay_out_tabs, CONNECT_DEFERRED)
+	_fit_shape()
 	# the stylizer restyles the list when opening, put the picked item's mark back after
 	opened.connect(_mark_current)
 	tabs.tab_changed.connect(_on_tab_index)
 	if not _has_items():
 		_show_empty(true)
 	clear_details()
+
+## side by side on a wide screen, the list over the details on a tall one ([member stack_when_tall]).
+## the title and info line stack too, and a long title wraps, so a big title font can't push the
+## screen wider than a phone.
+func _fit_shape() -> void:
+	var tall_screen := root_control.size.y > root_control.size.x
+	var header := title_label.get_parent() as BoxContainer if title_label != null else null
+	if header != null:
+		header.vertical = tall_screen
+		title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if tall_screen else TextServer.AUTOWRAP_OFF
+	var list := _plate_of(items_box)
+	var details := _plate_of(details_box)
+	var body := list.get_parent() as BoxContainer if list != null else null
+	if body == null or details == null or details.get_parent() != body:
+		return
+	var tall := stack_when_tall and root_control.size.y > root_control.size.x
+	body.vertical = tall
+	list.custom_minimum_size = Vector2.ZERO if tall else _list_min
+	for plate in [list, details]:
+		plate.size_flags_vertical = Control.SIZE_EXPAND_FILL if tall else Control.SIZE_FILL
+		plate.size_flags_horizontal = Control.SIZE_EXPAND_FILL if tall or plate == details else Control.SIZE_FILL
+	list.size_flags_stretch_ratio = stacked_list_share if tall else 1.0
+	details.size_flags_stretch_ratio = 1.0 - stacked_list_share if tall else 1.0
+
+## moves the tab row to the top of the details' column ([member tabs_over_details]).
+func _move_tabs_to_details() -> void:
+	var plate := _plate_of(details_box)
+	if plate == null:
+		return
+	var column: Node = details_box
+	while column != null and column.get_parent() != plate:
+		column = column.get_parent()
+	if not column is VBoxContainer:
+		return
+	var row := _row_of(tabs)
+	row.reparent(column, false)
+	column.move_child(row, 0)
+
+## the PanelContainer (plate) [param node] sits in, or null.
+static func _plate_of(node: Node) -> PanelContainer:
+	while node != null and not node is PanelContainer:
+		node = node.get_parent()
+	return node as PanelContainer
 
 #region feeding it
 
@@ -140,21 +209,7 @@ func set_tabs(list: Array) -> void:
 		c.queue_free()
 	_tab_ids.clear()
 	var t := get_dialog_theme()
-	for entry in list:
-		var text := str(entry.get("text", entry.get("id", ""))) if entry is Dictionary else str(entry)
-		var id := StringName(str(entry.get("id", text.to_snake_case())) if entry is Dictionary else text.to_snake_case())
-		var b := _make_button(text, t)
-		b.custom_minimum_size.x = _tab_width(text, t)
-		b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-		tabs.add_child(b)
-		_tab_ids.append(id)
-	_tab_row().visible = not _tab_ids.is_empty()
-	_quiet = true
-	tabs.refresh()
-	tabs.current_tab = maxi(0, _tab_ids.find(keep))
-	_quiet = false
-	_fit_group(tabs.get_children())
-	_show_current_tab()
+	_fill_tab_bar(tabs, _tab_ids, list, keep)
 
 ## id of the tab that's on, [code]&""[/code] with no tabs.
 func get_current_tab() -> StringName:
@@ -165,6 +220,70 @@ func set_current_tab(tab: StringName) -> void:
 	var index := _tab_ids.find(tab)
 	if index >= 0 and index != tabs.current_tab:
 		tabs.current_tab = index
+
+## puts tab buttons for [param list] (like [method set_tabs] takes) in [param bar], their ids in
+## [param ids], and turns on [param current] (the first one if it isn't there) without a signal.
+func _fill_tab_bar(bar: OmniTabBar, ids: Array[StringName], list: Array, current: StringName) -> void:
+	for c in bar.get_children():
+		bar.remove_child(c)
+		c.queue_free()
+	ids.clear()
+	var t := get_dialog_theme()
+	for entry in list:
+		var text := str(entry.get("text", entry.get("id", ""))) if entry is Dictionary else str(entry)
+		var id := StringName(str(entry.get("id", text.to_snake_case())) if entry is Dictionary else text.to_snake_case())
+		var b := _make_button(text, t)
+		b.custom_minimum_size.x = _tab_width(text, t)
+		b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		bar.add_child(b)
+		ids.append(id)
+	_row_of(bar).visible = not ids.is_empty()
+	_quiet = true
+	bar.refresh()
+	bar.current_tab = maxi(0, ids.find(current))
+	_quiet = false
+	_fit_group(bar.get_tabs())
+	_lay_out_tabs.call_deferred()
+	_show_current_tab(bar)
+
+#region second tab row
+
+## a second row of tabs under the first, for a second level (the tab picks a book, this row one of
+## its chapters). each tab is like [method set_tabs] takes, and no tabs hides the row. turns on
+## [param current] (the first tab if it isn't there) without sending [signal sub_tab_changed].
+func set_sub_tabs(list: Array, current: StringName = &"") -> void:
+	if sub_tabs == null:
+		_add_sub_tab_row()
+	_fill_tab_bar(sub_tabs, _sub_tab_ids, list, current)
+
+## id of the second row's tab that's on, [code]&""[/code] with none.
+func get_current_sub_tab() -> StringName:
+	return _sub_tab_ids[sub_tabs.current_tab] if sub_tabs != null and sub_tabs.current_tab < _sub_tab_ids.size() else &""
+
+## switches the second row to tab [param tab] (sends [signal sub_tab_changed] if it changed).
+func set_current_sub_tab(tab: StringName) -> void:
+	var index := _sub_tab_ids.find(tab)
+	if index >= 0 and index != sub_tabs.current_tab:
+		sub_tabs.current_tab = index
+
+## a copy of the tab row (its scroll area too), right under it.
+func _add_sub_tab_row() -> void:
+	var above := _row_of(tabs)
+	# without its signals: the catalog listens to the first row
+	var row := above.duplicate(Node.DUPLICATE_GROUPS | Node.DUPLICATE_SCRIPTS) as Control
+	row.name = "SubTabScroll" if row is ScrollContainer else "SubTabs"
+	above.add_sibling(row)
+	sub_tabs = (row.get_child(0) if row is ScrollContainer else row) as OmniTabBar
+	sub_tabs.name = "SubTabs"
+	sub_tabs.unique_name_in_owner = false
+	sub_tabs.tab_changed.connect(_on_sub_tab_index)
+
+func _on_sub_tab_index(index: int) -> void:
+	_show_current_tab(sub_tabs)
+	if _quiet or index >= _sub_tab_ids.size():
+		return
+	sub_tab_changed.emit(_sub_tab_ids[index])
+#endregion
 
 ## the list. each item is [code]{"id", "text", "disabled", "icon"}[/code] ([code]icon[/code] is a
 ## small marker at the right end, a texture or a path) (a String works too, its id is
@@ -245,8 +364,8 @@ func show_details(details: Dictionary) -> void:
 		details_title.visible = details_title.text != ""
 	if details_image != null:
 		var img = details.get("image")
-		if img is String and img != "":
-			img = load(img)
+		if img is String:
+			img = load(img) if img != "" else null
 		details_image.texture = img as Texture2D
 		details_image.visible = details_image.texture != null
 	if details_text != null:
@@ -311,7 +430,8 @@ func get_item_icon(item: StringName) -> Texture2D:
 	return marker.texture if marker != null else null
 
 ## extra buttons in the footer, before [b]Back[/b] (like "Training Ground"): a list of
-## [code]{"id", "text"}[/code] or plain text. pressing one sends [signal footer_pressed].
+## [code]{"id", "text", "disabled"}[/code] or plain text. pressing one sends [signal footer_pressed].
+## call it again to change them (to turn one on once it can be used, say).
 func set_footer_buttons(list: Array) -> void:
 	var footer := back_button.get_parent()
 	for c in footer.get_children():
@@ -326,6 +446,7 @@ func set_footer_buttons(list: Array) -> void:
 		var b := _make_button(text, t)
 		b.custom_minimum_size = Vector2(maxf(160.0, _tab_width(text, t)), back_button.custom_minimum_size.y)
 		b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		b.disabled = bool(d.get("disabled", false))
 		b.set_meta(&"_catalog_footer", true)
 		b.pressed.connect(func(): if is_top(): footer_pressed.emit(id))
 		footer.add_child(b)
@@ -357,7 +478,8 @@ func _set_actions(list: Array) -> void:
 		var text := str(d.get("text", d.get("id", "")))
 		var id := StringName(str(d.get("id", text.to_snake_case())))
 		var b := _make_button(text, t)
-		b.custom_minimum_size.x = 160.0
+		# wide enough for its longest word, so wrapping never splits a word
+		b.custom_minimum_size.x = maxf(160.0, _longest_word_width(text, t))
 		b.disabled = bool(d.get("disabled", false))
 		b.pressed.connect(func(): if is_top(): action_pressed.emit(id, _selected))
 		actions_box.add_child(b)
@@ -399,6 +521,15 @@ func _mark_current() -> void:
 		elif not b.panel_style_box is StyleBoxEmpty:
 			b.panel_style_box = StyleBoxEmpty.new()
 
+## how wide an option button has to be for the longest word in [param text] (0 with no look).
+func _longest_word_width(text: String, t: OmniDialogTheme) -> float:
+	if t == null:
+		return 0.0
+	var widest := 0.0
+	for word in text.split(" ", false):
+		widest = maxf(widest, t.option_width(word))
+	return widest
+
 ## wide enough for [param text] at the look's button text size, 150 at least.
 func _tab_width(text: String, t: OmniDialogTheme) -> float:
 	if t == null:
@@ -417,26 +548,56 @@ func _on_item_pressed(item: StringName) -> void:
 			return
 
 func _on_tab_index(index: int) -> void:
-	_show_current_tab()
+	_show_current_tab(tabs)
 	if _quiet or index >= _tab_ids.size():
 		return
 	tab_changed.emit(_tab_ids[index])
 
-## the tab row, or the scroll area around it when there are more tabs than fit (the stylized scene).
-func _tab_row() -> Control:
-	return tabs.get_parent() as ScrollContainer if tabs.get_parent() is ScrollContainer else tabs
+## more tabs than fit across go in rows (see [method OmniTabBar.lay_out_rows]) in place of running
+## past the edge. they stretch all the way across, even in one row.
+func _lay_out_tabs() -> void:
+	if not is_inside_tree():
+		return
+	for bar: OmniTabBar in [tabs, sub_tabs]:
+		var row := _row_of(bar) if bar != null else null
+		if row != null and row.visible:
+			# the rows always fit, so nothing scrolls: no clipping, or a leaning tab's corner gets cut off
+			row.clip_contents = false
+			bar.lay_out_rows((row.get_parent() as Control).size.x, true)
+
+## the tab row [param bar], or the scroll area around it when there are more tabs than fit (the
+## stylized scene).
+static func _row_of(bar: OmniTabBar) -> Control:
+	return bar.get_parent() as ScrollContainer if bar.get_parent() is ScrollContainer else bar
 
 ## scrolls a long tab row so the tab that's on is in view.
-func _show_current_tab() -> void:
+func _show_current_tab(bar: OmniTabBar) -> void:
 	# after the row has laid out its new tabs
 	if is_inside_tree():
 		await get_tree().process_frame
-	var row := tabs.get_parent() as ScrollContainer
-	var list := tabs.get_tabs()
-	if row != null and tabs.current_tab < list.size():
-		row.ensure_control_visible(list[tabs.current_tab])
+	if not is_instance_valid(bar):
+		return
+	var row := bar.get_parent() as ScrollContainer
+	var list := bar.get_tabs()
+	if row != null and bar.current_tab < list.size():
+		row.ensure_control_visible(list[bar.current_tab])
 
 func _unhandled_input(event: InputEvent) -> void:
+	if is_top() and _sub_tab_ids.size() > 1:
+		var sub_step := 0
+		if event is InputEventKey and event.pressed and not event.echo:
+			sub_step = -1 if event.keycode == KEY_Z else (1 if event.keycode == KEY_C else 0)
+		elif event is InputEventJoypadMotion and event.axis in [JOY_AXIS_TRIGGER_LEFT, JOY_AXIS_TRIGGER_RIGHT]:
+			if event.axis_value < 0.3:
+				_trigger_held = false
+			elif event.axis_value > 0.6 and not _trigger_held:
+				_trigger_held = true
+				sub_step = -1 if event.axis == JOY_AXIS_TRIGGER_LEFT else 1
+		if sub_step != 0:
+			# through the setter, so it's like a click
+			sub_tabs.current_tab = wrapi(sub_tabs.current_tab + sub_step, 0, _sub_tab_ids.size())
+			get_viewport().set_input_as_handled()
+			return
 	if is_top() and _tab_ids.size() > 1 and event.is_pressed() and not event.is_echo():
 		var step := 0
 		if event is InputEventJoypadButton:
@@ -508,8 +669,9 @@ func _apply_background() -> void:
 
 func _on_dialog_theme(t: OmniDialogTheme) -> void:
 	var buttons: Array = back_button.get_parent().get_children() if back_button != null else []
-	if tabs != null:
-		buttons.append_array(tabs.get_children())
+	for bar: OmniTabBar in [tabs, sub_tabs]:
+		if bar != null:
+			buttons.append_array(bar.get_tabs())
 	if actions_box != null:
 		buttons.append_array(actions_box.get_children())
 	if not _stylized() and items_box != null:

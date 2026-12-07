@@ -85,6 +85,10 @@ enum PauseLayout {
 ## instead of the dark plate with the accent edge.
 @export var menu_plates_like_buttons := false:
 	set(v): menu_plates_like_buttons = v; _rebuild()
+## draws the stylized menus' panels as the look's window panel, like a popup, instead of the dark
+## plate with the accent edge. [member menu_plates_like_buttons] wins when both are on.
+@export var menu_plates_like_windows := false:
+	set(v): menu_plates_like_windows = v; _rebuild()
 #endregion
 
 #region Shape
@@ -121,6 +125,10 @@ enum PauseLayout {
 ## and the menu titles twice as big.
 @export_range(8, 64, 1) var font_size := 20:
 	set(v): font_size = v; _rebuild()
+## size of the titles (popups, the catalog details). 0 is font_size + 4. pixel fonts only look
+## right at whole multiples of their size, so set it to one (or to font_size) for those.
+@export_range(0, 128, 1) var title_font_size := 0:
+	set(v): title_font_size = v; _rebuild()
 ## font for the stylized menus' title and items. empty uses [member font], made bold and slanted.
 @export var menu_font: Font
 ## size of the dialog text: the dialogue box, narration and popup messages. 0 keeps the size set
@@ -329,8 +337,9 @@ func _make_theme(panel: StyleBox, toast: StyleBox) -> Theme:
 			t.set_color("font_shadow_color", type, Color(0, 0, 0, 0.8))
 			t.set_constant("shadow_offset_x", type, int(text_shadow_offset.x))
 			t.set_constant("shadow_offset_y", type, int(text_shadow_offset.y))
-	_variation(t, "OmniDialogTitle", "Label", text_color, font_size + 4)
-	_variation(t, "OmniDialogName", "Label", accent_color.lightened(0.25), font_size)
+	_variation(t, "OmniDialogTitle", "Label", text_color, title_font_size if title_font_size > 0 else font_size + 4)
+	# opaque even when the accent is see through (a highlight color), so the text stays readable
+	_variation(t, "OmniDialogName", "Label", Color(accent_color.lightened(0.25), 1.0), font_size)
 	_variation(t, "OmniDialogIndicator", "Label", accent_color, maxi(8, font_size - 2))
 	_variation(t, "OmniMenuTitle", "Label", text_color, font_size * 2)
 	t.set_type_variation("OmniDialogToast", "PanelContainer")
@@ -351,18 +360,20 @@ func option_width(text: String, padding: float = 56.0) -> float:
 
 ## how far a leaning option button draws past its left and right edges (a slanted box sticks out by
 ## half its height times the lean). a scroll area holding option buttons leaves this much room at its
-## sides, or it cuts their corners off.
-func option_lean_room() -> float:
+## sides, or it cuts their corners off. [param height]: the tallest of them, when they grew past
+## [member option_height] to fit their text (taller ones stick out further).
+func option_lean_room(height := -1.0) -> float:
 	var lean := 0.0
 	for box in [option_normal, option_hover, option_pressed, option_focus, option_disabled]:
 		if box is StyleBoxFlat:
 			lean = maxf(lean, absf((box as StyleBoxFlat).skew.x))
-	return ceilf(lean * option_height * 0.5) + 1.0 if lean > 0.0 else 0.0
+	var h := maxf(height, float(option_height))
+	return ceilf(lean * h * 0.5) + 1.0 if lean > 0.0 else 0.0
 
 ## gives [param room] (the MarginContainer around option buttons in a scroll area) [method option_lean_room]
-## at its left and right.
-func leave_lean_room(room: MarginContainer) -> void:
-	var lean := int(option_lean_room())
+## at its left and right. [param height]: the tallest button, if they grew.
+func leave_lean_room(room: MarginContainer, height := -1.0) -> void:
+	var lean := int(option_lean_room(height))
 	room.add_theme_constant_override("margin_left", lean)
 	room.add_theme_constant_override("margin_right", lean)
 
@@ -409,8 +420,10 @@ func fit_option_group(buttons: Array[Control]) -> void:
 		_refresh(b)
 	# let the labels lay out at the shared size, then grow any option whose text needs more room.
 	# growing can make every option narrower (a scrollbar shows up in a scrolling column), which
-	# rewraps the text, so keep going until nothing changes.
-	for _pass in 4:
+	# rewraps the text, so keep going until nothing changes. the text rewraps a frame or so after the
+	# button resizes, so one quiet pass isn't enough: it takes two in a row.
+	var quiet := 0
+	for _pass in 10:
 		await tree.process_frame
 		await tree.process_frame
 		var grew := false
@@ -421,7 +434,8 @@ func fit_option_group(buttons: Array[Control]) -> void:
 			if needed > b.size.y + 0.5:
 				b.custom_minimum_size.y = needed
 				grew = true
-		if not grew:
+		quiet = 0 if grew else quiet + 1
+		if quiet >= 2:
 			break
 
 ## how tall an option needs to be for all its text, with a little room above and below.
@@ -435,7 +449,126 @@ static func _needed_height(b: Control) -> float:
 	var lines := label.get_line_count()
 	var spacing := label.get_theme_constant("line_spacing")
 	var text_h := lines * label.get_line_height() + maxi(0, lines - 1) * spacing
-	return ceilf(text_h + b.size.y - label.size.y + OPTION_TEXT_MARGIN * 2.0)
+	# the button's padding around its label. a label already taller than its button (wrapped to
+	# more lines than fit) would make that negative, so then it's the room above the label, twice
+	var padding := maxf(b.size.y - label.size.y, label.position.y * 2.0)
+	return ceilf(text_h + padding + OPTION_TEXT_MARGIN * 2.0)
+
+## puts the look on a godot [OptionButton] (a drop-down) and the list it opens: the option buttons'
+## boxes, [member font] at [member font_size], the text colors, and the window panel behind the list
+## with the hover box on the picked row.
+func style_dropdown(drop: OptionButton) -> void:
+	if drop == null:
+		return
+	var boxes := {"normal": option_normal, "hover": option_hover, "pressed": option_pressed,
+		"hover_pressed": option_pressed, "focus": option_focus, "disabled": option_disabled}
+	for name in boxes:
+		drop.add_theme_stylebox_override(name, boxes[name])
+	for name in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
+		drop.add_theme_color_override(name, option_text_color)
+	drop.add_theme_color_override("font_disabled_color", Color(option_text_color, 0.5))
+	if option_font != null:
+		drop.add_theme_font_override("font", option_font)
+	drop.add_theme_font_size_override("font_size", font_size)
+	drop.custom_minimum_size.y = maxf(drop.custom_minimum_size.y, option_height)
+	var list := drop.get_popup()
+	var panel := (theme.get_stylebox("panel", "PanelContainer") as StyleBox).duplicate()
+	if panel is StyleBoxFlat:
+		# the list is a slim window: half the padding, and straight so the rows line up
+		(panel as StyleBoxFlat).skew = Vector2.ZERO
+		for side in [SIDE_LEFT, SIDE_RIGHT, SIDE_TOP, SIDE_BOTTOM]:
+			panel.set_content_margin(side, roundf(panel.get_content_margin(side) * 0.5))
+	list.add_theme_stylebox_override("panel", panel)
+	var hover := (option_hover as StyleBox).duplicate()
+	if hover is StyleBoxFlat:
+		(hover as StyleBoxFlat).skew = Vector2.ZERO
+	list.add_theme_stylebox_override("hover", hover)
+	if option_font != null:
+		list.add_theme_font_override("font", option_font)
+	list.add_theme_font_size_override("font_size", font_size)
+	list.add_theme_color_override("font_color", option_text_color)
+	# the same as the closed drop-down: the hover box is the option buttons' hover
+	list.add_theme_color_override("font_hover_color", option_text_color)
+	list.add_theme_constant_override("v_separation", int(font_size * 0.6))
+	list.add_theme_constant_override("item_start_padding", 10)
+	# godot's list only reads the mouse: a finger works it too
+	OmniTouchGestures.touch_as_mouse(list)
+	if not list.has_meta(&"_omni_sharpens"):
+		list.set_meta(&"_omni_sharpens", true)
+		list.about_to_popup.connect(func(): _sharpen_list.call_deferred(drop))
+
+## godot opens a drop-down's list at the drop-down's scale (a menu drawn at 1280x720 and shown at
+## half size opens its list at 0.5), and a window drawn small like that smudges a pixel font. this
+## draws the list at full size instead, with the font, gaps and boxes made that much smaller, so the
+## text lands on whole pixels and stays crisp. (godot sets the scale after about_to_popup, so this
+## runs a beat later.)
+func _sharpen_list(drop: OptionButton) -> void:
+	var list := drop.get_popup()
+	var k := list.content_scale_factor
+	if is_equal_approx(k, 1.0) or k <= 0.0:
+		return
+	list.content_scale_factor = 1.0
+	list.add_theme_font_size_override("font_size", maxi(1, roundi(font_size * k)))
+	list.add_theme_constant_override("v_separation", roundi(font_size * 0.6 * k))
+	list.add_theme_constant_override("item_start_padding", roundi(10 * k))
+	list.add_theme_constant_override("h_separation", roundi(list.get_theme_constant("h_separation") * k))
+	for name in ["panel", "hover"]:
+		var box := list.get_theme_stylebox(name)
+		if box != null and not box.has_meta(&"_omni_sharpened"):
+			box = _scaled_box(box, k)
+			box.set_meta(&"_omni_sharpened", true)
+			list.add_theme_stylebox_override(name, box)
+	# the radio dots too, or they come out twice the text's size
+	if not list.has_meta(&"_omni_sharp_icons"):
+		list.set_meta(&"_omni_sharp_icons", true)
+		for name in ["radio_checked", "radio_unchecked", "radio_checked_disabled", "radio_unchecked_disabled"]:
+			var icon := _scaled_icon(list.get_theme_icon(name), k)
+			if icon != null:
+				list.add_theme_icon_override(name, icon)
+	list.reset_size()
+	list.size.x = maxi(list.size.x, roundi(drop.size.x * k))
+
+## [param icon] times [param k] (null when there's nothing to scale).
+static func _scaled_icon(icon: Texture2D, k: float) -> Texture2D:
+	if icon == null:
+		return null
+	var img := icon.get_image()
+	if img == null or img.is_empty():
+		return null
+	if img.is_compressed():
+		img.decompress()
+	img.resize(maxi(1, roundi(img.get_width() * k)), maxi(1, roundi(img.get_height() * k)), Image.INTERPOLATE_BILINEAR)
+	return ImageTexture.create_from_image(img)
+
+## gives every tooltip in the game this look: the window panel behind them, and the font, size and
+## text color. it's laid out at the windows' reference size ([method OmniOverlay.get_reference_size])
+## and tooltips aren't scaled like windows, so it's shrunk to the game's width
+## (Project Settings > Display > Window > Size), unless you give [param scale] yourself. call it
+## again after switching looks.
+func style_tooltips(scale := -1.0) -> void:
+	if scale <= 0.0:
+		var game_width := float(ProjectSettings.get_setting("display/window/size/viewport_width", 1280))
+		scale = game_width / maxf(1.0, OmniOverlay.get_reference_size().x)
+	var t := ThemeDB.get_default_theme()
+	t.set_stylebox("panel", "TooltipPanel", _scaled_box(theme.get_stylebox("panel", "PanelContainer"), scale))
+	t.set_font("font", "TooltipLabel", font)
+	t.set_font_size("font_size", "TooltipLabel", maxi(8, roundi(font_size * scale)))
+	t.set_color("font_color", "TooltipLabel", text_color)
+
+## a copy of [param box] with its margins, borders, corners and shadow times [param k].
+static func _scaled_box(box: StyleBox, k: float) -> StyleBox:
+	var b := box.duplicate() as StyleBox
+	for side in [SIDE_LEFT, SIDE_RIGHT, SIDE_TOP, SIDE_BOTTOM]:
+		b.set_content_margin(side, roundf(box.get_content_margin(side) * k))
+	if b is StyleBoxFlat:
+		var f := b as StyleBoxFlat
+		for side in [SIDE_LEFT, SIDE_RIGHT, SIDE_TOP, SIDE_BOTTOM]:
+			f.set_border_width(side, maxi(1, roundi(f.get_border_width(side) * k)) if f.get_border_width(side) > 0 else 0)
+		for corner in [CORNER_TOP_LEFT, CORNER_TOP_RIGHT, CORNER_BOTTOM_RIGHT, CORNER_BOTTOM_LEFT]:
+			f.set_corner_radius(corner, roundi(f.get_corner_radius(corner) * k))
+		f.shadow_size = roundi(f.shadow_size * k)
+		f.shadow_offset *= k
+	return b
 
 ## puts the text body settings ([member text_color], [member font]) on [param body] (an [code]OmniButton[/code]).
 func style_text(body: Control) -> void:

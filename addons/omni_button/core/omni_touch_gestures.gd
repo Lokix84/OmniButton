@@ -12,6 +12,8 @@ extends Node
 ## - sliders: a tap on a slider jumps it there, and a sideways drag (up and down for a VSlider)
 ##   slides it. a drag the other way still scrolls the list it's in. only while
 ##   pointing/emulate_mouse_from_touch is off, since with it on godot's sliders already get a mouse.
+## - godot's own buttons (a drop-down, a check box...): a tap clicks them like a mouse would, and a
+##   drop-down's list takes taps and drags too (see touch_as_mouse). also only while emulation is off.
 ## godot's own controls only scroll, slide and show tooltips from the mouse, and with
 ## pointing/emulate_mouse_from_touch off they never get one from a finger.
 
@@ -92,6 +94,9 @@ func _input(event: InputEvent) -> void:
 				_slide(touch.position if _moved else _start)
 				_slider = null
 				get_viewport().set_input_as_handled()
+			# a tap on one of godot's buttons: a mouse click there, before the hover goes away
+			if not _moved and _slider == null and _scroll == null:
+				_click_button.call_deferred(touch.position, _button_under(touch.position))
 			_hover.call_deferred(AWAY)
 			if _scroll != null:
 				get_viewport().set_input_as_handled()
@@ -144,6 +149,70 @@ func _hover(point: Vector2) -> void:
 	motion.position = point
 	motion.global_position = point
 	get_viewport().push_input(motion, true)
+
+
+## the godot button (not an OmniButton, which takes touch itself) under the finger, or null.
+func _button_under(point: Vector2) -> BaseButton:
+	if Input.emulate_mouse_from_touch:
+		return null
+	var b := get_viewport().gui_get_hovered_control() as BaseButton
+	if b == null or b.disabled or not b.is_visible_in_tree():
+		return null
+	# in the button's own pixels, so a scaled menu (a CanvasLayer at half size) still lines up
+	var local := b.get_global_transform_with_canvas().affine_inverse() * point
+	return b if Rect2(Vector2.ZERO, b.size).has_point(local) else null
+
+
+## a left click (down and up) at [param point], for [param button] (nothing when it's null).
+func _click_button(point: Vector2, button: BaseButton) -> void:
+	if not is_instance_valid(button):
+		return
+	for down in [true, false]:
+		get_viewport().push_input(_mouse_button(point, down), true)
+
+
+static func _mouse_button(point: Vector2, down: bool) -> InputEventMouseButton:
+	var mb := InputEventMouseButton.new()
+	mb.button_index = MOUSE_BUTTON_LEFT
+	mb.pressed = down
+	mb.button_mask = MOUSE_BUTTON_MASK_LEFT if down else 0
+	mb.position = point
+	mb.global_position = point
+	return mb
+
+
+## makes [param window] (a drop-down's list, a popup menu) take a finger like a mouse: a touch is a
+## left button there and a drag moves it, so rows light up, scroll and get picked. godot's popups only
+## read the mouse, and with pointing/emulate_mouse_from_touch off a finger never makes one. safe to
+## call more than once. OmniDialogTheme.style_dropdown does it for every drop-down it styles.
+static func touch_as_mouse(window: Window) -> void:
+	if window == null or window.has_meta(&"_omni_touch_as_mouse"):
+		return
+	window.set_meta(&"_omni_touch_as_mouse", true)
+	window.window_input.connect(func(event: InputEvent): _touch_into(window, event))
+
+
+static func _touch_into(window: Window, event: InputEvent) -> void:
+	if Input.emulate_mouse_from_touch or not (event is InputEventScreenTouch or event is InputEventScreenDrag):
+		return
+	# an embedded popup (always, on phones) only takes the mouse through the viewport it sits in,
+	# which hands it on: so the mouse goes in there, where the finger is in that viewport
+	var into: Viewport = window
+	var at: Vector2 = event.position
+	if window.is_embedded() and window.get_parent() != null:
+		into = window.get_parent().get_viewport()
+		at += Vector2(window.position)
+	var motion := InputEventMouseMotion.new()
+	motion.position = at
+	motion.global_position = at
+	if event is InputEventScreenDrag:
+		motion.relative = (event as InputEventScreenDrag).relative
+		motion.button_mask = MOUSE_BUTTON_MASK_LEFT
+		into.push_input.call_deferred(motion, true)
+		return
+	# over it first, so the row under the finger is the one that's hovered
+	into.push_input.call_deferred(motion, true)
+	into.push_input.call_deferred(_mouse_button(at, (event as InputEventScreenTouch).pressed), true)
 
 
 ## the slider under the finger (where the hover went when it landed) that it should move, or null.

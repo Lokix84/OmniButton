@@ -38,8 +38,15 @@ signal setting_changed(key: String, value: Variant)
 ## the button that puts the current page back to its defaults.
 @onready var reset_button: OmniButton = %Reset
 
+## room at the left of a page, for a font that draws a little past its label's edge.
+const FONT_ROOM := 4
+
 ## setting key -> the control showing it.
 var _controls := {}
+## the panel's width from the scene, for a wide screen.
+var _panel_width := -1.0
+## true on a screen narrower than the panel (portrait): see [method _fit_width].
+var _narrow := false
 var _page_names: PackedStringArray = []
 
 ## pages added with [method define_page], in the order they were defined.
@@ -89,6 +96,34 @@ func _ready() -> void:
 	tabs.tab_changed.connect(func(_i: int):
 		_update_reset()
 		_focus_first_row())
+	get_viewport().size_changed.connect(_fit_width)
+	_fit_width()
+
+## on a screen narrower than the panel (portrait), the panel shrinks to fit, the tabs go in rows
+## under each other (see [method _lay_out_tabs]) and the pages take all the height there is, so
+## nothing runs off the side. a wide screen gets the scene's layout back.
+func _fit_width() -> void:
+	if panel == null or root_control == null:
+		return
+	if _panel_width < 0.0:
+		_panel_width = panel.custom_minimum_size.x
+	var room := root_control.size.x - page_screen_margin * 2.0
+	_narrow = _panel_width > room
+	panel.custom_minimum_size.x = room if _narrow else _panel_width
+	_lay_out_tabs.call_deferred()
+	_fit_pages.call_deferred()
+
+## one row of tabs on a wide screen, as few rows as fit across the panel on a narrow one, stretched
+## all the way across either way.
+func _lay_out_tabs() -> void:
+	if tabs == null or not is_inside_tree():
+		return
+	var room := 0.0
+	if _narrow:
+		# the panel's own sides (plate, margins) don't hold tabs
+		var layout := tabs.get_parent() as Control
+		room = panel.custom_minimum_size.x - (panel.size.x - layout.size.x if layout.size.x > 0.0 else 48.0)
+	tabs.lay_out_rows(room, true)
 
 ## rebuilds the tabs and rows from the current definitions and values.
 func rebuild() -> void:
@@ -122,6 +157,8 @@ func rebuild() -> void:
 		var room := MarginContainer.new()
 		if t != null:
 			t.leave_lean_room(room)
+		# a pixel font can draw a little left of its label, and the scroll would cut that off
+		room.add_theme_constant_override("margin_left", maxi(FONT_ROOM, room.get_theme_constant(&"margin_left")))
 		room.add_theme_constant_override("margin_top", 0)
 		room.add_theme_constant_override("margin_bottom", 0)
 		room.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -139,21 +176,21 @@ func rebuild() -> void:
 				var content := _make_custom_content(p)
 				if content != null:
 					box.add_child(content)
-	tabs.refresh()
+	_lay_out_tabs()
 	tabs.current_tab = clampi(keep_tab, 0, maxi(0, _page_names.size() - 1))
 	if t != null:
 		t.style_option(back_button)
 		t.style_option(reset_button)
 		# one font size per group, like a popup's buttons.
 		var tab_buttons: Array[Control] = []
-		for c in tabs.get_children():
-			tab_buttons.append(c)
+		tab_buttons.assign(tabs.get_tabs())
 		t.fit_option_group(tab_buttons)
 		t.fit_option_group([reset_button, back_button] as Array[Control])
 	_update_reset()
 	_fit_pages.call_deferred()
 
-## each page is as tall as its rows, but no taller than fits on screen. past that it scrolls.
+## each page is as tall as its rows, but no taller than fits on screen. past that it scrolls. on a
+## narrow screen every page takes all that height, so the panel's tall like the screen.
 func _fit_pages() -> void:
 	if pages == null or not is_inside_tree():
 		return
@@ -166,7 +203,7 @@ func _fit_pages() -> void:
 	var limit := maxf(80.0, screen - chrome - page_screen_margin * 2.0)
 	for i in pages.get_child_count():
 		var scroll := pages.get_child(i) as Control
-		scroll.custom_minimum_size.y = minf(_page_box(i).get_combined_minimum_size().y, limit)
+		scroll.custom_minimum_size.y = limit if _narrow else minf(_page_box(i).get_combined_minimum_size().y, limit)
 
 ## the box holding the rows of page [param index].
 func _page_box(index: int) -> Control:
@@ -238,6 +275,8 @@ func _make_row(def: Dictionary, t: OmniDialogTheme) -> Control:
 	label.text = def["label"]
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	# a long name wraps on a narrow screen, in place of pushing the row past the panel
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	row.add_child(label)
 	var key: String = def["key"]
 	var control: Control
@@ -389,9 +428,8 @@ func _on_dialog_theme(t: OmniDialogTheme) -> void:
 	for b in [back_button, reset_button]:
 		if b != null:
 			t.style_option(b)
-	for c in tabs.get_children() if tabs != null else []:
-		if c is OmniButton:
-			t.style_option(c)
+	for c in tabs.get_tabs() if tabs != null else []:
+		t.style_option(c)
 	for c: Control in _controls.values():
 		if is_instance_valid(c) and c is OmniButton:
 			t.style_option(c)

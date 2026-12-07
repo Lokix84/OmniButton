@@ -84,6 +84,16 @@ func _draw() -> void:
 			_quad(off, [0.44, 0.56, 0.60, 0.48], band_color, w, h)
 			_quad(off, [0.48, 0.60, 0.61, 0.49], accent_color, w, h)
 
+## where the SPLIT plate's right edge is at height [param y] (both in this node's own units), with
+## the bands in place. [OmniMenuStylizer] keeps a pause menu's items left of it.
+func plate_right_at(y: float) -> float:
+	var top := 0.56
+	var bottom := 0.44
+	if straight:
+		top = (top + bottom) * 0.5
+		bottom = top
+	return lerpf(top, bottom, clampf(y / maxf(1.0, size.y), 0.0, 1.0)) * size.x
+
 ## one slanted band. [param x] has the bottom left, top left, top right and bottom right x positions
 ## as fractions of the width.
 ## [member straight] stands it upright, halfway between its slanted edges.

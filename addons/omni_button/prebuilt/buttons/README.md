@@ -93,7 +93,7 @@ How each one behaves:
 
 - **Typewriter:** types its `text` when the scene starts (`autoplay`, `characters_per_second`, `start_delay`), then pulses (`blink_when_done`). While it is still typing, the first press only shows the rest of the text and doesn't count as a press, so an impatient player doesn't skip the title screen. Call `play()` to type it again.
 - **Invert flash:** `invert_modes` is set to Press, so the panel, text and icon flip to their opposite colors while held. Works with any style; the preset uses a square black-and-white one. Add Hover or Toggle in `invert_modes` to flip in those states too.
-- **Tab bar:** an `HBoxContainer` whose `OmniButton` children are the tabs, in order. Exactly one is on (it uses the pressed style); clicking the one that's on keeps it on. Add a tab by duplicating one (Ctrl+D) and changing its text. To switch pages with no code, set **Pages** to a container whose children are the pages: only the child with the current tab's index is shown. Set `current_tab` from code to switch.
+- **Tab bar:** an `HBoxContainer` whose `OmniButton` children are the tabs, in order. Tabs inside a container child count too, so they can go in rows (a `VBoxContainer` of `HBoxContainer`s) on a narrow screen: `lay_out_rows(width)` puts them in as few rows as fit that width, and back in one row when they all fit. Exactly one is on (it uses the pressed style); clicking the one that's on keeps it on. Add a tab by duplicating one (Ctrl+D) and changing its text. To switch pages with no code, set **Pages** to a container whose children are the pages: only the child with the current tab's index is shown. Set `current_tab` from code to switch.
 
 ```gdscript
 func _ready() -> void:

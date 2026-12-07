@@ -4,7 +4,9 @@ extends HBoxContainer
 ## a row of [OmniButton] tabs where only one is on at a time. for tabs, category filters and
 ## "pick one" choices.
 ##
-## every [OmniButton] child is a tab, in order (duplicate a tab to add one). the tab that's on uses
+## every [OmniButton] child is a tab, in order (duplicate a tab to add one). ones inside a container
+## child count too, so the tabs can sit in rows (a VBoxContainer of HBoxContainers) on a narrow screen:
+## [method lay_out_rows] does that for you. the tab that's on uses
 ## the button's pressed style. point [member pages] at a container and only the child matching the
 ## current tab's index shows, so a tab bar and its pages don't need any code.
 
@@ -28,10 +30,74 @@ func _ready() -> void:
 ## the tabs, in order.
 func get_tabs() -> Array[OmniButton]:
 	var tabs: Array[OmniButton] = []
-	for child in get_children():
-		if child is OmniButton:
-			tabs.append(child)
+	_collect_tabs(self, tabs)
 	return tabs
+
+## puts the tabs in as few rows as fit [param room] wide, about as many in each, stretched so every
+## row goes all the way across (the bar fills its parent's width while it's in rows). all in one
+## row when they fit (or [param room] is 0), stretched across too with [param fill]. call it again
+## when the room changes. gives back how many rows there are.
+func lay_out_rows(room: float, fill := false) -> int:
+	var buttons := get_tabs()
+	var rows_box := get_node_or_null(^"Rows")
+	if rows_box != null:
+		for b in buttons:
+			b.reparent(self, false)
+		remove_child(rows_box)
+		rows_box.queue_free()
+	# back to how they were, before stretching them again
+	for b in buttons:
+		b.size_flags_horizontal = b.get_meta(&"_row_flags", b.size_flags_horizontal)
+		b.remove_meta(&"_row_flags")
+	size_flags_horizontal = get_meta(&"_bar_flags", size_flags_horizontal)
+	remove_meta(&"_bar_flags")
+	var gap := float(get_theme_constant(&"separation"))
+	var per := buttons.size()
+	while room > 0.0 and per > 1 and _widest_row(buttons, per, gap) > room:
+		per -= 1
+	var rows := ceili(float(buttons.size()) / maxi(1, per))
+	if rows > 1:
+		# the same count in each row, as near as it goes
+		per = ceili(float(buttons.size()) / rows)
+		rows_box = VBoxContainer.new()
+		rows_box.name = "Rows"
+		rows_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		rows_box.add_theme_constant_override("separation", int(gap))
+		add_child(rows_box)
+		var row: HBoxContainer
+		for i in buttons.size():
+			if i % per == 0:
+				row = HBoxContainer.new()
+				row.add_theme_constant_override("separation", int(gap))
+				rows_box.add_child(row)
+			buttons[i].reparent(row, false)
+	if rows > 1 or fill:
+		# stretched across, so the rows line up
+		set_meta(&"_bar_flags", size_flags_horizontal)
+		size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		for b in buttons:
+			b.set_meta(&"_row_flags", b.size_flags_horizontal)
+			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	refresh()
+	return maxi(1, rows)
+
+## the widest row [param buttons] make, [param per] in a row.
+static func _widest_row(buttons: Array[OmniButton], per: int, gap: float) -> float:
+	var widest := 0.0
+	var width := 0.0
+	for i in buttons.size():
+		if i % per == 0:
+			width = 0.0
+		width += buttons[i].get_combined_minimum_size().x + (gap if i % per > 0 else 0.0)
+		widest = maxf(widest, width)
+	return widest
+
+func _collect_tabs(node: Node, into: Array[OmniButton]) -> void:
+	for child in node.get_children():
+		if child is OmniButton:
+			into.append(child)
+		elif child is Container:
+			_collect_tabs(child, into)
 
 ## rereads the tabs if you added or removed some from code. it already does this when the children change.
 func refresh() -> void:

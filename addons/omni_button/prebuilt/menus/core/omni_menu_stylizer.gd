@@ -28,6 +28,24 @@ extends Node
 @export_range(0.0, 2.0, 0.05) var embolden := 0.9
 ## width and height of each item.
 @export var item_size_px := Vector2(380, 58)
+## take the item text size from the look's font_size (the size its font is made for, so it stays
+## crisp) in place of [member item_size].
+@export var item_size_from_look := false
+## when an item's text doesn't fit [member item_size_px], widen every item to the widest text in
+## place of dropping the text to half (the plate grows with them).
+@export var widen_to_fit := false
+## when an item's text doesn't fit [member item_size_px], wrap it onto more lines and make that
+## item taller in place of dropping the whole list to half, so every list keeps one text size.
+@export var wrap_to_fit := false
+## puts this menu's items in the middle of their plate, straight down (no stair step) with their
+## text centered, whatever the look says. the title stays as the look has it.
+@export var center_items := false
+## centers each item's text on its button, and that's all: the list keeps the look's stair step and
+## place. ([member center_items] centers the text too.)
+@export var center_text := false
+## a menu that isn't the pause menu becomes a popup in the middle too, when the look's pause menu is
+## one ([member OmniDialogTheme.pause_layout] POPUP), like a hub's menu bar. other layouts keep the scene's.
+@export var popup_like_pause := false
 
 @export_group("Motion")
 ## seconds for the bands to sweep in. the menu's animation_duration at 0 skips all the motion.
@@ -49,6 +67,8 @@ var _scene := {}
 ## the lean in use: [member slant], or 0 for a look with straight_menus on.
 var _lean := 0.2
 var _font: Font
+## the item text size in use: [member item_size], or the look's with [member item_size_from_look].
+var _size := 38
 var _tween: Tween
 
 func _ready() -> void:
@@ -68,6 +88,7 @@ func _ready() -> void:
 		return
 	_overlay.opening.connect(_on_opening)
 	_overlay.closing.connect(_on_closing)
+	get_viewport().size_changed.connect(_keep_on_plate)
 	for b in _items():
 		_hook_item(b)
 	if _overlay.has_signal(&"item_added"):
@@ -97,6 +118,7 @@ func _apply_look_now() -> void:
 		return
 	_lean = 0.0 if t.straight_menus else slant
 	_font = t.menu_font if t.menu_font != null else _slanted_font(t)
+	_size = t.font_size if item_size_from_look else item_size
 	if bands != null:
 		bands.background_color = t.menu_background_color
 		bands.band_color = t.menu_band_color
@@ -104,15 +126,22 @@ func _apply_look_now() -> void:
 		bands.show_bands = t.show_menu_bands
 		bands.straight = t.straight_menus
 	var layout := t.pause_layout if _overlay is OmniPauseMenu else OmniDialogTheme.PauseLayout.SCENE
+	if popup_like_pause and t.pause_layout == OmniDialogTheme.PauseLayout.POPUP:
+		layout = OmniDialogTheme.PauseLayout.POPUP
 	var popup := layout == OmniDialogTheme.PauseLayout.POPUP
 	_use(bands, &"shape", layout == OmniDialogTheme.PauseLayout.FULL_SCREEN, OmniMenuBands.Shape.FULL)
 	var list := _overlay.get("items_box") as Control
 	if list is OmniStaircaseContainer:
-		_use(list, &"step", t.straight_menus, 0.0)
+		_use(list, &"step", t.straight_menus or center_items, 0.0)
 	var centered := popup or (t.centered_menus and _overlay is OmniMenu)
 	_use(title_label, &"horizontal_alignment", centered, HORIZONTAL_ALIGNMENT_CENTER)
-	_use(list, &"size_flags_horizontal", centered, Control.SIZE_SHRINK_CENTER)
+	_use(list, &"size_flags_horizontal", centered or center_items, Control.SIZE_SHRINK_CENTER)
 	_popup(popup)
+	# a full screen pause menu with its items in the middle keeps them out of the pause menu's side_room
+	if not popup:
+		var room := float(_overlay.get("side_room")) if _overlay is OmniPauseMenu else 0.0
+		var margin := int(room * OmniOverlay.get_reference_size_for(_overlay.get_viewport().get_visible_rect().size).x) + POPUP_MARGIN
+		_use(_overlay.get("content"), &"theme_override_constants/margin_right", room > 0.0 and centered, margin)
 	if title_label != null:
 		title_label.add_theme_font_override("font", _font)
 		title_label.add_theme_font_size_override("font_size", title_size)
@@ -124,11 +153,16 @@ func _apply_look_now() -> void:
 		if p == null:
 			continue
 		var plate: StyleBox
-		if t.menu_plates_like_buttons:
+		if popup:
+			# the popup's window panel is the plate already, a second one inside it only adds an edge
+			plate = StyleBoxEmpty.new()
+		elif t.menu_plates_like_buttons:
 			plate = t.option_normal.duplicate()
 			# filled with the look's background, a bit darker than the buttons so they stand out on it
 			if plate is StyleBoxFlat:
 				(plate as StyleBoxFlat).bg_color = t.background_color
+		elif t.menu_plates_like_windows and t.theme != null:
+			plate = t.theme.get_stylebox(&"panel", &"PanelContainer").duplicate()
 		else:
 			var flat := StyleBoxFlat.new()
 			flat.bg_color = Color(t.menu_background_color, 0.94)
@@ -136,12 +170,44 @@ func _apply_look_now() -> void:
 			flat.border_color = t.accent_color
 			flat.skew = Vector2(_lean * 0.25, 0)
 			plate = flat
-		plate.set_content_margin_all(26)
-		plate.content_margin_left = 40
+		# the popup's margin is enough on its own (and the same on every side)
+		plate.set_content_margin_all(0 if popup else 26)
+		# a window panel has even sides, no accent edge to leave room for
+		if not popup and not (t.menu_plates_like_windows and not t.menu_plates_like_buttons):
+			plate.content_margin_left = 40
 		p.add_theme_stylebox_override("panel", plate)
 	for b in _items():
 		_style_item(b, t)
 	_fit_items()
+	if not Engine.is_editor_hint():
+		_keep_on_plate()
+
+## on a pause menu's slanted plate (the SPLIT bands), the items get narrower where they'd reach past
+## its edge, highlight and all: on a tall screen the plate's narrow. their text then fits like
+## [method _fit_items] does (wrapping, or a smaller size).
+func _keep_on_plate() -> void:
+	# after the menu has laid its items out
+	await get_tree().process_frame
+	if bands == null or not bands.visible or bands.shape != OmniMenuBands.Shape.SPLIT:
+		return
+	var items := _items()
+	if items.is_empty() or not is_instance_valid(items[0]):
+		return
+	var to_bands := bands.get_global_transform().affine_inverse()
+	var width := INF
+	for b in items:
+		var at := to_bands * (b.get_parent() as Control).get_global_transform() * b.position
+		# the highlight leans out past the top right corner, and its shadow sits further right
+		var overhang := _lean * 1.5 * b.size.y * 0.5 + 10.0
+		width = minf(width, bands.plate_right_at(at.y) - at.x - overhang)
+	width = clampf(width, 120.0, item_size_px.x)
+	var changed := false
+	for b in items:
+		if b.custom_minimum_size.x > width:
+			b.custom_minimum_size.x = width
+			changed = true
+	if changed:
+		_fit_items()
 
 ## [param value] on [param node]'s [param property] when [param on], otherwise what the scene had
 ## there (kept the first time it's asked for). a theme override the scene didn't have goes back to
@@ -157,9 +223,9 @@ func _use(node: Object, property: StringName, on: bool, value: Variant) -> void:
 ## the pause menu as a popup in the middle (the look's window panel, no bands, tighter margins), or
 ## back to the scene's layout.
 func _popup(on: bool) -> void:
-	# only the pause menu has this layout, so other menus' panels are left alone
+	# only the pause menu has this layout (and menus with popup_like_pause), so other menus' panels are left alone
 	var p := _overlay.get("panel") as Control
-	if p == null or not _overlay is OmniPauseMenu:
+	if p == null or not (_overlay is OmniPauseMenu or popup_like_pause):
 		return
 	_use(bands, &"visible", on, false)
 	# the scene's empty box off, so the look's window panel shows
@@ -176,18 +242,42 @@ func _popup(on: bool) -> void:
 	_use(p, &"grow_vertical", on, Control.GROW_DIRECTION_BOTH)
 	if on:
 		p.set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_MINSIZE)
+		# centered in what the pause menu's side_room leaves (keep_offset, so the panel moves with its anchors)
+		var room := float(_overlay.get("side_room")) if _overlay is OmniPauseMenu else 0.0
+		var middle := (1.0 - room) * 0.5
+		p.set_anchor(SIDE_LEFT, middle, true)
+		p.set_anchor(SIDE_RIGHT, middle, true)
+		var below := float(_overlay.get("bottom_room")) if _overlay is OmniPauseMenu else 0.0
+		p.set_anchor(SIDE_TOP, (1.0 - below) * 0.5, true)
+		p.set_anchor(SIDE_BOTTOM, (1.0 - below) * 0.5, true)
 
 ## one text size for the whole list: [member item_size], or half when any item is too wide for it.
 func _fit_items() -> void:
 	var items := _items()
 	if items.is_empty() or _font == null:
 		return
-	var size := item_size
-	for b in items:
-		var room := maxf(b.size.x, item_size_px.x) - b.label_padding.x
-		if _font.get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, item_size).x > room:
-			size = maxi(1, item_size / 2)
-			break
+	var size := _size
+	if widen_to_fit:
+		# as wide as the widest text, padding on both sides
+		var widest := item_size_px.x
+		for b in items:
+			widest = maxf(widest, ceilf(_font.get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x) + b.label_padding.x * 2.0)
+		for b in items:
+			b.custom_minimum_size.x = widest
+	elif wrap_to_fit:
+		# a long one goes onto more lines and gets taller, the rest stay as they are
+		for b in items:
+			var room := maxf(b.size.x, item_size_px.x) - b.label_padding.x * 2.0
+			var long := _font.get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > room
+			b.label_autowrap = TextServer.AUTOWRAP_WORD_SMART if long else TextServer.AUTOWRAP_OFF
+			var tall := _font.get_multiline_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, room, size).y if long else 0.0
+			b.custom_minimum_size.y = maxf(item_size_px.y, ceilf(tall) + 12.0)
+	else:
+		for b in items:
+			var room := maxf(b.size.x, item_size_px.x) - b.label_padding.x
+			if _font.get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > room:
+				size = maxi(1, size / 2)
+				break
 	for b in items:
 		if b.fixed_font_size != size:
 			b.fixed_font_size = size
@@ -208,7 +298,7 @@ func _slanted_font(t: OmniDialogTheme) -> Font:
 func _style_item(b: OmniButton, t: OmniDialogTheme) -> void:
 	b.custom_minimum_size = item_size_px
 	b.label_font = _font
-	b.fixed_font_size = item_size
+	b.fixed_font_size = _size
 	b.label_padding = Vector2(28, 0)
 	if t.menu_items_like_buttons:
 		b.label_horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -220,7 +310,7 @@ func _style_item(b: OmniButton, t: OmniDialogTheme) -> void:
 		b.set_meta(&"_omni_text_selected", t.menu_text_color)
 		_set_item_text(b, b.has_focus())
 		return
-	b.label_horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.label_horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if center_items or center_text else HORIZONTAL_ALIGNMENT_LEFT
 	b.panel_style_box = StyleBoxEmpty.new()
 	var highlight := StyleBoxFlat.new()
 	highlight.bg_color = t.accent_color

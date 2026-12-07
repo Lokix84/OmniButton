@@ -9,7 +9,8 @@ extends Control
 #   - this scene's nodes: the same calls go to ScenePopup, SceneToast, SceneBox and SceneNarration,
 #     the prebuilt window scenes dropped into this scene and set up in the inspector (click one to
 #     see its settings). like: var yes: bool = await $ScenePopup.confirm("Quit?")
-# ShopPopup (its question is filled in in the inspector) and the two overlays are always this scene's.
+# ShopPopup (its question is filled in in the inspector), ChoiceRows (pick one per row) and the two
+# overlays are always this scene's.
 #
 # making a look: duplicate a .tres in prebuilt/style/looks/, drag it into "Your Look" on this scene's root, run
 # the scene and pick it with the Look button. edit the .tres in the editor and save, and when you
@@ -38,6 +39,7 @@ const ANIMATIONS := ["None", "Fade", "Scale", "SlideUp", "SlideDown"]
 @onready var scene_box: OmniDialogueBox = $SceneBox
 @onready var scene_narration: OmniNarration = $SceneNarration
 @onready var shop_popup: OmniPopup = $ShopPopup
+@onready var choice_rows: OmniChoiceRows = $ChoiceRows
 @onready var overlay_a: OmniOverlay = $OverlayA
 @onready var overlay_b: OmniOverlay = $OverlayB
 
@@ -93,7 +95,7 @@ func _connect_buttons() -> void:
 		"LookButton": func(): _set_look(_look_names[(_look_names.find(_look) + 1) % _look_names.size()]),
 		"SpeedButton": func(): _set_speed((_speed + 1) % SPEEDS.size()),
 		"ToastButton": _on_toast, "AlertButton": _on_alert, "ConfirmButton": _on_confirm,
-		"ChooseButton": _on_choose, "ChainButton": _on_chain, "ShopButton": _on_shop,
+		"ChooseButton": _on_choose, "ChainButton": _on_chain, "ShopButton": _on_shop, "ChoiceRowsButton": _on_choice_rows,
 		"ConversationButton": _on_conversation, "AskButton": _on_ask, "LongAskButton": _on_long_ask,
 		"NarrationButton": _on_narration, "MixedButton": _on_mixed,
 		"OpeningButton": _play.bind("opening"), "GateButton": _play.bind("gate"),
@@ -176,6 +178,18 @@ func _on_shop() -> void:
 	_add_log("await $ShopPopup.show_configured()  ->  %d" % pick)
 	if pick == 0:
 		_target("toast").toast("Bought a potion")
+
+## a row per character with their own choices: pick one in each, then Confirm. Esc backs out (this
+## one has close_on_cancel on) and gives back no picks.
+func _on_choice_rows() -> void:
+	var picks: Array = await choice_rows.choose_each(choice_rows.title, [
+		{"image": GUARD, "text": "Guard
+Lv 3", "choices": [{"title": "+Armor", "text": "Takes 10% less damage."},
+			{"title": "Shield Bash", "text": "Knocks the nearest enemy back and stuns it for a second."}, "Heal 30%"]},
+		{"image": MIRA, "text": "Mira
+Lv 2", "choices": [{"title": "+Potency", "text": "Potions heal 20% more."},
+			{"title": "Brew", "text": "Makes a free potion after every fight."}]}])
+	_add_log("await $ChoiceRows.choose_each(...)  ->  %s" % [picks])
 
 #endregion
 
@@ -329,7 +343,7 @@ func _set_look(look_name: String) -> void:
 	_look = look_name
 	var t: OmniDialogTheme = your_look if look_name == "Yours" else load(LOOKS[look_name])
 	dialog.set_dialog_theme(t)
-	for w: OmniOverlay in [scene_popup, scene_toast, scene_box, scene_narration, shop_popup, overlay_a, overlay_b]:
+	for w: OmniOverlay in [scene_popup, scene_toast, scene_box, scene_narration, shop_popup, choice_rows, overlay_a, overlay_b]:
 		w.dialog_theme = t
 	# the demo's own buttons and labels use the look too.
 	theme = t.theme

@@ -223,8 +223,9 @@ static func ensure_cooldown(_o: OmniButton) -> void:
 static func ensure_hold_fill_rect(_o: OmniButton) -> void:
 	if not _alive(_o, _o._hold_fill):
 		_o._hold_fill = new_item(_o, OmniDrawItem.Kind.RECT, "HoldFill", Z_HOLD_FILL, false)
-		_o._hold_fill.color = _o.hold_fill_color
 		_o._hold_fill.corner_radius = panel_corner_radius(_o)
+	# every time, so a hold_fill_color changed at runtime shows on the next fill
+	_o._hold_fill.color = _o.hold_fill_color
 
 static func remove_hold_fill(_o: OmniButton) -> void:
 	if _alive(_o, _o._hold_fill):

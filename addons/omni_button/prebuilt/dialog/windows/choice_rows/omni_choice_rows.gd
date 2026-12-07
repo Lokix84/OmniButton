@@ -1,0 +1,254 @@
+@tool
+@icon("res://addons/omni_button/prebuilt/dialog/core/icons/popup.svg")
+extends OmniOverlay
+class_name OmniChoiceRows
+## a window of rows, each a picture and a name with its own choices, where you pick one in every
+## row and then Confirm: a level up for each character, a reward for each player, a card per slot.
+##
+## on a wide screen a row's choices sit beside its picture and name and share the width. on a tall
+## one (portrait) they stack under it. more rows than fit scroll. every choice shares one text size,
+## long text wraps, and a choice that still doesn't fit gets taller. Confirm only works once every
+## row has a pick. you can await it, it returns the picks once it's closed.
+## [codeblock]
+## var picks: Array = await $ChoiceRows.choose_each("Level Up!", [
+##     {"image": dawn_face, "text": "Dawn\nLv 2", "choices": [{"title": "+HP", "text": "+8% max HP."}, "Heal 35%"]},
+##     {"image": finren_face, "text": "Finren\nLv 3", "choices": ["+Damage", "+Speed"]}])
+## # picks: the one picked in each row, like [1, 0]. empty if it got canceled.
+## [/codeblock]
+## it can't be canceled unless you turn [member OmniOverlay.close_on_cancel] on.
+
+## Confirm got pressed: the index picked in each row, in the rows' order.
+signal confirmed(picks: Array)
+signal _answered(picks: Array)
+
+@export_group("Content")
+## title above the rows. empty hides it.
+@export var title: String = "Pick one each"
+## the confirm button's text.
+@export var confirm_text: String = "Confirm"
+@export_group("Layout")
+## room left between the window and the screen's edges, in the window's own units.
+@export var edge: float = 32.0
+## how big a row's picture is.
+@export var image_size: int = 64
+## how wide the name next to the picture is. a longer name wraps.
+@export var name_width: float = 150.0
+## once a row has a pick, its other choices fade to this.
+@export_range(0.0, 1.0, 0.05) var unpicked_alpha: float = 0.6
+
+## [{"buttons", "picked"}] for the rows showing.
+var _rows: Array = []
+var _confirm: OmniButton
+## the rows go in here. it scrolls when they're taller than the screen.
+var _scroll: ScrollContainer
+var _waiting := false
+var _confirming := false
+
+
+## shows [param rows] under [param title_text] and returns the index picked in each row once it's
+## confirmed (empty if it got canceled). each row is [code]{"image", "text", "choices"}[/code]:
+## [code]image[/code] a texture or a path (optional), [code]text[/code] the name next to it, and
+## [code]choices[/code] a list of Strings or [code]{"title", "text"}[/code] (the title on top, the
+## text under it).
+func choose_each(title_text: String, rows: Array) -> Array:
+	title = title_text
+	_build(rows)
+	_waiting = true
+	open()
+	_fit_height()
+	var picks: Array = await _answered
+	return picks
+
+
+## the index picked in each row so far (-1 where there's none yet).
+func get_picks() -> Array:
+	return _rows.map(func(r): return int(r["picked"]))
+
+
+## picks choice [param choice] in row [param row], like clicking it.
+func pick(row: int, choice: int) -> void:
+	if row < 0 or row >= _rows.size() or choice < 0 or choice >= (_rows[row]["buttons"] as Array).size():
+		return
+	_rows[row]["picked"] = choice
+	_refresh()
+
+
+## presses Confirm, if every row has a pick.
+func confirm() -> void:
+	if _confirming or _rows.is_empty() or _rows.any(func(r): return int(r["picked"]) < 0):
+		return
+	var picks := get_picks()
+	_confirming = true
+	await close()
+	_confirming = false
+	_waiting = false
+	confirmed.emit(picks)
+	_answered.emit(picks)
+
+
+func _on_close() -> void:
+	# closed some other way (cancel): nothing picked
+	if _waiting and not _confirming:
+		_waiting = false
+		_answered.emit.call_deferred([])
+
+
+func _build(rows: Array) -> void:
+	var t := get_dialog_theme()
+	for c in content.get_children():
+		content.remove_child(c)
+		c.queue_free()
+	_rows.clear()
+	var room := get_room()
+	var tall := room.y > room.x
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 14)
+	content.add_child(column)
+	if not title.is_empty():
+		var heading := Label.new()
+		heading.text = title
+		heading.theme_type_variation = &"OmniDialogTitle"
+		column.add_child(heading)
+	_scroll = ScrollContainer.new()
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.follow_focus = true
+	column.add_child(_scroll)
+	# room at the sides for slanted choices, or the scroll cuts their corners off (see _fit_height)
+	var lean_room := MarginContainer.new()
+	lean_room.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_scroll.add_child(lean_room)
+	var list := VBoxContainer.new()
+	list.add_theme_constant_override("separation", 14)
+	lean_room.add_child(list)
+	for row in rows:
+		list.add_child(_make_row(row if row is Dictionary else {}, t, tall))
+	var footer := HBoxContainer.new()
+	footer.alignment = BoxContainer.ALIGNMENT_END
+	column.add_child(footer)
+	_confirm = _make_button(confirm_text, t)
+	_confirm.custom_minimum_size.x = 200
+	_confirm.pressed.connect(confirm)
+	footer.add_child(_confirm)
+	_refresh()
+	apply_dialog_theme()
+	# the whole width (less the edges) so the choices have room to spread out. a slanted panel draws
+	# past its box by half its lean at the most it could be tall, so that much less
+	var box := panel.get_theme_stylebox(&"panel") as StyleBoxFlat
+	var lean := absf(box.skew.x) * (room.y - edge * 2.0) * 0.5 if box != null else 0.0
+	panel.custom_minimum_size.x = room.x - (edge + lean) * 2.0
+
+
+## a row: picture and name, then its choices. [param tall]: the choices stack under the name
+## instead of sitting next to it.
+func _make_row(row: Dictionary, t: OmniDialogTheme, tall: bool) -> Control:
+	var box := BoxContainer.new()
+	box.vertical = tall
+	box.add_theme_constant_override("separation", 8 if tall else 12)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 12)
+	head.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	box.add_child(head)
+	var image: Variant = row.get("image")
+	if image is String and not (image as String).is_empty():
+		image = load(image)
+	if image is Texture2D:
+		var face := TextureRect.new()
+		face.texture = image
+		face.custom_minimum_size = Vector2(image_size, image_size)
+		face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		head.add_child(face)
+	var who := Label.new()
+	who.text = str(row.get("text", ""))
+	who.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	who.custom_minimum_size.x = name_width
+	who.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	head.add_child(who)
+	var data := {"buttons": [], "picked": -1}
+	var index := _rows.size()
+	var choices: Array = row.get("choices", [])
+	for i in choices.size():
+		var c: Variant = choices[i]
+		var text := str(c)
+		if c is Dictionary:
+			var heading := str(c.get("title", ""))
+			var body := str(c.get("text", ""))
+			text = heading + ("\n" if not heading.is_empty() and not body.is_empty() else "") + body
+		var b := _make_button(text, t)
+		# the choices share what's left of the width and wrap their text to it
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.pressed.connect(pick.bind(index, i))
+		box.add_child(b)
+		data["buttons"].append(b)
+	_rows.append(data)
+	return box
+
+
+func _make_button(text: String, t: OmniDialogTheme) -> OmniButton:
+	var b: OmniButton = preload("res://addons/omni_button/prebuilt/dialog/parts/omni_option_button.tscn").instantiate()
+	b.text = text
+	if t != null:
+		t.style_option(b)
+	return b
+
+
+## one text size for every choice and taller ones where the text needs it, then the rows get as much
+## of the screen's height as they need, and scroll past that.
+func _fit_height() -> void:
+	var scroll := _scroll
+	var list := scroll.get_child(0) as MarginContainer
+	var t := get_dialog_theme()
+	if t != null:
+		var choices := _all_buttons()
+		await t.fit_option_group(choices)
+		if scroll != _scroll or not is_instance_valid(scroll):
+			return
+		# slanted choices stick out further the taller they are, so the side room goes in once they've
+		# grown, then they fit again, a little narrower
+		t.leave_lean_room(list, _tallest(choices))
+		await t.fit_option_group(choices)
+		if scroll != _scroll or not is_instance_valid(scroll):
+			return
+		t.leave_lean_room(list, _tallest(choices))
+	# everything in the window but the rows: title, footer, the panel's own borders
+	var rest := panel.get_combined_minimum_size().y - scroll.get_combined_minimum_size().y
+	scroll.custom_minimum_size.y = minf(list.get_combined_minimum_size().y, get_room().y - edge * 2.0 - rest)
+
+
+func _all_buttons() -> Array[Control]:
+	var out: Array[Control] = []
+	for r in _rows:
+		out.append_array(r["buttons"])
+	return out
+
+
+static func _tallest(buttons: Array[Control]) -> float:
+	var most := 0.0
+	for b in buttons:
+		if is_instance_valid(b):
+			most = maxf(most, b.size.y)
+	return most
+
+
+## the picked one in each row stays lit, the others fade, and Confirm opens once every row has one.
+func _refresh() -> void:
+	var t := get_dialog_theme()
+	var all_picked := not _rows.is_empty()
+	for r in _rows:
+		all_picked = all_picked and int(r["picked"]) >= 0
+		for i in (r["buttons"] as Array).size():
+			var b: OmniButton = r["buttons"][i]
+			var on := int(r["picked"]) == i
+			if t != null:
+				b.panel_style_box = t.option_pressed if on else t.option_normal
+			b.modulate.a = 1.0 if on or int(r["picked"]) < 0 else unpicked_alpha
+	if _confirm != null:
+		_confirm.disabled = not all_picked
+
+
+func _on_dialog_theme(t: OmniDialogTheme) -> void:
+	for b in _all_buttons():
+		t.style_option(b)
+	if _confirm != null:
+		t.style_option(_confirm)
+	_refresh()

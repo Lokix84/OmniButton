@@ -8,11 +8,12 @@
 [ext_resource type="PackedScene" path="res://addons/omni_button/prebuilt/dialog/windows/narration/omni_narration.tscn" id="6_narration"]
 [ext_resource type="PackedScene" uid="uid://dugea80vvie6v" path="res://addons/omni_button/prebuilt/dialog/core/overlay/omni_overlay.tscn" id="7_overlay"]
 [ext_resource type="Texture2D" uid="uid://t1lx8vuylvyj" path="res://addons/omni_button/prebuilt/dialog/demo/icons/Icon-Sword1.png" id="8_icon"]
+[ext_resource type="PackedScene" path="res://addons/omni_button/prebuilt/dialog/windows/choice_rows/omni_choice_rows.tscn" id="9_rows"]
 
 [node name="OmniDialogDemo" type="Control" unique_id=1191171218]
 editor_description = "The OmniButton dialog demo. Run with F6: every button opens a window on demand, and the log shows the call and what it returned.
 
-The Windows button at the top switches between the OmniDialog autoload (code only) and the windows dropped into this scene (ScenePopup, SceneToast, SceneBox, SceneNarration; select one to see its Inspector settings). ShopPopup's question is written in its Inspector. OverlayA and OverlayB show the base overlay with your own content under Root/Panel/Content (click an eye icon to edit one; they always start closed when the game runs).
+The Windows button at the top switches between the OmniDialog autoload (code only) and the windows dropped into this scene (ScenePopup, SceneToast, SceneBox, SceneNarration; select one to see its Inspector settings). ShopPopup's question is written in its Inspector. ChoiceRows is the pick one per row window. OverlayA and OverlayB show the base overlay with your own content under Root/Panel/Content (click an eye icon to edit one; they always start closed when the game runs).
 
 To make a look: duplicate a .tres in themes/, drag it into this root's Your Look, run, and pick it with the Look button. Save edits in the editor and click back into the game: the look reloads."
 layout_mode = 3
@@ -131,6 +132,11 @@ text = "Choice, then confirm"
 unique_name_in_owner = true
 layout_mode = 2
 text = "Shop (Inspector)"
+
+[node name="ChoiceRowsButton" parent="Margin/Page/Body/Menu/List/PopupsGrid" instance=ExtResource("2_option")]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Pick one per row"
 
 [node name="DialogueHeading" type="Label" parent="Margin/Page/Body/Menu/List" unique_id=145747264]
 layout_mode = 2
@@ -352,6 +358,11 @@ allow_cancel = true
 cancel_index = 1
 max_buttons_in_row = 2
 option_button_scene = ExtResource("2_option")
+
+[node name="ChoiceRows" parent="." instance=ExtResource("9_rows")]
+visible = false
+title = "Level up!"
+close_on_cancel = true
 
 [node name="OverlayA" parent="." unique_id=504347064 instance=ExtResource("7_overlay")]
 visible = false

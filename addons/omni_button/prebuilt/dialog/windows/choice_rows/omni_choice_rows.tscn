@@ -1,0 +1,11 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://addons/omni_button/prebuilt/dialog/core/overlay/omni_overlay.tscn" id="1_base"]
+[ext_resource type="Script" path="res://addons/omni_button/prebuilt/dialog/windows/choice_rows/omni_choice_rows.gd" id="2_rows"]
+
+[node name="OmniChoiceRows" instance=ExtResource("1_base")]
+layer = 12
+script = ExtResource("2_rows")
+close_on_cancel = false
+open_animation = 2
+close_animation = 1

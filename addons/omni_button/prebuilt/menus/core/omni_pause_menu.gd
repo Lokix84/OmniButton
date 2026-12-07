@@ -34,6 +34,13 @@ signal quit_game
 		show_quit_game = value
 		if is_node_ready():
 			set_item_visible(&"quit_game", value and not OmniTitleMenu._quit_unsupported())
+## a share of the screen's width kept free at the right for the game's own panel (a squad's gear
+## next to the buttons, say). a look whose pause menu is a popup centers it in what's left. set it
+## before the menu opens.
+@export_range(0.0, 0.8, 0.01) var side_room := 0.0
+## the same at the bottom: a share of the screen's height kept free there (the game's panel under
+## the buttons on a tall screen). a popup centers in what's above it.
+@export_range(0.0, 0.8, 0.01) var bottom_room := 0.0
 ## the options screen Options opens. empty makes one from
 ## [b]Project Settings > omni_button/menus/options_scene[/b] the first time.
 @export var options_menu: OmniOptionsMenu

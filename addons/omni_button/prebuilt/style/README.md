@@ -5,6 +5,8 @@ A **look** is one file that styles every dialog window at once (popups, toasts, 
 ```
 style/
 ├── omni_dialog_theme.gd   the look (OmniDialogTheme): turns the palette and shape into styles
+├── omni_style_set.gd      a whole UI style (OmniStyleSet): the looks and theme it switches together
+├── omni_styles.gd         OmniStyles: switches the game between style sets while it runs
 ├── looks/                 the shipped looks
 │   ├── omni_dialog_modern.tres   the default: rounded, blue-grey
 │   ├── omni_dialog_retro.tres    pixel font, blue and gold RPG
@@ -45,6 +47,7 @@ style/
 | `centered_menus` | Centers the pause and title menus' title and items across the screen (a popup pause menu is always centered). |
 | `menu_items_like_buttons` | Draws the menu items (title, pause, the catalog's list) as option buttons with centered text, instead of plain text with a highlight behind the selected one. |
 | `menu_plates_like_buttons` | Draws the menu panels (the options screen's, the catalog's list and details) with the option button's normal box, filled with `background_color` so the buttons on them stand out, instead of the dark plate with the accent edge. |
+| `menu_plates_like_windows` | Draws the menu panels as the look's window panel, like a popup, instead of the dark plate with the accent edge. `menu_plates_like_buttons` wins when both are on. |
 
 **Shape.**
 
@@ -57,7 +60,7 @@ style/
 | `panel_padding` | Space inside panels; toasts use a bit less. |
 | `text_shadow_offset` | A hard shadow under text, like the Retro look. (0, 0) is none. |
 
-**Fonts.** `font` for everything (empty: Godot's default), `font_size` for body text (names use it too, titles are 4 bigger, the continue marker 2 smaller, menu titles double), and `menu_font` for the stylized menus (empty: `font`, made bold and slanted). `body_font_size` sets the dialog text size: the dialogue box, narration and popup messages (0 keeps each window's own size). A popup's message grows taller to fit long text instead of cutting it off.
+**Fonts.** `font` for everything (empty: Godot's default), `font_size` for body text (names use it too, titles are 4 bigger unless `title_font_size` is set, the continue marker 2 smaller, menu titles double), and `menu_font` for the stylized menus (empty: `font`, made bold and slanted). `body_font_size` sets the dialog text size: the dialogue box, narration and popup messages (0 keeps each window's own size). A popup's message grows taller to fit long text instead of cutting it off.
 
 **Option Buttons.** Height, the font size range, wrapping and text padding of popup buttons, dialogue answers and options screen buttons.
 
@@ -90,12 +93,34 @@ A window uses the first of these it finds:
 
 The file must be an `OmniDialogTheme` (its script is `style/omni_dialog_theme.gd`); duplicating a shipped look takes care of that. If the Project Setting points at something else, an error is printed and the modern look is used. If it points at a file that was moved or deleted, the plugin resets it to the modern look the next time the editor starts.
 
+## Letting players pick a UI style
+
+A game can ship more than one style (say Original, Modern and Retro) and switch its whole UI between them while it runs: every window, menu and theme that's open, everything that loads after, and the tooltips.
+
+1. **Make a style set per style.** A style set (`OmniStyleSet`) is a small file pointing at the style's pieces: **Dialog Look** (the dialog windows), **Menu Look** (the menus; it can be the same look) and **Controls Theme** (plain controls outside the windows). Keep the sets in one folder, named by style: `res://styles/Original.tres`, `res://styles/Modern.tres`.
+2. **Make your scenes with one of them,** the base set: its looks in the windows' and menus' **Dialog Theme**, its theme on your controls. You only ever make a scene once.
+3. **Start the switcher** once, at startup (an autoload of yours):
+
+```gdscript
+OmniStyles.start(load("res://styles/Original.tres"), "res://styles/")
+OmniStyles.use("Retro")   # by name, from the folder, or pass a set
+```
+
+From then on, as each node joins the tree, any of the base set's pieces it holds are swapped for the current set's, and `use()` swaps them on everything that's already there. Open stylized menus redraw their bands and items, and an open options screen rebuilds its rows.
+
+- **A setting for it:** a choice setting whose values are the sets' names, with `"apply": "styles:"` (see the menus README), puts it on the options screen: `{"key": "display/ui_style", "default": "Original", "choices": [["Original", "Original"], ["Retro", "Retro"]], "apply": "styles:"}`. A saved choice applied before `start()` waits for it.
+- **Pieces of your own:** extend `OmniStyleSet` with your own exports (a HUD's plate, its colors) and tell the switcher which node property holds each: `OmniStyles.start(base, folder, {&"panel_style_box": [&"hud_plate"]})`.
+- **UI your code builds:** read the pieces from `OmniStyles.current()`, and redo them when the style changes: `OmniStyles.watch(_on_style_changed)` (and `unwatch` when the node leaves the tree). The callback gets the new set.
+- **Tooltips** get the current set's dialog look on every switch (`OmniStyles.style_tooltips`, on by default).
+
 ## Looks made before the palette
 
 Older look files (a whole `theme` plus `option_normal` and friends) still load and keep their exact colors: their Theme goes into **Theme Override** and their button boxes into the **Pieces** slots, with recoloring off. To move one onto the palette, clear those slots and set the palette instead.
 
 ## Tips
 
-- **Fonts:** a pixel font looks best when the game uses whole-number scaling. The Retro look uses a `SystemFont` with fallbacks; to ship a font with your game, drag a `.ttf` or `.otf` into `font` instead.
+- **Fonts:** a pixel font looks best when the game uses whole-number scaling, and only at whole multiples of its size. Titles are `font_size` + 4, which stretches some pixels, so set `title_font_size` to `font_size` or a multiple of it. The Retro look uses a `SystemFont` with fallbacks; to ship a font with your game, drag a `.ttf` or `.otf` into `font` instead.
 - **Small screens:** windows are laid out at **Project Settings > omni_button/dialog/reference_size** (1152x648) and scaled to the game's resolution. 16 px and up is a safe floor for 640x360.
+- **Tooltips:** `look.style_tooltips()` gives every tooltip in the game the look's window panel, font and text color, shrunk from the reference size to the game's width. Call it again after switching looks.
+- **Slanted buttons in a scroll area:** a slanted option button draws past its sides, and a scroll area cuts that off. Put the buttons in a MarginContainer and call `look.leave_lean_room(margin)`. If the buttons grew taller than `option_height` to fit their text, pass the tallest one's height too, since taller ones stick out further.
 - The look always wins over styles set in the `parts/` scenes, so change option buttons here, not in `parts/omni_option_button.tscn`.

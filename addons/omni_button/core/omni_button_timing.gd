@@ -68,8 +68,15 @@ static func process_runtime(_o: OmniButton, delta: float) -> void:
 		lerp_scale_to(_o, root, Vector2.ONE, lerp_t)
 		_o._enable_top_level(false)
 	else:
+		# a build-up started from code (start_build_up) runs on its own, pressed or not
+		if _o._build_up_active:
+			_o._build_up_timer += delta
+			if _o._build_up_timer >= _o._build_up_duration:
+				_o.stop_build_up()
+			else:
+				OmniButtonTiming.update_hold_fill_visual(_o)
 		# hold
-		if _o._is_pressed and _o._hold_duration > 0.0:
+		elif _o._is_pressed and _o._hold_duration > 0.0:
 			_o._hold_timer += delta
 			if not _o._is_holding and _o._hold_timer >= _o._hold_duration:
 				_o.is_holding = true
@@ -92,22 +99,21 @@ static func process_runtime(_o: OmniButton, delta: float) -> void:
 			else:
 				var target := Vector2.ONE * _o._hover_target_scale
 				var any := lerp_scale_to(_o, root, target, lerp_t)
-				var hold_build := _o._hold_duration > 0.0 and _o._is_pressed and not _o._is_holding
+				var hold_build := building_up(_o)
 				# keep top_level on while hovering, flipping it makes fake mouse_exited events.
 				if not any and not hover_scale_animation_pending(_o) and not _o._is_hovering and not (_o._cooldown_active and _o._cooldown_trigger != _o.CooldownTrigger.NONE) and not hold_build and not _o._tw_active:
 					if not Engine.is_editor_hint():
 						_o._enable_top_level(false)
 		else:
 			var any2 := lerp_scale_to(_o, root, Vector2.ONE, lerp_t)
-			var hold_build2 := _o._hold_duration > 0.0 and _o._is_pressed and not _o._is_holding
+			var hold_build2 := building_up(_o)
 			if not any2 and not (_o._cooldown_active and _o._cooldown_trigger != _o.CooldownTrigger.NONE) and not hold_build2 and not _o._tw_active:
 				if not Engine.is_editor_hint():
 					_o._enable_top_level(false)
 
 	# hide the cooldown while hold is building
 	if _o.hide_cooldown_during_hold_build_up and is_instance_valid(_o._cooldown):
-		var hold_active := _o._hold_duration > 0.0 and _o._is_pressed and not _o._is_holding
-		if hold_active:
+		if building_up(_o):
 			_o._cooldown.visible = false
 		elif _o._cooldown_active:
 			_o._cooldown.visible = true
@@ -225,12 +231,24 @@ static func update_cooldown_visual(_o: OmniButton) -> void:
 				_o._cooldown.position = Vector2(sz.x - w2, 0)
 				_o._cooldown.visible = w2 > 0.0
 
+## true while the hold fill is building: a press held toward [member OmniButton.hold_duration], or a
+## build-up started from code.
+static func building_up(_o: OmniButton) -> bool:
+	return _o._build_up_active or (_o._hold_duration > 0.0 and _o._is_pressed and not _o._is_holding)
+
+## how far the hold fill is, 0 to 1, or -1 when nothing's building.
+static func build_up_progress(_o: OmniButton) -> float:
+	if _o._build_up_active:
+		return clampf(_o._build_up_timer / maxf(0.0001, _o._build_up_duration), 0.0, 1.0)
+	if _o._hold_duration > 0.0 and _o._is_pressed:
+		return clampf(_o._hold_timer / maxf(0.0001, _o._hold_duration), 0.0, 1.0)
+	return -1.0
+
 static func update_hold_fill_visual(_o: OmniButton) -> void:
-	if _o._hold_duration <= 0.0 or not _o._is_pressed: return
+	var progress := build_up_progress(_o)
+	if progress < 0.0: return
 	OmniButtonVisuals.ensure_hold_fill_rect(_o)
 	if _o._hold_fill == null or not is_instance_valid(_o._hold_fill): return
-	var total: float = max(0.0001, _o._hold_duration)
-	var progress: float = clamp(_o._hold_timer / total, 0.0, 1.0)
 	_o._hold_fill.visible = true
 	var sz := _o.size
 	match _o.hold_fill_direction:

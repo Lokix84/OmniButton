@@ -823,6 +823,10 @@ var _active_activation_action: StringName = &""
 
 # hold and cooldown
 var _hold_timer := 0.0
+# a build-up started from code (start_build_up)
+var _build_up_active := false
+var _build_up_duration := 0.0
+var _build_up_timer := 0.0
 var _cooldown_active := false
 var _cooldown_time_left := 0.0
 var _cooldown_delay_pending := false
@@ -1000,7 +1004,7 @@ func _try_stop_process_when_fully_idle() -> void:
 		return
 	if _cooldown_trigger != CooldownTrigger.NONE and _cooldown_active:
 		return
-	if _is_pressed and _hold_duration > 0.0 and not _is_holding:
+	if OmniButtonTiming.building_up(self):
 		return
 	if OmniButtonTiming.hover_scale_animation_pending(self):
 		return
@@ -1121,6 +1125,37 @@ func start_cooldown(time_left: float = -1.0) -> void:
 ## seconds left on the cooldown, 0 when it isn't running.
 func get_cooldown_time_left() -> float:
 	return _cooldown_time_left if _cooldown_active else 0.0
+
+## fills the hold build-up over [param duration] seconds without anyone pressing, like a wind-up or
+## a charge that runs somewhere else (an ability's cast time, a reload). give [param elapsed] to
+## start it partway, with that many seconds already done. it uses the hold fill's look
+## ([member hold_fill_color], [member hold_fill_direction]) and hides the cooldown the same way a
+## held press does. it doesn't need [member hold_duration] and doesn't send [signal hold]; it
+## just clears itself when it fills up, or call [method stop_build_up].
+func start_build_up(duration: float, elapsed := 0.0) -> void:
+	if duration <= 0.0:
+		stop_build_up()
+		return
+	_build_up_active = true
+	_build_up_duration = duration
+	_build_up_timer = clampf(elapsed, 0.0, duration)
+	OmniButtonTiming.update_hold_fill_visual(self)
+	if not Engine.is_editor_hint():
+		set_process(true)
+
+## clears a build-up started with [method start_build_up].
+func stop_build_up() -> void:
+	if not _build_up_active:
+		return
+	_build_up_active = false
+	_build_up_timer = 0.0
+	OmniButtonVisuals.remove_hold_fill(self)
+	if _cooldown_active and is_instance_valid(_cooldown):
+		_cooldown.visible = true
+
+## seconds left on a build-up started with [method start_build_up], 0 when there isn't one.
+func get_build_up_time_left() -> float:
+	return maxf(0.0, _build_up_duration - _build_up_timer) if _build_up_active else 0.0
 
 ## sends [signal log] and runs [member log_action], or just prints [param message] if there's no action set.
 func print_log(message: String) -> void:
