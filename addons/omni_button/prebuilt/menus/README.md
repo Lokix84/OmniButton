@@ -140,6 +140,7 @@ slots.open()
 - **Questions:** saving over another slot's save, loading and deleting ask first in a popup above the screen. The wording is in `save_question`, `load_question` and `delete_question` (`%s` is the slot's name). An empty question doesn't ask. `saved_toast` shows after saving, if the OmniDialog autoload is on.
 - **Actions** it sends: `&"continue"`, `&"new_game"`, `&"save"`, `&"load"`, and `&"delete"` after the file is gone. Call `refresh()` if the files change while it's open; it reads them again every time it opens.
 - **Showing what's in a save:** by default a slot says Saved, Empty or Damaged, with the date it was saved. To show your game's own details (an act, a level, play time), extend it and override `_describe(info)`. It returns `{"list": what follows the slot's name in the list, "stats": [[label, value], ...], "text": a line for the details}`, read from `info.data`. `_slot_name(slot)` names the slots ("Slot 1" by default), `_listed_slots()` picks which are listed (a debug slot only in debug builds, say), and `_read_slot(path)` reads a file that isn't JSON.
+- **Changing `slot_count` or `path_pattern` from a subclass:** set them in the scene's Inspector or in `_ready()` before `super()`, not in `_init()`. In an exported game the scene's saved values get put over whatever `_init()` set.
 
 The menus demo puts it on the pause menu: a save keeps where the sword is, and loading one puts it back.
 
