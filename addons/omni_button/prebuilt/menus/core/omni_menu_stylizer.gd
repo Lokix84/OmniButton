@@ -53,8 +53,12 @@ extends Node
 ## BOTTOM only: how much of the screen's height the menu takes, from the bottom up.
 @export_range(0.2, 1.0, 0.01) var tall_share := 0.5
 ## the item text and the items' height times this on a tall screen ([member when_tall] not SAME),
-## so a phone held upright gets bigger text to tap. whole numbers and halves keep a pixel font crisp.
+## so a phone held upright gets bigger text to tap. keep it a whole number for a pixel font, or its
+## pixels come out uneven sizes.
 @export_range(1.0, 3.0, 0.25) var tall_text_scale := 1.0
+## the items' height times this on a tall screen, when it should differ from the text's
+## ([member tall_text_scale]), like shorter rows so a long list still fits. 0 follows the text.
+@export_range(0.0, 3.0, 0.05) var tall_item_scale := 0.0
 
 ## where the menu goes on a tall screen ([member when_tall]).
 enum TallLayout {
@@ -271,7 +275,8 @@ func _item_px() -> Vector2:
 		room -= plate_panel.get_theme_stylebox(&"panel").get_minimum_size().x
 	# the highlight leans out past the right edge and its shadow sits further right
 	room -= _lean * 1.5 * item_size_px.y + 12.0
-	return Vector2(maxf(room, item_size_px.x), roundf(item_size_px.y * tall_text_scale))
+	var scale := tall_item_scale if tall_item_scale > 0.0 else tall_text_scale
+	return Vector2(maxf(room, item_size_px.x), roundf(item_size_px.y * scale))
 
 ## [param value] on [param node]'s [param property] when [param on], otherwise what the scene had
 ## there (kept the first time it's asked for). a theme override the scene didn't have goes back to
