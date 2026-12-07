@@ -44,7 +44,6 @@ func _on_close() -> void:
 func _on_backdrop_gui_input(event: InputEvent) -> void:
 	if not is_top():
 		return
-	var mb := event as InputEventMouseButton
-	if (mb != null and mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT) or (event is InputEventScreenTouch and event.pressed):
+	if is_backdrop_tap(event):
 		backdrop.accept_event()
 		advance()

@@ -449,13 +449,14 @@ func _unhandled_input(event: InputEvent) -> void:
 func _on_backdrop_gui_input(event: InputEvent) -> void:
 	if not close_on_backdrop_click or not is_top():
 		return
+	if is_backdrop_tap(event):
+		backdrop.accept_event()
+		_cancel_with_sound()
+
+## a left click or a finger landing.
+static func is_backdrop_tap(event: InputEvent) -> bool:
 	var mb := event as InputEventMouseButton
-	if mb != null and mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
-		backdrop.accept_event()
-		_cancel_with_sound()
-	elif event is InputEventScreenTouch and event.pressed:
-		backdrop.accept_event()
-		_cancel_with_sound()
+	return (mb != null and mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT) or (event is InputEventScreenTouch and event.pressed)
 
 ## Esc or a backdrop click: the cancel sound (when backing out does something), then [method cancel].
 func _cancel_with_sound() -> void:

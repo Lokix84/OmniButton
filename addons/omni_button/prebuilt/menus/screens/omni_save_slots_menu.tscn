@@ -1,0 +1,9 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://addons/omni_button/prebuilt/menus/screens/omni_catalog_menu_stylized.tscn" id="1_base"]
+[ext_resource type="Script" path="res://addons/omni_button/prebuilt/menus/core/omni_save_slots_menu.gd" id="2_slots"]
+
+[node name="OmniSaveSlotsMenu" instance=ExtResource("1_base")]
+script = ExtResource("2_slots")
+layer = 17
+title = "Save Files"

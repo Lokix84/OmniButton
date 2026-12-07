@@ -21,7 +21,7 @@ func _init() -> void:
 	add_child(box)
 
 	_look_pick = OptionButton.new()
-	_row(box, "Look", _look_pick)
+	OmniSceneCopy.form_row(box, "Look", _look_pick, 70)
 
 	var folder_row := HBoxContainer.new()
 	_folder = LineEdit.new()
@@ -37,7 +37,7 @@ func _init() -> void:
 	find.text = "Find"
 	find.pressed.connect(_find)
 	folder_row.add_child(find)
-	_row(box, "Folder", folder_row)
+	OmniSceneCopy.form_row(box, "Folder", folder_row, 70)
 
 	var help := Label.new()
 	help.text = "Ticked ones get the look. The ones that set their own look start ticked; the rest use their scene's or the project's look. Scenes open in the editor get reloaded, so save them first."
@@ -77,15 +77,6 @@ func _init() -> void:
 	about_to_popup.connect(_refresh)
 	confirmed.connect(_apply)
 
-func _row(box: VBoxContainer, label_text: String, control: Control) -> void:
-	var row := HBoxContainer.new()
-	var label := Label.new()
-	label.text = label_text
-	label.custom_minimum_size.x = 70
-	row.add_child(label)
-	control.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(control)
-	box.add_child(row)
 
 ## the looks and the list are fresh every time it opens.
 func _refresh() -> void:

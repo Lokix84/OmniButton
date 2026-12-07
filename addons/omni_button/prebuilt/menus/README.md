@@ -2,7 +2,7 @@
 
 *Part of OmniButton. New to the plugin? Start with [Getting started](../../GETTING_STARTED.md).*
 
-A title screen, a pause menu, an options screen and a catalog screen (shops, bestiaries, boards), ready to drop into a game. They share the dialog windows' looks, so menus and dialogs always match, and the player's settings (volume, window mode, text speed) are saved and applied for you.
+A title screen, a pause menu, an options screen, a catalog screen (shops, bestiaries, boards) and a save slots screen, ready to drop into a game. They share the dialog windows' looks, so menus and dialogs always match, and the player's settings (volume, window mode, text speed) are saved and applied for you.
 
 To see them, open `demo/omni_menus_demo.tscn` and press F6: a tiny game with a title screen, play, Esc or the controller's Start button to pause, Options, and Quit to title.
 
@@ -115,6 +115,34 @@ shop.open()
 
 Its `Stylizer` styles the list like the other stylized menus' items and draws the list and details as slanted plates (`more_plates`).
 
+## The save slots screen
+
+`omni_save_slots_menu.tscn` (`OmniSaveSlotsMenu`) is the catalog screen made into a save slot list. It lists the slots with what's in each, shows the picked one's details and buttons, asks before anything gets lost, and deletes save files itself. Your game does the actual saving and loading when it hears `slot_chosen(action, slot)`.
+
+It works two ways (`mode`):
+
+- **Start**, from the title screen: **Continue** a save, start a **New game** in an empty slot, or **Delete** one.
+- **Save / Load**, from the pause menu: a **Save** tab that writes the game into a slot and a **Load** tab. Set `current_slot` to the slot being played before opening it. That slot is marked "(current)", picked when the screen opens, named in the info line, and saved to without asking.
+
+```gdscript
+var slots: OmniSaveSlotsMenu = $SaveSlots
+slots.mode = OmniSaveSlotsMenu.Mode.SAVE_LOAD
+slots.current_slot = game.slot
+slots.slot_chosen.connect(func(action, slot):
+	match action:
+		&"save": game.save_to(slot)      # write it before returning: the list reads it right after
+		&"load", &"continue": game.load_from(slot)
+		&"new_game": game.start_new(slot))
+slots.open()
+```
+
+- **Files:** one per slot, at `path_pattern % slot` (`user://save_slot_%d.json`), for `slot_count` slots. A slot is empty when there's no file, and broken when the file can't be read (broken saves can only be deleted). `slot_info(slot)` gives `{slot, state, date, data}`, where `state` is `"saved"`, `"empty"` or `"broken"`.
+- **Questions:** saving over another slot's save, loading and deleting ask first in a popup above the screen. The wording is in `save_question`, `load_question` and `delete_question` (`%s` is the slot's name). An empty question doesn't ask. `saved_toast` shows after saving, if the OmniDialog autoload is on.
+- **Actions** it sends: `&"continue"`, `&"new_game"`, `&"save"`, `&"load"`, and `&"delete"` after the file is gone. Call `refresh()` if the files change while it's open; it reads them again every time it opens.
+- **Showing what's in a save:** by default a slot says Saved, Empty or Damaged, with the date it was saved. To show your game's own details (an act, a level, play time), extend it and override `_describe(info)`. It returns `{"list": what follows the slot's name in the list, "stats": [[label, value], ...], "text": a line for the details}`, read from `info.data`. `_slot_name(slot)` names the slots ("Slot 1" by default), `_listed_slots()` picks which are listed (a debug slot only in debug builds, say), and `_read_slot(path)` reads a file that isn't JSON.
+
+The menus demo puts it on the pause menu: a save keeps where the sword is, and loading one puts it back.
+
 ## Settings
 
 The built-in settings:
@@ -226,8 +254,9 @@ On phones it also stops the back button from quitting the game. Back presses Esc
 ```
 menus/
 ├── screens/   omni_title_menu.tscn, omni_pause_menu.tscn, omni_options_menu.tscn,
-│             each one's *_stylized.tscn version, and omni_catalog_menu_stylized.tscn
-├── core/      OmniMenu (base), the three menus' scripts, OmniCatalogMenu, OmniSettings, OmniMenus autoload,
+│             each one's *_stylized.tscn version, omni_catalog_menu_stylized.tscn
+│             and omni_save_slots_menu.tscn
+├── core/      OmniMenu (base), the three menus' scripts, OmniCatalogMenu, OmniSaveSlotsMenu, OmniSettings, OmniMenus autoload,
 │             OmniMenuStylizer, OmniMenuBands, OmniStaircaseContainer (the stylized versions)
 ├── demo/      omni_menus_demo.tscn
 └── dev/       automated tests (left out of downloads)

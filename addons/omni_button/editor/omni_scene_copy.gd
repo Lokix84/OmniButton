@@ -52,12 +52,9 @@ static func has_setting(key: String) -> bool:
 static func make(key: String, target: String, kind: int = INHERITED, use_it: bool = true) -> Dictionary:
 	if not SCENES.has(key):
 		return _fail(ERR_INVALID_PARAMETER, "no prebuilt scene called '%s'." % key)
-	if not target.begins_with("res://") or target.get_extension() != "tscn":
-		return _fail(ERR_INVALID_PARAMETER, "save it as a .tscn file inside the project (res://...).")
-	if target.begins_with("res://addons/"):
-		return _fail(ERR_INVALID_PARAMETER, "save it outside addons/, updating the plugin replaces that folder.")
-	if FileAccess.file_exists(target):
-		return _fail(ERR_ALREADY_EXISTS, "%s already exists, pick another name." % target)
+	var bad := _check_target(target, "tscn")
+	if not bad.is_empty():
+		return bad
 	var source: String = SCENES[key][1]
 	var scene := load(source) as PackedScene
 	if scene == null:
@@ -69,15 +66,9 @@ static func make(key: String, target: String, kind: int = INHERITED, use_it: boo
 	if err != OK:
 		return _fail(err, "could not save %s (%s)." % [target, error_string(err)])
 	var message := "made %s from %s." % [target, source.get_file()]
-	if use_it and has_setting(key):
-		ProjectSettings.set_setting(SCENES[key][2], target)
-		var save_err := ProjectSettings.save()
-		if save_err != OK:
-			return _fail(save_err, message + " but could not save the project settings.")
-		message += " the game uses it now (%s)." % SCENES[key][2]
-	elif not has_setting(key):
-		message += " place it in your own scene to use it."
-	return {"error": OK, "message": message}
+	if not has_setting(key):
+		return {"error": OK, "message": message + " place it in your own scene to use it."}
+	return _use(SCENES[key][2], target, message) if use_it else {"error": OK, "message": message}
 
 ## copies every prebuilt scene into [param folder] at once (my_popup.tscn, my_toast.tscn, ...).
 ## files already there are left alone and skipped. with [param use_it] on, the dialog windows and
@@ -180,12 +171,9 @@ static func default_look_file_name(key: String) -> String:
 static func make_look(key: String, target: String, use_it: bool = false) -> Dictionary:
 	if not LOOKS.has(key):
 		return _fail(ERR_INVALID_PARAMETER, "no prebuilt look called '%s'." % key)
-	if not target.begins_with("res://") or target.get_extension() != "tres":
-		return _fail(ERR_INVALID_PARAMETER, "save it as a .tres file inside the project (res://...).")
-	if target.begins_with("res://addons/"):
-		return _fail(ERR_INVALID_PARAMETER, "save it outside addons/, updating the plugin replaces that folder.")
-	if FileAccess.file_exists(target):
-		return _fail(ERR_ALREADY_EXISTS, "%s already exists, pick another name." % target)
+	var bad := _check_target(target, "tres")
+	if not bad.is_empty():
+		return bad
 	var source: String = LOOKS[key][1]
 	var look := load(source) as OmniDialogTheme
 	if look == null:
@@ -198,13 +186,39 @@ static func make_look(key: String, target: String, use_it: bool = false) -> Dict
 	if err != OK:
 		return _fail(err, "could not save %s (%s)." % [target, error_string(err)])
 	var message := "made %s from %s." % [target, source.get_file()]
-	if use_it:
-		ProjectSettings.set_setting(OmniDialogTheme.SETTING, target)
-		var save_err := ProjectSettings.save()
-		if save_err != OK:
-			return _fail(save_err, message + " but could not save the project settings.")
-		message += " the game uses it now (%s)." % OmniDialogTheme.SETTING
-	return {"error": OK, "message": message}
+	return _use(OmniDialogTheme.SETTING, target, message) if use_it else {"error": OK, "message": message}
+
+## {} when [param target] is a fine place for a new .[param extension] file, otherwise the failure.
+static func _check_target(target: String, extension: String) -> Dictionary:
+	if not target.begins_with("res://") or target.get_extension() != extension:
+		return _fail(ERR_INVALID_PARAMETER, "save it as a .%s file inside the project (res://...)." % extension)
+	if target.begins_with("res://addons/"):
+		return _fail(ERR_INVALID_PARAMETER, "save it outside addons/, updating the plugin replaces that folder.")
+	if FileAccess.file_exists(target):
+		return _fail(ERR_ALREADY_EXISTS, "%s already exists, pick another name." % target)
+	return {}
+
+
+## points project setting [param setting] at [param target] and saves the project settings.
+static func _use(setting: String, target: String, message: String) -> Dictionary:
+	ProjectSettings.set_setting(setting, target)
+	var err := ProjectSettings.save()
+	if err != OK:
+		return _fail(err, message + " but could not save the project settings.")
+	return {"error": OK, "message": message + " the game uses it now (%s)." % setting}
+
+
+## a label and [param control] side by side in [param box], for the editor dialogs' forms.
+static func form_row(box: VBoxContainer, label_text: String, control: Control, label_width := 90.0) -> void:
+	var row := HBoxContainer.new()
+	var label := Label.new()
+	label.text = label_text
+	label.custom_minimum_size.x = label_width
+	row.add_child(label)
+	control.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(control)
+	box.add_child(row)
+
 
 static func _fail(error: Error, message: String) -> Dictionary:
 	return {"error": error, "message": message}

@@ -24,7 +24,7 @@ func _init() -> void:
 		_keys.append(key)
 		_look_pick.add_item(Copy.LOOKS[key][0])
 	_look_pick.item_selected.connect(func(_i): _refresh())
-	_row(box, "Copy from", _look_pick)
+	OmniSceneCopy.form_row(box, "Copy from", _look_pick)
 
 	var help := Label.new()
 	help.text = "Makes your own look file to change colors, shapes and fonts in the inspector. Give a window or menu its own look with its dialog_theme slot."
@@ -43,10 +43,10 @@ func _init() -> void:
 	browse.text = "..."
 	browse.pressed.connect(func(): _folder_dialog.popup_file_dialog())
 	folder_row.add_child(browse)
-	_row(box, "Folder", folder_row)
+	OmniSceneCopy.form_row(box, "Folder", folder_row)
 
 	_file_name = LineEdit.new()
-	_row(box, "File name", _file_name)
+	OmniSceneCopy.form_row(box, "File name", _file_name)
 
 	_use_it = CheckBox.new()
 	_use_it.text = "Use it as the game's look (sets %s)" % OmniDialogTheme.SETTING
@@ -61,15 +61,6 @@ func _init() -> void:
 	confirmed.connect(_make)
 	_refresh()
 
-func _row(box: VBoxContainer, label_text: String, control: Control) -> void:
-	var row := HBoxContainer.new()
-	var label := Label.new()
-	label.text = label_text
-	label.custom_minimum_size.x = 90
-	row.add_child(label)
-	control.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(control)
-	box.add_child(row)
 
 ## the file name follows the picked look.
 func _refresh() -> void:

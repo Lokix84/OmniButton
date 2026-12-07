@@ -10,6 +10,8 @@ extends Control
 ## - lists the current settings on the left edge, with the audio bus levels they set
 ## - adds a "Demo" tab to the options screen (two settings of its own, made with OmniSettings.define)
 ##   to switch between the panel menus and the full screen stylized ones, and between the looks
+## - puts Save / Load on the pause menu (OmniSaveSlotsMenu): a save keeps where the sword is, and
+##   loading one puts it back
 ##
 ## trying your own look on the menus: duplicate a .tres in prebuilt/style/looks/, drag it into "Your Look"
 ## on this scene's root and run the scene. it starts on your look ("Yours" in the Demo tab). edit the
@@ -20,6 +22,7 @@ const STYLIZED := {
 	"pause": "res://addons/omni_button/prebuilt/menus/screens/omni_pause_menu_stylized.tscn",
 	"options": "res://addons/omni_button/prebuilt/menus/screens/omni_options_menu_stylized.tscn",
 }
+const SAVE_SLOTS := "res://addons/omni_button/prebuilt/menus/screens/omni_save_slots_menu.tscn"
 const LOOKS := {
 	"modern": "res://addons/omni_button/prebuilt/style/looks/omni_dialog_modern.tres",
 	"retro": "res://addons/omni_button/prebuilt/style/looks/omni_dialog_retro.tres",
@@ -47,6 +50,7 @@ var _playing := false
 ## the two menu sets: "panel" (the scene's own menus) and "stylized" (made in code).
 var _sets := {}
 var _style := "panel"
+var _save_slots: OmniSaveSlotsMenu
 
 func _ready() -> void:
 	_add_gamepad_accept()
@@ -69,6 +73,13 @@ func _ready() -> void:
 		set.options.closed.connect(_on_options_closed)
 		for menu in [set.title, set.pause]:
 			menu.item_pressed.connect(func(_item): _click.play())
+		set.pause.add_item(&"save_load", "Save / Load", &"resume")
+		set.pause.item_pressed.connect(func(item): if item == &"save_load": _save_slots.open())
+	_save_slots = load(SAVE_SLOTS).instantiate()
+	_save_slots.mode = OmniSaveSlotsMenu.Mode.SAVE_LOAD
+	_save_slots.path_pattern = "user://omni_menus_demo_slot_%d.json"
+	_save_slots.slot_chosen.connect(_on_slot_chosen)
+	add_child(_save_slots)
 
 	# two settings just for the demo, they get a "Demo" tab on the options screen.
 	var looks := [["Modern", "modern"], ["Retro", "retro"], ["Bold", "bold"]]
@@ -201,6 +212,18 @@ func _back_to_title() -> void:
 	# a real game would save here, then show Continue on the title screen.
 	_current().title.can_continue = true
 	_current().title.open()
+
+## a save here is just where the sword is.
+func _on_slot_chosen(action: StringName, slot: int) -> void:
+	var path := _save_slots.slot_path(slot)
+	if action == &"save":
+		var f := FileAccess.open(path, FileAccess.WRITE)
+		f.store_string(JSON.stringify({"x": %Sword.position.x, "y": %Sword.position.y}))
+	elif action == &"load":
+		var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+		%Sword.position = Vector2(data.x, data.y)
+		await _save_slots.close()
+		_current().pause.resume()
 
 func _on_setting_changed(key: String, _value: Variant) -> void:
 	_update_readout()

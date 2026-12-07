@@ -26,13 +26,13 @@ func _init() -> void:
 		_keys.append(key)
 		_scene_pick.add_item(Copy.SCENES[key][0])
 	_scene_pick.item_selected.connect(func(_i): _refresh())
-	_row(box, "Scene", _scene_pick)
+	OmniSceneCopy.form_row(box, "Scene", _scene_pick)
 
 	_kind_pick = OptionButton.new()
 	_kind_pick.add_item("Inherited (follows plugin updates)", Copy.INHERITED)
 	_kind_pick.add_item("Standalone (full copy, change anything)", Copy.STANDALONE)
 	_kind_pick.item_selected.connect(func(_i): _refresh())
-	_row(box, "Copy as", _kind_pick)
+	OmniSceneCopy.form_row(box, "Copy as", _kind_pick)
 	_kind_help = Label.new()
 	_kind_help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	# a wrapping label with no width asks for one word per line, which made the dialog very tall
@@ -49,10 +49,10 @@ func _init() -> void:
 	browse.text = "..."
 	browse.pressed.connect(func(): _folder_dialog.popup_file_dialog())
 	folder_row.add_child(browse)
-	_row(box, "Folder", folder_row)
+	OmniSceneCopy.form_row(box, "Folder", folder_row)
 
 	_file_name = LineEdit.new()
-	_row(box, "File name", _file_name)
+	OmniSceneCopy.form_row(box, "File name", _file_name)
 
 	_use_it = CheckBox.new()
 	_use_it.button_pressed = true
@@ -69,15 +69,6 @@ func _init() -> void:
 	custom_action.connect(func(action: StringName): if action == &"make_all": _make_all())
 	_refresh()
 
-func _row(box: VBoxContainer, label_text: String, control: Control) -> void:
-	var row := HBoxContainer.new()
-	var label := Label.new()
-	label.text = label_text
-	label.custom_minimum_size.x = 90
-	row.add_child(label)
-	control.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(control)
-	box.add_child(row)
 
 ## file name and the "use it" box follow the picked scene.
 func _refresh() -> void:

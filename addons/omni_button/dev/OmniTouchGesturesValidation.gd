@@ -181,25 +181,39 @@ func _slider_checks() -> void:
 	_check(scroll.scroll_vertical > 0 and is_equal_approx(slider.value, before), "an up and down drag on it scrolls the list instead (%d, %.1f)" % [scroll.scroll_vertical, slider.value])
 
 
-## viewport pixels to window pixels, which parse_input_event wants.
-func _win(p: Vector2) -> Vector2:
-	return p * Vector2(root.size) / root.get_visible_rect().size
+## a touch goes straight to the root viewport: headless, Input.parse_input_event never reaches it
+## (there's no window to hand it on). with pointing/emulate_mouse_from_touch on, the mouse event
+## godot would make from it goes in first, the way Input does.
+func _send(e: InputEvent, mouse: InputEvent) -> void:
+	if Input.emulate_mouse_from_touch:
+		mouse.device = InputEvent.DEVICE_ID_EMULATION
+		mouse.position = e.position
+		mouse.global_position = e.position
+		root.push_input(mouse, true)
+	root.push_input(e, true)
 
 
 func _touch(at: Vector2, down: bool) -> void:
 	var e := InputEventScreenTouch.new()
 	e.index = 0
-	e.position = _win(at)
+	e.position = at
 	e.pressed = down
-	Input.parse_input_event(e)
+	var mb := InputEventMouseButton.new()
+	mb.button_index = MOUSE_BUTTON_LEFT
+	mb.pressed = down
+	mb.button_mask = MOUSE_BUTTON_MASK_LEFT if down else 0
+	_send(e, mb)
 
 
 func _drag(at: Vector2, by: Vector2) -> void:
 	var e := InputEventScreenDrag.new()
 	e.index = 0
-	e.position = _win(at)
-	e.relative = _win(by)
-	Input.parse_input_event(e)
+	e.position = at
+	e.relative = by
+	var mm := InputEventMouseMotion.new()
+	mm.relative = by
+	mm.button_mask = MOUSE_BUTTON_MASK_LEFT
+	_send(e, mm)
 
 
 ## the text of the tooltip that's up, or "" if none.

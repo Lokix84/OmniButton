@@ -14,7 +14,7 @@ Dialog windows (popups, toasts, dialogue box, narration, a pick-one-per-row wind
 
 The look of the dialog windows and menus (a palette of colors, a shape and a font, plus ready-made shapes to drop in) is in `prebuilt/style/`, along with switching a game's whole UI between styles while it runs (`OmniStyles`); see [prebuilt/style/README.md](prebuilt/style/README.md).
 
-A title screen, pause menu, options screen (with saved player settings) and a catalog screen for shops and bestiaries, built on the dialog windows ship in `prebuilt/menus/`; see [prebuilt/menus/README.md](prebuilt/menus/README.md).
+A title screen, pause menu, options screen (with saved player settings), a catalog screen for shops and bestiaries and a save slots screen, built on the dialog windows, ship in `prebuilt/menus/`; see [prebuilt/menus/README.md](prebuilt/menus/README.md).
 
 Downloads from GitHub or the Asset Library leave out the `dev/` folders (`dev/` and each `prebuilt/*/dev/`: tests, benchmark, snapshot and the doc generator; see `.gitattributes` in the repository). They're only needed to develop the plugin.
 
@@ -63,7 +63,7 @@ omni_button/
 ├── prebuilt/cursor/                     controller cursor for menus (a companion), with its own README
 ├── prebuilt/dialog/                     the dialog system, with its own README
 ├── prebuilt/style/                      looks for the dialogs and menus (palette + shape) and shape pieces, with its own README
-├── prebuilt/menus/                      title, pause, options and catalog screens + player settings, with their own README
+├── prebuilt/menus/                      title, pause, options, catalog and save slots screens + player settings, with their own README
 └── dev/                                 tests and tools, left out of downloads
 ```
 
