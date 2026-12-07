@@ -82,6 +82,14 @@ OmniDialog.text_speed_scale = 0.0   # "Instant text" option
 
 Without the autoload, set `OmniTextWindow.text_speed_scale`; it's the same shared value. Speeds written into the text with `[speed=...]` aren't scaled.
 
+### Auto-advance for players
+
+`OmniDialog.auto_advance` is the same kind of player setting. When it's on, every dialogue and narration line moves on by itself `OmniDialog.auto_advance_seconds` (2.5 by default) after its text has all shown. A window's own **Auto Advance Delay** still wins when it's set. Point a settings row at it with `"apply": "node:/root/OmniDialog:auto_advance"`, or set `OmniTextWindow.auto_advance` without the autoload.
+
+### Above your game's UI
+
+The windows sit on canvas layers 10 to 20. If your HUD is on a higher layer, set **Project Settings > omni_button/dialog/layer_offset**. It gets added to the layer of every window the `OmniDialog` autoload makes, so 290 puts them on 300 to 310.
+
 ### In the text
 
 - BBCode: `[b]bold[/b]`, `[color=gold]gold[/color]`, `[wave]...[/wave]`.
@@ -113,6 +121,13 @@ runner.narration = $Narration
 runner.popup = $Popup
 runner.toast = $Toast
 await runner.play(STORY, "gate")
+```
+
+**A backdrop for one entry.** Narration covers the whole screen, so by default its lines with no `background` sit on a plain backdrop. Pass a third argument to show something behind them for just this entry: a texture, a resource path, or `OmniDialogRunner.SCREEN` for a picture of the screen as it was when the entry started (like the fight that was just lost). Lines with their own `background` still win.
+
+```gdscript
+await OmniDialog.play(STORY, "intro", $Background.texture)
+await OmniDialog.play(STORY, "defeat", OmniDialogRunner.SCREEN)
 ```
 
 ### File format

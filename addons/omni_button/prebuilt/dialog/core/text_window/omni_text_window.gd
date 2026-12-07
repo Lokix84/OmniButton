@@ -28,11 +28,19 @@ enum State {IDLE, REVEALING, WAITING, CHOOSING}
 ## you set it from the game's options menu: [code]OmniDialog.text_speed_scale = 2.0[/code]. speeds
 ## set inside the text with [code][speed=...][/code] don't get scaled.
 static var text_speed_scale: float = 1.0
+## the player's auto-advance for every dialog window: lines move on by themselves
+## [member auto_advance_seconds] after they're all showing. a window's own
+## [member auto_advance_delay] wins when it's set. usually set from the game's options menu:
+## [code]OmniDialog.auto_advance = true[/code].
+static var auto_advance: bool = false
+## how long a line waits before moving on while [member auto_advance] is on.
+static var auto_advance_seconds: float = 2.5
 
 @export_group("Text")
 ## typewriter speed. a line can override it.
 @export_range(1.0, 500.0, 1.0, "suffix:chars/s") var characters_per_second: float = 40.0
-## moves on by itself this many seconds after a line is all showing. 0 waits for input.
+## moves on by itself this many seconds after a line is all showing. 0 waits for input (or uses
+## the player's [member auto_advance]).
 @export_range(0.0, 30.0, 0.1, "suffix:s") var auto_advance_delay: float = 0.0
 ## input map action that skips the typing / moves on (also works while %Body has focus).
 @export var advance_action: StringName = &"ui_accept"
@@ -193,9 +201,10 @@ func _on_revealed() -> void:
 		return
 	state = State.WAITING
 	_set_indicator(true)
-	if auto_advance_delay > 0.0:
+	var delay := auto_advance_delay if auto_advance_delay > 0.0 else (auto_advance_seconds if auto_advance else 0.0)
+	if delay > 0.0:
 		var id := _line_id
-		await get_tree().create_timer(auto_advance_delay, true, false, true).timeout
+		await get_tree().create_timer(delay, true, false, true).timeout
 		if id == _line_id and state == State.WAITING:
 			_finish(-1)
 

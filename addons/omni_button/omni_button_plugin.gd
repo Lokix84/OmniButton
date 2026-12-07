@@ -112,6 +112,8 @@ func _register_dialog_settings() -> void:
 	ProjectSettings.set_initial_value(ref_setting, OmniOverlay.DEFAULT_REFERENCE_SIZE)
 	ProjectSettings.add_property_info({"name": ref_setting, "type": TYPE_VECTOR2I})
 	ProjectSettings.set_as_basic(ref_setting, true)
+	# added to the canvas layer of every window the OmniDialog autoload makes, to put them over the game's own ui.
+	_register_setting(OmniDialogScript.LAYER_SETTING, 0, {"type": TYPE_INT, "hint": PROPERTY_HINT_RANGE, "hint_string": "0,1000,1"})
 
 ## project settings > omni_button/menus/*.
 func _register_menus_settings() -> void:

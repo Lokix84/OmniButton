@@ -206,6 +206,19 @@ func _run() -> void:
 	_check(done[0], "auto_advance_delay moves on by itself")
 	box.auto_advance_delay = 0.0
 
+	# --- the player's auto-advance, for every window
+	done[0] = false
+	dlg.auto_advance = true
+	dlg.auto_advance_seconds = 0.2
+	var auto_line := func(): await dlg.say("Narrator", "On its own."); done[0] = true
+	auto_line.call()
+	await process_frame
+	box.advance()
+	await create_timer(0.4).timeout
+	_check(done[0], "the player's auto_advance moves on by itself")
+	dlg.auto_advance = false
+	dlg.auto_advance_seconds = 2.5
+
 	# --- closing from code ends the line
 	result[0] = null
 	ask.call()
@@ -300,6 +313,31 @@ func _run() -> void:
 	await process_frame
 	_check(done[0] and nar.background.texture == null, "closing still clears the background")
 	nar.default_background = null
+
+	# --- a backdrop for one entry
+	var file := "user://omni_dialogue_backdrop.json"
+	var f := FileAccess.open(file, FileAccess.WRITE)
+	f.store_string(JSON.stringify({"start": [{"type": "narrate", "text": "Over the backdrop."}]}))
+	f.close()
+	done[0] = false
+	var with_backdrop := func(): await dlg.play(file, "start", BG); done[0] = true
+	with_backdrop.call()
+	await process_frame
+	_check(nar.background.visible and nar.background.texture == BG, "play's backdrop shows behind narration")
+	nar.advance(); nar.advance()
+	await process_frame
+	await process_frame
+	_check(done[0] and nar.default_background == null, "and it's gone after the entry")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(file))
+
+	# --- the layer offset setting
+	var plain_layer: int = dlg.get_popup().layer
+	ProjectSettings.set_setting(DialogScript.LAYER_SETTING, 100)
+	var raised = DialogScript.new()
+	root.add_child(raised)
+	_check(raised.get_popup().layer == plain_layer + 100, "layer_offset raises the autoload's windows")
+	ProjectSettings.set_setting(DialogScript.LAYER_SETTING, 0)
+	raised.queue_free()
 
 	dlg.queue_free()
 	game_button.queue_free()

@@ -16,6 +16,9 @@ class_name OmniDialogAutoload
 
 ## prefix of the project settings that pick each window's scene.
 const SETTING_PREFIX := "omni_button/dialog/"
+## project setting: added to the canvas layer of every window this autoload makes. the windows
+## ship on layers 10 to 20, so a game with its hud on a higher layer raises them over it.
+const LAYER_SETTING := "omni_button/dialog/layer_offset"
 ## the prebuilt scene for each window, used when its project setting is empty.
 const DEFAULT_SCENES := {
 	"popup_scene": "res://addons/omni_button/prebuilt/dialog/windows/popup/omni_popup.tscn",
@@ -33,6 +36,17 @@ var dialog_theme: OmniDialogTheme
 var text_speed_scale: float:
 	get: return OmniTextWindow.text_speed_scale
 	set(value): OmniTextWindow.text_speed_scale = maxf(value, 0.0)
+
+## the player's auto-advance for every dialog window, see [member OmniTextWindow.auto_advance].
+## a settings row can point at it: [code]"apply": "node:/root/OmniDialog:auto_advance"[/code].
+var auto_advance: bool:
+	get: return OmniTextWindow.auto_advance
+	set(value): OmniTextWindow.auto_advance = value
+
+## how long a line waits while [member auto_advance] is on, in seconds.
+var auto_advance_seconds: float:
+	get: return OmniTextWindow.auto_advance_seconds
+	set(value): OmniTextWindow.auto_advance_seconds = maxf(value, 0.1)
 
 ## the [OmniDialogRunner] that [method play] uses, hooked up to this autoload's windows. its answers are what [method get_answer] and [method set_answers] read and write.
 var runner := OmniDialogRunner.new()
@@ -106,8 +120,11 @@ func narrate(text: String, background: Variant = null) -> void:
 #region JSON dialog
 
 ## plays the entry [param key] from the dialog json [param file] and returns the answers given during it. entries play one at a time, so a call made while one's playing waits its turn. the dialog README has the file format.
-func play(file: String, key: String) -> Dictionary:
-	return await runner.play(file, key)
+## [param backdrop] shows behind narration lines that have no background of their own, for this
+## entry only: a [Texture2D], a resource path, or [constant OmniDialogRunner.SCREEN] for a picture
+## of the screen as it was when the entry started.
+func play(file: String, key: String, backdrop: Variant = null) -> Dictionary:
+	return await runner.play(file, key, backdrop)
 
 ## ends the entry that's playing. the line showing now ends and its windows close.
 func stop() -> void:
@@ -211,6 +228,8 @@ func _instantiate(key: String) -> Node:
 	var node := scene.instantiate()
 	if dialog_theme != null:
 		node.set("dialog_theme", dialog_theme)
+	if node is CanvasLayer:
+		node.layer += int(ProjectSettings.get_setting(LAYER_SETTING, 0))
 	add_child(node)
 	return node
 

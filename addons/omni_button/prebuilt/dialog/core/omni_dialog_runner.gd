@@ -29,6 +29,9 @@ signal skip_started(file: String, key: String)
 signal skip_stopped(file: String, key: String)
 signal _released
 
+## a [method play] backdrop that's a picture of the screen as the entry starts.
+const SCREEN := &"screen"
+
 ## window for [code]say[/code] lines. leave it empty and [member window_provider] makes it.
 var dialogue_box: OmniDialogueBox
 ## window for [code]narrate[/code] lines.
@@ -54,16 +57,24 @@ var _skippable := true
 var _file := ""
 var _key := ""
 var _current_type := ""
+var _backdrop: Texture2D
+## what narration's default_background was before this entry's backdrop went on.
+var _backdrop_was: Texture2D
+var _backdrop_on: OmniNarration
 ## true while the line showing is a question (answers, confirm or choice).
 var _current_is_question := false
 
 #region Playing
 
 ## plays the entry [param key] from [param file] and returns the answers given during it. a call made while another entry is playing waits its turn.
-func play(file: String, key: String) -> Dictionary:
+## [param backdrop] shows behind narration lines that have no background of their own, for this
+## entry only ([member OmniNarration.default_background]): a [Texture2D], a resource path, or
+## [constant SCREEN] for a picture of the screen as it is when the entry starts.
+func play(file: String, key: String, backdrop: Variant = null) -> Dictionary:
 	while _running:
 		await _released
 	_running = true
+	_backdrop = _screen_picture() if backdrop is StringName and backdrop == SCREEN else OmniTextWindow.to_texture(backdrop)
 	_stop_requested = false
 	var given: Dictionary = {}
 	_file = file
@@ -101,6 +112,7 @@ func play(file: String, key: String) -> Dictionary:
 		if tw != null:
 			tw.set_skip_available(false)
 	_close_text_windows()
+	_drop_backdrop()
 	_running = false
 	_current_type = ""
 	_current_is_question = false
@@ -308,6 +320,7 @@ func _run_text_line(line: Dictionary, given: Dictionary, kind: String) -> String
 		pick = await (window as OmniDialogueBox).show_line(_tr(line.get("name", "")), _tr(line.get("text", "")),
 			line.get("portrait"), str(line.get("side", "left")), labels, speed)
 	else:
+		_put_backdrop(window as OmniNarration)
 		pick = await (window as OmniNarration).show_text(_tr(line.get("text", "")), line.get("background"), labels, speed)
 	if group["options"].is_empty():
 		return ""
@@ -410,6 +423,29 @@ func _get_window(kind: String, create := true) -> Node:
 	if create:
 		push_error("OmniDialog: this line needs a %s, and the runner has none." % kind)
 	return null
+
+## puts this entry's backdrop on narration the first time it shows.
+func _put_backdrop(narration_window: OmniNarration) -> void:
+	if _backdrop == null or _backdrop_on == narration_window:
+		return
+	_backdrop_on = narration_window
+	_backdrop_was = narration_window.default_background
+	narration_window.default_background = _backdrop
+
+## puts narration's own default_background back, unless something else changed it meanwhile.
+func _drop_backdrop() -> void:
+	if is_instance_valid(_backdrop_on) and _backdrop_on.default_background == _backdrop:
+		_backdrop_on.default_background = _backdrop_was
+	_backdrop = null
+	_backdrop_was = null
+	_backdrop_on = null
+
+static func _screen_picture() -> Texture2D:
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null or DisplayServer.get_name() == "headless":
+		return null
+	var image := tree.root.get_texture().get_image()
+	return ImageTexture.create_from_image(image) if image != null else null
 
 func _close_text_windows() -> void:
 	for kind in ["dialogue_box", "narration"]:
