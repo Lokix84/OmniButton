@@ -52,7 +52,7 @@ extends Node
 @export var when_tall := TallLayout.SAME
 ## BOTTOM only: how much of the screen's height the menu takes, from the bottom up.
 @export_range(0.2, 1.0, 0.01) var tall_share := 0.5
-## the item text and the items' height times this on a tall screen ([member when_tall] not SAME),
+## the title, the item text and the items' height times this on a tall screen ([member when_tall] not SAME),
 ## so a phone held upright gets bigger text to tap. keep it a whole number for a pixel font, or its
 ## pixels come out uneven sizes.
 @export_range(1.0, 3.0, 0.25) var tall_text_scale := 1.0
@@ -177,7 +177,7 @@ func _apply_look_now() -> void:
 		_use(_overlay.get("content"), &"theme_override_constants/margin_right", room > 0.0 and centered, margin)
 	if title_label != null:
 		title_label.add_theme_font_override("font", _font)
-		title_label.add_theme_font_size_override("font_size", title_size)
+		title_label.add_theme_font_size_override("font_size", title_size if _tall == TallLayout.SAME else roundi(title_size * tall_text_scale))
 		title_label.add_theme_color_override("font_color", t.menu_text_color)
 		title_label.add_theme_color_override("font_shadow_color", Color(t.accent_color, 0.9))
 		title_label.add_theme_constant_override("shadow_offset_x", 5)

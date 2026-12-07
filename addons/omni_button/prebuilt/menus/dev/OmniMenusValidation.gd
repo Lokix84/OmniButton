@@ -88,11 +88,13 @@ func _check_when_tall() -> void:
 	_check(is_equal_approx(panel.anchor_top, 0.4) and panel.anchor_left == 0.0 and panel.anchor_right == 1.0 and panel.anchor_bottom == 1.0, "when_tall: BOTTOM puts the panel across tall_share of the screen")
 	var big: OmniButton = pause.get_items()[0]
 	_check(big.fixed_font_size == bottom.item_size * 2, "when_tall: tall_text_scale makes the text bigger (%d)" % big.fixed_font_size)
+	var title_px: int = bottom.title_label.get_theme_font_size(&"font_size")
+	_check(title_px == bottom.title_size * 2, "when_tall: and the title (%d)" % title_px)
 	_check(big.custom_minimum_size.y == roundf(bottom.item_size_px.y * 1.25), "when_tall: tall_item_scale sets the items' height apart from the text (%s)" % big.custom_minimum_size)
 	_screen(Vector2i(1152, 648))
 	await process_frame
 	await process_frame
-	_check(panel.anchor_top == 0.0 and big.fixed_font_size == bottom.item_size, "when_tall: and back when it turns wide")
+	_check(panel.anchor_top == 0.0 and big.fixed_font_size == bottom.item_size and bottom.title_label.get_theme_font_size(&"font_size") == bottom.title_size, "when_tall: and back when it turns wide")
 	pause.queue_free()
 	await process_frame
 
