@@ -32,6 +32,7 @@ func _run() -> void:
 	await _check_add_item()
 	await _check_autoload()
 	await _check_stylized()
+	await _check_when_tall()
 	await _check_catalog()
 	await _check_demo()
 	await _check_settings_file()
@@ -46,6 +47,54 @@ func _run() -> void:
 			push_error(failure)
 		print("OmniMenus validation failed (%d/%d checks)." % [_failures.size(), _checks])
 		quit(1)
+
+## a stylized menu on a tall screen (OmniMenuStylizer.when_tall), and back when it turns wide.
+func _check_when_tall() -> void:
+	var scene := load(M + "screens/omni_pause_menu_stylized.tscn") as PackedScene
+	var pause: OmniPauseMenu = scene.instantiate()
+	pause.animation_duration = 0.0
+	pause.pause_tree = false
+	root.add_child(pause)
+	await process_frame
+	var stylizer: OmniMenuStylizer = pause.get_node("Stylizer")
+	var bands: OmniMenuBands = stylizer.bands
+	var wide_shape := bands.shape
+	var first: OmniButton = pause.get_items()[0]
+	_screen(Vector2i(360, 640))
+	await process_frame
+	await process_frame
+	_check(stylizer.when_tall == OmniMenuStylizer.TallLayout.FULL_WIDTH, "when_tall: the stylized pause menu goes full width on a tall screen")
+	_check(bands.shape == OmniMenuBands.Shape.FULL and (pause.items_box as OmniStaircaseContainer).step == 0.0, "when_tall: full screen bands and a straight list")
+	_check(first.custom_minimum_size.x > stylizer.item_size_px.x and first.label_horizontal_alignment == HORIZONTAL_ALIGNMENT_CENTER, "when_tall: wide items with their text centered (%s)" % first.custom_minimum_size)
+	_screen(Vector2i(1152, 648))
+	await process_frame
+	await process_frame
+	_check(bands.shape == wide_shape and first.custom_minimum_size.x == stylizer.item_size_px.x, "when_tall: turning wide puts the scene's layout back")
+	pause.queue_free()
+	# the bottom half, like a hub's menu over its map
+	pause = scene.instantiate()
+	pause.animation_duration = 0.0
+	pause.pause_tree = false
+	(pause.get_node("Stylizer") as OmniMenuStylizer).when_tall = OmniMenuStylizer.TallLayout.BOTTOM_HALF
+	_screen(Vector2i(360, 640))
+	root.add_child(pause)
+	await process_frame
+	await process_frame
+	var panel := pause.panel
+	_check(panel.anchor_top == 0.5 and panel.anchor_left == 0.0 and panel.anchor_right == 1.0 and panel.anchor_bottom == 1.0, "when_tall: BOTTOM_HALF puts the panel across the bottom half")
+	_screen(Vector2i(1152, 648))
+	await process_frame
+	await process_frame
+	_check(panel.anchor_top == 0.0, "when_tall: and back when it turns wide")
+	pause.queue_free()
+	await process_frame
+
+## the screen turned to [param size] (with the project's stretch on, the layout size turns too).
+func _screen(size: Vector2i) -> void:
+	var stretched := root.content_scale_size != Vector2i.ZERO
+	root.size = size
+	if stretched:
+		root.content_scale_size = size
 
 func _check_save_guard() -> void:
 	# in the editor the look and the stylizer style the menu for the preview. saving mustn't keep any

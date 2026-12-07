@@ -84,6 +84,7 @@ text = "Quit game"
 
 [node name="Stylizer" type="Node" parent="." node_paths=PackedStringArray("bands", "title_label")]
 script = ExtResource("stylizer")
+when_tall = 1
 bands = NodePath("../Root/Bands")
 title_label = NodePath("../Root/Panel/Content/Layout/Title")
 title_size = 80
