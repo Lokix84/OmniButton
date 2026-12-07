@@ -396,8 +396,8 @@ func style_option(button: Control) -> void:
 	button.custom_minimum_size.y = option_height
 	_refresh(button)
 
-## gives a group of options (one question's answers, or one popup's buttons) one font size: the biggest one where every option fits, but never below [member option_min_font_size]. an option that still doesn't fit gets taller. it waits a few frames for layout, so call it after the buttons are in the tree.
-func fit_option_group(buttons: Array[Control]) -> void:
+## gives a group of options (one question's answers, or one popup's buttons) one font size: the biggest one where every option fits, but never below [member option_min_font_size]. an option that still doesn't fit gets taller. it waits a few frames for layout, so call it after the buttons are in the tree. [param scale] multiplies the sizes and [member option_height], for bigger buttons (like on a phone held upright).
+func fit_option_group(buttons: Array[Control], scale := 1.0) -> void:
 	var live := buttons.filter(func(b): return is_instance_valid(b) and b.is_inside_tree())
 	if live.is_empty():
 		return
@@ -408,15 +408,15 @@ func fit_option_group(buttons: Array[Control]) -> void:
 	live = live.filter(func(b): return is_instance_valid(b) and b.is_inside_tree())
 	if live.is_empty():
 		return
-	var shared := option_max_font_size
+	var shared := roundi(option_max_font_size * scale)
 	for b in live:
 		var fitted := int(b.get("_last_fit_font_size"))
 		if fitted > 0:
 			shared = mini(shared, fitted)
-	shared = maxi(shared, mini(option_min_font_size, option_max_font_size))
+	shared = maxi(shared, roundi(mini(option_min_font_size, option_max_font_size) * scale))
 	for b in live:
 		b.set("fixed_font_size", shared)
-		b.custom_minimum_size.y = option_height
+		b.custom_minimum_size.y = roundf(option_height * scale)
 		_refresh(b)
 	# let the labels lay out at the shared size, then grow any option whose text needs more room.
 	# growing can make every option narrower (a scrollbar shows up in a scrolling column), which

@@ -91,6 +91,25 @@ func _check_when_tall() -> void:
 	var title_px: int = bottom.title_label.get_theme_font_size(&"font_size")
 	_check(title_px == bottom.title_size * 2, "when_tall: and the title (%d)" % title_px)
 	_check(big.custom_minimum_size.y == roundf(bottom.item_size_px.y * 1.25), "when_tall: tall_item_scale sets the items' height apart from the text (%s)" % big.custom_minimum_size)
+	# a popup layout keeps its text unless tall_popup_too
+	var tall_look := pause.get_dialog_theme()
+	var popup_look := tall_look.duplicate() as OmniDialogTheme
+	popup_look.pause_layout = OmniDialogTheme.PauseLayout.POPUP
+	pause.dialog_theme = popup_look
+	bottom.apply_look()
+	await process_frame
+	await process_frame
+	_check(big.fixed_font_size == bottom.item_size, "when_tall: a popup keeps its text size (%d)" % big.fixed_font_size)
+	bottom.tall_popup_too = true
+	bottom.widen_to_fit = true
+	bottom.apply_look()
+	await process_frame
+	await process_frame
+	_check(big.fixed_font_size == bottom.item_size * 2 and pause.panel.size.x <= pause.root_control.size.x, "when_tall: tall_popup_too makes a popup's text bigger too, and it stays on screen (%d, %s)" % [big.fixed_font_size, pause.panel.size])
+	bottom.tall_popup_too = false
+	bottom.widen_to_fit = false
+	pause.dialog_theme = tall_look
+	bottom.apply_look()
 	_screen(Vector2i(1152, 648))
 	await process_frame
 	await process_frame

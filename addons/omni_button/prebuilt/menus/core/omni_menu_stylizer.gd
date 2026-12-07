@@ -52,13 +52,17 @@ extends Node
 @export var when_tall := TallLayout.SAME
 ## BOTTOM only: how much of the screen's height the menu takes, from the bottom up.
 @export_range(0.2, 1.0, 0.01) var tall_share := 0.5
-## the title, the item text and the items' height times this on a tall screen ([member when_tall] not SAME),
+## the title, the item text and the items' height times this on a tall screen ([member when_tall] not SAME,
+## and a popup only with [member tall_popup_too]),
 ## so a phone held upright gets bigger text to tap. keep it a whole number for a pixel font, or its
 ## pixels come out uneven sizes.
 @export_range(1.0, 3.0, 0.25) var tall_text_scale := 1.0
 ## the items' height times this on a tall screen, when it should differ from the text's
 ## ([member tall_text_scale]), like shorter rows so a long list still fits. 0 follows the text.
 @export_range(0.0, 3.0, 0.05) var tall_item_scale := 0.0
+## a popup layout gets the bigger text too (it keeps its place in the middle). an item too long for
+## the screen then wraps with [member widen_to_fit].
+@export var tall_popup_too := false
 
 ## where the menu goes on a tall screen ([member when_tall]).
 enum TallLayout {
@@ -96,6 +100,13 @@ var _size := 38
 var _tween: Tween
 ## the [enum TallLayout] in use right now: [member when_tall] on a tall screen, otherwise SAME.
 var _tall := TallLayout.SAME
+## bigger text right now ([member tall_text_scale]): a tall screen, [member when_tall] set, and not a
+## popup unless [member tall_popup_too].
+var _scaled := false
+## the menu's a popup in the middle right now.
+var _in_popup := false
+## the screen was tall the last time the look went on.
+var _was_tall := false
 
 func _ready() -> void:
 	_overlay = get_parent() as OmniOverlay
@@ -155,8 +166,11 @@ func _apply_look_now() -> void:
 	if popup_like_pause and t.pause_layout == OmniDialogTheme.PauseLayout.POPUP:
 		layout = OmniDialogTheme.PauseLayout.POPUP
 	var popup := layout == OmniDialogTheme.PauseLayout.POPUP
-	_tall = when_tall if not popup and not Engine.is_editor_hint() and _is_tall() else TallLayout.SAME
-	if _tall != TallLayout.SAME:
+	_in_popup = popup
+	_was_tall = _is_tall()
+	_scaled = when_tall != TallLayout.SAME and not Engine.is_editor_hint() and _is_tall() and (tall_popup_too or not popup)
+	_tall = when_tall if _scaled and not popup else TallLayout.SAME
+	if _scaled:
 		_size = roundi(_size * tall_text_scale)
 	var stacked := _tall != TallLayout.SAME
 	_use(bands, &"shape", layout == OmniDialogTheme.PauseLayout.FULL_SCREEN or _tall == TallLayout.FULL_WIDTH, OmniMenuBands.Shape.FULL)
@@ -177,7 +191,7 @@ func _apply_look_now() -> void:
 		_use(_overlay.get("content"), &"theme_override_constants/margin_right", room > 0.0 and centered, margin)
 	if title_label != null:
 		title_label.add_theme_font_override("font", _font)
-		title_label.add_theme_font_size_override("font_size", title_size if _tall == TallLayout.SAME else roundi(title_size * tall_text_scale))
+		title_label.add_theme_font_size_override("font_size", roundi(title_size * tall_text_scale) if _scaled else title_size)
 		title_label.add_theme_color_override("font_color", t.menu_text_color)
 		title_label.add_theme_color_override("font_shadow_color", Color(t.accent_color, 0.9))
 		title_label.add_theme_constant_override("shadow_offset_x", 5)
@@ -243,7 +257,7 @@ func _keep_on_plate() -> void:
 		_fit_items()
 
 func _on_screen_resized() -> void:
-	if _overlay != null and when_tall != TallLayout.SAME and _is_tall() != (_tall != TallLayout.SAME):
+	if _overlay != null and when_tall != TallLayout.SAME and _is_tall() != _was_tall:
 		apply_look()
 	_keep_on_plate()
 
@@ -262,10 +276,19 @@ func _at_bottom(on: bool) -> void:
 	for side in SIDES:
 		_use(p, "offset_" + side, on, 0.0)
 
-## how big each item is: [member item_size_px], or as wide as the screen leaves on a tall screen.
+## how big each item is: [member item_size_px], taller with bigger text on a tall screen, and as wide
+## as the screen leaves there unless it's a popup.
 func _item_px() -> Vector2:
-	if _tall == TallLayout.SAME:
+	if not _scaled:
 		return item_size_px
+	var scale := tall_item_scale if tall_item_scale > 0.0 else tall_text_scale
+	var height := roundf(item_size_px.y * scale)
+	if _tall == TallLayout.SAME:
+		return Vector2(item_size_px.x, height)
+	return Vector2(maxf(_room_across(), item_size_px.x), height)
+
+## how wide an item can be and still fit across the screen.
+func _room_across() -> float:
 	var reference := OmniOverlay.get_reference_size_for(_overlay.get_viewport().get_visible_rect().size)
 	var room := reference.x
 	var content := _overlay.get("content") as Control
@@ -275,8 +298,11 @@ func _item_px() -> Vector2:
 		room -= plate_panel.get_theme_stylebox(&"panel").get_minimum_size().x
 	# the highlight leans out past the right edge and its shadow sits further right
 	room -= _lean * 1.5 * item_size_px.y + 12.0
-	var scale := tall_item_scale if tall_item_scale > 0.0 else tall_text_scale
-	return Vector2(maxf(room, item_size_px.x), roundf(item_size_px.y * scale))
+	# a popup's window panel has its own edges, and it keeps a gap to the screen's
+	var p := _overlay.get("panel") as Control
+	if p != null and p != plate_panel and _in_popup and p.get_theme_stylebox(&"panel") != null:
+		room -= p.get_theme_stylebox(&"panel").get_minimum_size().x + POPUP_MARGIN * 2.0
+	return room
 
 ## [param value] on [param node]'s [param property] when [param on], otherwise what the scene had
 ## there (kept the first time it's asked for). a theme override the scene didn't have goes back to
@@ -327,12 +353,20 @@ func _fit_items() -> void:
 		return
 	var size := _size
 	if widen_to_fit:
-		# as wide as the widest text, padding on both sides
+		# as wide as the widest text, padding on both sides, but no wider than the screen: past
+		# that a long one wraps onto more lines and gets taller
+		var needs := func(b: OmniButton) -> float:
+			return ceilf(_font.get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x) + b.label_padding.x * 2.0
 		var widest := _item_px().x
 		for b in items:
-			widest = maxf(widest, ceilf(_font.get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x) + b.label_padding.x * 2.0)
+			widest = maxf(widest, needs.call(b))
+		widest = minf(widest, maxf(_room_across(), _item_px().x))
 		for b in items:
 			b.custom_minimum_size.x = widest
+			var long: bool = needs.call(b) > widest
+			b.label_autowrap = TextServer.AUTOWRAP_WORD_SMART if long else TextServer.AUTOWRAP_OFF
+			var tall := _font.get_multiline_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, widest - b.label_padding.x * 2.0, size).y if long else 0.0
+			b.custom_minimum_size.y = maxf(_item_px().y, ceilf(tall) + 12.0)
 	elif wrap_to_fit:
 		# a long one goes onto more lines and gets taller, the rest stay as they are
 		for b in items:

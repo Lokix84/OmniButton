@@ -22,6 +22,11 @@ signal setting_changed(key: String, value: Variant)
 			_apply_title()
 ## width of the control on the right side of each row (slider, choice, on / off).
 @export var control_width: float = 260.0
+## the text and buttons times this on a narrow screen (a phone held upright), so they're easier to
+## read and tap. each row's name then goes above its control, which takes the whole width. a whole
+## step smaller for each step where a choice or a tab wouldn't fit (a wide font), down to 1.
+## keep it a whole number for a pixel font, or its pixels come out uneven sizes.
+@export_range(1.0, 3.0, 0.25) var tall_text_scale := 1.0
 ## space kept free above and below the panel. a page with more rows than fit scrolls.
 @export var page_screen_margin: float = 12.0
 ## button scene used for tabs, choices and on / off rows (the look styles it).
@@ -40,6 +45,8 @@ signal setting_changed(key: String, value: Variant)
 
 ## room at the left of a page, for a font that draws a little past its label's edge.
 const FONT_ROOM := 4
+## about how much of a narrow panel's width its sides take (plate, margins, lean room).
+const PAGE_SIDES := 64.0
 
 ## setting key -> the control showing it.
 var _controls := {}
@@ -47,6 +54,11 @@ var _controls := {}
 var _panel_width := -1.0
 ## true on a screen narrower than the panel (portrait): see [method _fit_width].
 var _narrow := false
+## the text scale in use, picked each rebuild (see [method _pick_text_scale]).
+var _scale := 1.0
+## the title's size before scaling, and what it got scaled to.
+var _title_base := 0
+var _title_set := -1
 var _page_names: PackedStringArray = []
 
 ## pages added with [method define_page], in the order they were defined.
@@ -108,10 +120,57 @@ func _fit_width() -> void:
 	if _panel_width < 0.0:
 		_panel_width = panel.custom_minimum_size.x
 	var room := root_control.size.x - page_screen_margin * 2.0
+	var was := _narrow
 	_narrow = _panel_width > room
 	panel.custom_minimum_size.x = room if _narrow else _panel_width
+	# the text size changes with it
+	if was != _narrow and tall_text_scale != 1.0 and is_open():
+		rebuild()
 	_lay_out_tabs.call_deferred()
 	_fit_pages.call_deferred()
+
+## the text scale in use, see [method _pick_text_scale].
+func _text_scale() -> float:
+	return _scale
+
+## [member tall_text_scale] on a narrow screen, 1 on a wide one. a whole step smaller for each step
+## where a choice wouldn't fit across the page or two tabs across the panel (a wide font), down to 1.
+func _pick_text_scale(t: OmniDialogTheme) -> float:
+	var scale := tall_text_scale if _narrow else 1.0
+	if t == null or scale <= 1.0:
+		return 1.0
+	var f: Font = t.option_font if t.option_font != null else ThemeDB.fallback_font
+	var choices: Array = ["Off", "On"]
+	for page in _page_names:
+		for def in OmniSettings.get_definitions(page):
+			for choice in def.get("choices", []):
+				choices.append("‹  %s  ›" % choice[0])
+	# the panel's own sides (plate, margins) and the page's lean room
+	var room := panel.custom_minimum_size.x - PAGE_SIDES - t.option_text_padding.x * 2.0
+	var fits := func(texts: Array, width: float, size: int) -> bool:
+		return texts.all(func(text): return f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x <= width)
+	while scale > 1.0:
+		var size := roundi(t.option_max_font_size * scale)
+		# a tab is its name plus 56 (see rebuild), in the room _lay_out_tabs gives the tab rows
+		if fits.call(choices, room, size) and fits.call(Array(_page_names), (panel.custom_minimum_size.x - 48.0) * 0.5 - 56.0 - 8.0, size):
+			break
+		scale = maxf(1.0, scale - 1.0)
+	return scale
+
+## true when rows put their name above their control (bigger text on a narrow screen).
+func _stacked() -> bool:
+	return _narrow and _scale > 1.0
+
+## the title times [method _text_scale], on top of the size it was given (by the look or a stylizer).
+func _scale_title() -> void:
+	if title_label == null:
+		return
+	var now := title_label.get_theme_font_size(&"font_size")
+	# a size this set before isn't the one it was given
+	if now != _title_set:
+		_title_base = now
+	_title_set = roundi(_title_base * _scale)
+	title_label.add_theme_font_size_override(&"font_size", _title_set)
 
 ## one row of tabs on a wide screen, as few rows as fit across the panel on a narrow one, stretched
 ## all the way across either way.
@@ -143,10 +202,11 @@ func rebuild() -> void:
 			_page_names.append(p["page"])
 	_page_names = OmniSettings.sort_pages(_page_names)
 	var t := get_dialog_theme()
+	_scale = _pick_text_scale(t)
 	for page in _page_names:
 		var tab := _make_button(page, t)
 		# as wide as its name needs, so long names like "Accessibility" don't wrap
-		tab.custom_minimum_size.x = maxf(120.0, t.option_width(page)) if t != null else 120.0
+		tab.custom_minimum_size.x = maxf(120.0, t.option_width(page, 0.0) * _text_scale() + 56.0) if t != null else 120.0
 		tabs.add_child(tab)
 		# a page with more rows than fit on screen scrolls (see _fit_pages)
 		var scroll := ScrollContainer.new()
@@ -179,13 +239,18 @@ func rebuild() -> void:
 	_lay_out_tabs()
 	tabs.current_tab = clampi(keep_tab, 0, maxi(0, _page_names.size() - 1))
 	if t != null:
-		t.style_option(back_button)
-		t.style_option(reset_button)
+		for b in [back_button, reset_button]:
+			t.style_option(b)
+			_scale_option(b, t)
 		# one font size per group, like a popup's buttons.
 		var tab_buttons: Array[Control] = []
 		tab_buttons.assign(tabs.get_tabs())
-		t.fit_option_group(tab_buttons)
-		t.fit_option_group([reset_button, back_button] as Array[Control])
+		t.fit_option_group(tab_buttons, _text_scale())
+		t.fit_option_group([reset_button, back_button] as Array[Control], _text_scale())
+	if _text_scale() != 1.0:
+		_scale_labels(pages)
+	# after any stylizer has set the title's size for the look
+	_scale_title.call_deferred()
 	_update_reset()
 	_fit_pages.call_deferred()
 
@@ -269,8 +334,9 @@ func _on_reset_pressed() -> void:
 #region Rows
 
 func _make_row(def: Dictionary, t: OmniDialogTheme) -> Control:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 16)
+	# stacked: the name above, the control across the whole page under it
+	var row: BoxContainer = VBoxContainer.new() if _stacked() else HBoxContainer.new()
+	row.add_theme_constant_override("separation", 4 if _stacked() else 16)
 	var label := Label.new()
 	label.text = def["label"]
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -289,6 +355,10 @@ func _make_row(def: Dictionary, t: OmniDialogTheme) -> Control:
 		_:
 			control = _make_stepper(key, def.get("choices", []), t)
 			row.add_child(control)
+	if _stacked():
+		var holder := row.get_child(row.get_child_count() - 1) as Control
+		holder.custom_minimum_size.x = 0.0
+		holder.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_controls[key] = control
 	row.set_meta(&"_omni_setting_row", true)
 	# godot's slider doesn't show focus, so the focused row's label lights up instead.
@@ -296,7 +366,7 @@ func _make_row(def: Dictionary, t: OmniDialogTheme) -> Control:
 	control.focus_exited.connect(func(): label.modulate = Color.WHITE)
 	return row
 
-func _make_slider(def: Dictionary, row: HBoxContainer) -> HSlider:
+func _make_slider(def: Dictionary, row: BoxContainer) -> HSlider:
 	var key: String = def["key"]
 	var lo: float = def.get("min", 0.0)
 	var hi: float = def.get("max", 1.0)
@@ -312,7 +382,7 @@ func _make_slider(def: Dictionary, row: HBoxContainer) -> HSlider:
 	slider.focus_mode = Control.FOCUS_ALL
 	slider.value = inverse_lerp(lo, hi, float(OmniSettings.get_value(key, def["default"]))) * 100.0
 	var shown := Label.new()
-	shown.custom_minimum_size.x = 48.0
+	shown.custom_minimum_size.x = 48.0 * _text_scale()
 	shown.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	# a "format" callable shows the value your way (like "x1.5"), otherwise it's a percent of the range.
 	var format: Callable = def.get("format", Callable())
@@ -372,7 +442,25 @@ func _make_button(text: String, t: OmniDialogTheme) -> OmniButton:
 	b.size_flags_horizontal = Control.SIZE_SHRINK_END
 	if t != null:
 		t.style_option(b)
+		_scale_option(b, t)
 	return b
+
+## the look's option text sizes and height on [param b], times [method _text_scale].
+func _scale_option(b: OmniButton, t: OmniDialogTheme) -> void:
+	var scale := _text_scale()
+	if scale == 1.0:
+		return
+	b.max_font_size = roundi(t.option_max_font_size * scale)
+	b.min_font_size = roundi(mini(t.option_min_font_size, t.option_max_font_size) * scale)
+	b.custom_minimum_size.y = roundf(t.option_height * scale)
+
+## every label on the pages (the rows' and any custom page's) times [method _text_scale]. the pages
+## are made fresh each rebuild, so this only ever scales them once.
+func _scale_labels(node: Node) -> void:
+	for c in node.get_children():
+		if c is Label:
+			c.add_theme_font_size_override(&"font_size", roundi(c.get_theme_font_size(&"font_size") * _text_scale()))
+		_scale_labels(c)
 
 #endregion
 
@@ -428,8 +516,12 @@ func _on_dialog_theme(t: OmniDialogTheme) -> void:
 	for b in [back_button, reset_button]:
 		if b != null:
 			t.style_option(b)
+			_scale_option(b, t)
 	for c in tabs.get_tabs() if tabs != null else []:
 		t.style_option(c)
+		_scale_option(c, t)
 	for c: Control in _controls.values():
 		if is_instance_valid(c) and c is OmniButton:
 			t.style_option(c)
+			_scale_option(c, t)
+	_scale_title.call_deferred()
