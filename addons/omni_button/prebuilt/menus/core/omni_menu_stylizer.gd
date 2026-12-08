@@ -52,10 +52,10 @@ extends Node
 @export var when_tall := TallLayout.SAME
 ## BOTTOM only: how much of the screen's height the menu takes, from the bottom up.
 @export_range(0.2, 1.0, 0.01) var tall_share := 0.5
-## the title, the item text and the items' height times this on a tall screen ([member when_tall] not SAME,
-## and a popup only with [member tall_popup_too]),
-## so a phone held upright gets bigger text to tap. keep it a whole number for a pixel font, or its
-## pixels come out uneven sizes.
+## the item text and the items' height times this on a tall screen (a popup only with
+## [member tall_popup_too]), so a phone held upright gets bigger text to tap. the title too, when it
+## still fits across the screen. works with any [member when_tall], SAME keeps the layout. keep it a
+## whole number for a pixel font, or its pixels come out uneven sizes.
 @export_range(1.0, 3.0, 0.25) var tall_text_scale := 1.0
 ## the items' height times this on a tall screen, when it should differ from the text's
 ## ([member tall_text_scale]), like shorter rows so a long list still fits. 0 follows the text.
@@ -100,8 +100,8 @@ var _size := 38
 var _tween: Tween
 ## the [enum TallLayout] in use right now: [member when_tall] on a tall screen, otherwise SAME.
 var _tall := TallLayout.SAME
-## bigger text right now ([member tall_text_scale]): a tall screen, [member when_tall] set, and not a
-## popup unless [member tall_popup_too].
+## bigger text right now ([member tall_text_scale]): a tall screen, and not a popup unless
+## [member tall_popup_too].
 var _scaled := false
 ## the menu's a popup in the middle right now.
 var _in_popup := false
@@ -168,8 +168,9 @@ func _apply_look_now() -> void:
 	var popup := layout == OmniDialogTheme.PauseLayout.POPUP
 	_in_popup = popup
 	_was_tall = _is_tall()
-	_scaled = when_tall != TallLayout.SAME and not Engine.is_editor_hint() and _is_tall() and (tall_popup_too or not popup)
-	_tall = when_tall if _scaled and not popup else TallLayout.SAME
+	var tall := not Engine.is_editor_hint() and _is_tall()
+	_tall = when_tall if tall and not popup else TallLayout.SAME
+	_scaled = tall and tall_text_scale != 1.0 and (tall_popup_too or not popup)
 	if _scaled:
 		_size = roundi(_size * tall_text_scale)
 	var stacked := _tall != TallLayout.SAME
@@ -191,7 +192,7 @@ func _apply_look_now() -> void:
 		_use(_overlay.get("content"), &"theme_override_constants/margin_right", room > 0.0 and centered, margin)
 	if title_label != null:
 		title_label.add_theme_font_override("font", _font)
-		title_label.add_theme_font_size_override("font_size", roundi(title_size * tall_text_scale) if _scaled else title_size)
+		title_label.add_theme_font_size_override("font_size", _title_px())
 		title_label.add_theme_color_override("font_color", t.menu_text_color)
 		title_label.add_theme_color_override("font_shadow_color", Color(t.accent_color, 0.9))
 		title_label.add_theme_constant_override("shadow_offset_x", 5)
@@ -257,7 +258,7 @@ func _keep_on_plate() -> void:
 		_fit_items()
 
 func _on_screen_resized() -> void:
-	if _overlay != null and when_tall != TallLayout.SAME and _is_tall() != _was_tall:
+	if _overlay != null and (when_tall != TallLayout.SAME or tall_text_scale != 1.0) and _is_tall() != _was_tall:
 		apply_look()
 	_keep_on_plate()
 
@@ -279,13 +280,21 @@ func _at_bottom(on: bool) -> void:
 ## how big each item is: [member item_size_px], taller with bigger text on a tall screen, and as wide
 ## as the screen leaves there unless it's a popup.
 func _item_px() -> Vector2:
-	if not _scaled:
-		return item_size_px
-	var scale := tall_item_scale if tall_item_scale > 0.0 else tall_text_scale
+	var scale := 1.0
+	if _scaled:
+		scale = tall_item_scale if tall_item_scale > 0.0 else tall_text_scale
 	var height := roundf(item_size_px.y * scale)
 	if _tall == TallLayout.SAME:
 		return Vector2(item_size_px.x, height)
 	return Vector2(maxf(_room_across(), item_size_px.x), height)
+
+## [member title_size], times [member tall_text_scale] with bigger text when the title still fits
+## across the screen that big.
+func _title_px() -> int:
+	if not _scaled or _font == null:
+		return title_size
+	var big := roundi(title_size * tall_text_scale)
+	return big if _font.get_string_size(title_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x <= _room_across() else title_size
 
 ## how wide an item can be and still fit across the screen.
 func _room_across() -> float:

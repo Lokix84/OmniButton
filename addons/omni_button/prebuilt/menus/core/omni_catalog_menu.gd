@@ -68,6 +68,11 @@ signal sub_tab_changed(tab: StringName)
 @export var stack_when_tall := true
 ## stacked, the list's share of the height (the details get the rest).
 @export_range(0.1, 0.9, 0.05) var stacked_list_share := 0.35
+## on a tall screen (a phone held upright), the tabs, the details, the actions and the footer
+## buttons times this, for bigger text there. the list's items and the title go with the
+## [OmniMenuStylizer]'s own tall_text_scale. keep it a whole number for a pixel font, or its pixels
+## come out uneven sizes.
+@export_range(1.0, 3.0, 0.25) var tall_text_scale := 1.0
 ## puts the tab rows on top of the details, in place of across the whole screen: for tabs that are
 ## pages of the picked item (a character's weapon and armor, say).
 @export var tabs_over_details := false
@@ -102,6 +107,10 @@ var _selected := &""
 var _quiet := false
 ## the list plate's size from the scene, for going back to side by side.
 var _list_min := Vector2.ZERO
+## the text scale the buttons and labels were last given (see [method _text_scale]).
+var _scaled_by := 1.0
+
+const _RICH_SIZES: Array[StringName] = [&"normal_font_size", &"bold_font_size", &"italics_font_size", &"bold_italics_font_size", &"mono_font_size"]
 
 func _ready() -> void:
 	super()
@@ -150,6 +159,33 @@ func _fit_shape() -> void:
 		plate.size_flags_horizontal = Control.SIZE_EXPAND_FILL if tall or plate == details else Control.SIZE_FILL
 	list.size_flags_stretch_ratio = stacked_list_share if tall else 1.0
 	details.size_flags_stretch_ratio = 1.0 - stacked_list_share if tall else 1.0
+	if _text_scale() != _scaled_by:
+		_rescale()
+
+## [member tall_text_scale] on a tall screen, 1 on a wide one.
+func _text_scale() -> float:
+	if root_control == null or Engine.is_editor_hint():
+		return 1.0
+	return tall_text_scale if root_control.size.y > root_control.size.x else 1.0
+
+## styles the buttons and labels again at the text scale the screen calls for now.
+func _rescale() -> void:
+	_scaled_by = _text_scale()
+	var t := get_dialog_theme()
+	if t == null:
+		return
+	_on_dialog_theme(t)
+	for bar: OmniTabBar in [tabs, sub_tabs]:
+		if bar != null:
+			for b in bar.get_tabs():
+				b.custom_minimum_size.x = _tab_width(b.text, t)
+			_fit_group(bar.get_tabs())
+	if actions_box != null:
+		for b in actions_box.get_children():
+			if b is OmniButton:
+				b.custom_minimum_size.x = maxf(160.0, _longest_word_width(b.text, t))
+		_fit_group(actions_box.get_children())
+	_lay_out_tabs.call_deferred()
 
 ## moves the tab row to the top of the details' column ([member tabs_over_details]).
 func _move_tabs_to_details() -> void:
@@ -387,6 +423,7 @@ func show_details(details: Dictionary) -> void:
 				details_stats.add_child(name_label)
 				details_stats.add_child(value_label)
 		details_stats.visible = details_stats.get_child_count() > 0
+	_scale_texts()
 	if details_box != null:
 		for c in details_box.get_children():
 			if c.has_meta(&"_catalog_content"):
@@ -527,14 +564,14 @@ func _longest_word_width(text: String, t: OmniDialogTheme) -> float:
 		return 0.0
 	var widest := 0.0
 	for word in text.split(" ", false):
-		widest = maxf(widest, t.option_width(word))
+		widest = maxf(widest, t.option_width(word, 0.0) * _text_scale() + 56.0)
 	return widest
 
 ## wide enough for [param text] at the look's button text size, 150 at least.
 func _tab_width(text: String, t: OmniDialogTheme) -> float:
 	if t == null:
 		return maxf(150.0, ThemeDB.fallback_font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x + 56.0)
-	return maxf(150.0, t.option_width(text))
+	return maxf(150.0, t.option_width(text, 0.0) * _text_scale() + 56.0)
 
 func _on_item_pressed(item: StringName) -> void:
 	if not is_top():
@@ -641,7 +678,56 @@ func _make_button(text: String, t: OmniDialogTheme) -> OmniButton:
 	b.text = text
 	if t != null:
 		t.style_option(b)
+		_scale_option(b, t)
 	return b
+
+## the look's option text sizes and height on [param b], times [method _text_scale].
+func _scale_option(b: OmniButton, t: OmniDialogTheme) -> void:
+	var scale := _text_scale()
+	if scale == 1.0:
+		return
+	b.max_font_size = roundi(t.option_max_font_size * scale)
+	b.min_font_size = roundi(mini(t.option_min_font_size, t.option_max_font_size) * scale)
+	b.custom_minimum_size.y = roundf(t.option_height * scale)
+
+## every label and rich text on the screen times [method _text_scale] (not the buttons, the look
+## styles those, or the title, the stylizer sizes it). [param recapture]: the look changed, so the
+## sizes they're scaled from get read again.
+func _scale_texts(recapture := false) -> void:
+	if root_control != null and not Engine.is_editor_hint():
+		_scale_texts_in(root_control, _text_scale(), recapture)
+
+func _scale_texts_in(node: Node, scale: float, recapture: bool) -> void:
+	for c in node.get_children():
+		if c is OmniButton or c == title_label:
+			continue
+		if c is Label:
+			_scale_size(c, &"font_size", scale, recapture)
+		elif c is RichTextLabel:
+			for size_name in _RICH_SIZES:
+				_scale_size(c, size_name, scale, recapture)
+		_scale_texts_in(c, scale, recapture)
+
+## [param c]'s [param size_name] font size times [param scale], over the size it had before any
+## scaling (kept in a meta, with whether it was an override, to put it back at 1).
+static func _scale_size(c: Control, size_name: StringName, scale: float, recapture: bool) -> void:
+	var key := StringName("_omni_base_" + size_name)
+	if recapture and c.has_meta(key):
+		_put_back(c, size_name, c.get_meta(key))
+		c.remove_meta(key)
+	if not c.has_meta(key):
+		c.set_meta(key, [c.get_theme_font_size(size_name), c.has_theme_font_size_override(size_name)])
+	var base: Array = c.get_meta(key)
+	if scale == 1.0:
+		_put_back(c, size_name, base)
+	else:
+		c.add_theme_font_size_override(size_name, roundi(base[0] * scale))
+
+static func _put_back(c: Control, size_name: StringName, base: Array) -> void:
+	if base[1]:
+		c.add_theme_font_size_override(size_name, base[0])
+	else:
+		c.remove_theme_font_size_override(size_name)
 
 ## one font size per group of buttons, like a popup's.
 func _fit_group(nodes: Array) -> void:
@@ -653,7 +739,7 @@ func _fit_group(nodes: Array) -> void:
 		if n is Control and not n.is_queued_for_deletion():
 			group.append(n)
 	if not group.is_empty():
-		t.fit_option_group(group)
+		t.fit_option_group(group, _text_scale())
 
 func _apply_title() -> void:
 	if title_label != null:
@@ -679,3 +765,5 @@ func _on_dialog_theme(t: OmniDialogTheme) -> void:
 	for b in buttons:
 		if b is OmniButton:
 			t.style_option(b)
+			_scale_option(b, t)
+	_scale_texts(true)

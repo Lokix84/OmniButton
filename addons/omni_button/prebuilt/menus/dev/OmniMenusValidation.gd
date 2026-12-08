@@ -80,6 +80,8 @@ func _check_when_tall() -> void:
 	bottom.tall_share = 0.6
 	bottom.tall_text_scale = 2.0
 	bottom.tall_item_scale = 1.25
+	# small enough to still fit across the screen at twice the size
+	bottom.title_size = 32
 	_screen(Vector2i(360, 640))
 	root.add_child(pause)
 	await process_frame
@@ -90,6 +92,11 @@ func _check_when_tall() -> void:
 	_check(big.fixed_font_size == bottom.item_size * 2, "when_tall: tall_text_scale makes the text bigger (%d)" % big.fixed_font_size)
 	var title_px: int = bottom.title_label.get_theme_font_size(&"font_size")
 	_check(title_px == bottom.title_size * 2, "when_tall: and the title (%d)" % title_px)
+	bottom.title_size = 200
+	bottom.apply_look()
+	_check(bottom.title_label.get_theme_font_size(&"font_size") == 200, "when_tall: a title too wide for the screen that big keeps its size")
+	bottom.title_size = 32
+	bottom.apply_look()
 	_check(big.custom_minimum_size.y == roundf(bottom.item_size_px.y * 1.25), "when_tall: tall_item_scale sets the items' height apart from the text (%s)" % big.custom_minimum_size)
 	# a popup layout keeps its text unless tall_popup_too
 	var tall_look := pause.get_dialog_theme()
