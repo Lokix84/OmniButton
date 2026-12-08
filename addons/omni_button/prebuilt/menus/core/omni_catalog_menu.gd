@@ -76,6 +76,9 @@ signal sub_tab_changed(tab: StringName)
 ## puts the tab rows on top of the details, in place of across the whole screen: for tabs that are
 ## pages of the picked item (a character's weapon and armor, say).
 @export var tabs_over_details := false
+## a tab row that would wrap onto more rows than this stays one row you scroll sideways in place of
+## (only where the tabs sit in a scroll area, like the stylized scene). 0 for no limit.
+@export_range(0, 10) var max_tab_rows := 3
 ## button scene for the tabs, list items and actions (the look styles it).
 @export var option_button_scene: PackedScene = preload("res://addons/omni_button/prebuilt/dialog/parts/omni_option_button.tscn")
 
@@ -481,13 +484,29 @@ func set_footer_buttons(list: Array) -> void:
 		var text := str(d.get("text", d.get("id", "")))
 		var id := StringName(str(d.get("id", text.to_snake_case())))
 		var b := _make_button(text, t)
-		b.custom_minimum_size = Vector2(maxf(160.0, _tab_width(text, t)), back_button.custom_minimum_size.y)
-		b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		b.custom_minimum_size.y = back_button.custom_minimum_size.y
 		b.disabled = bool(d.get("disabled", false))
 		b.set_meta(&"_catalog_footer", true)
 		b.pressed.connect(func(): if is_top(): footer_pressed.emit(id))
 		footer.add_child(b)
 		footer.move_child(b, back_button.get_index())
+	_fit_footer()
+
+## the footer buttons' widths. on a tall screen they share the row and a long one wraps onto two
+## lines, or at [member tall_text_scale] they'd push the screen wider than a phone.
+func _fit_footer() -> void:
+	if back_button == null or Engine.is_editor_hint():
+		return
+	var t := get_dialog_theme()
+	var tall := _text_scale() != 1.0
+	var extras := back_button.get_parent().get_children().filter(func(c): return c is OmniButton and c.has_meta(&"_catalog_footer") and not c.is_queued_for_deletion())
+	for b: OmniButton in extras:
+		b.custom_minimum_size.x = _longest_word_width(b.text, t) if tall else maxf(160.0, _tab_width(b.text, t))
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL if tall else Control.SIZE_SHRINK_BEGIN
+		if tall:
+			b.label_autowrap = TextServer.AUTOWRAP_WORD_SMART
+	if tall and not extras.is_empty():
+		_fit_group(back_button.get_parent().get_children())
 
 ## the list buttons, for [OmniMenuStylizer].
 func get_stylized_items() -> Array[OmniButton]:
@@ -600,7 +619,12 @@ func _lay_out_tabs() -> void:
 		if row != null and row.visible:
 			# the rows always fit, so nothing scrolls: no clipping, or a leaning tab's corner gets cut off
 			row.clip_contents = false
-			bar.lay_out_rows((row.get_parent() as Control).size.x, true)
+			var rows := bar.lay_out_rows((row.get_parent() as Control).size.x, true)
+			if max_tab_rows > 0 and rows > max_tab_rows and row is ScrollContainer:
+				# too many rows push the screen taller than it is, so one row that scrolls
+				bar.lay_out_rows(0.0)
+				row.clip_contents = true
+				_show_current_tab(bar)
 
 ## the tab row [param bar], or the scroll area around it when there are more tabs than fit (the
 ## stylized scene).
@@ -767,3 +791,4 @@ func _on_dialog_theme(t: OmniDialogTheme) -> void:
 			t.style_option(b)
 			_scale_option(b, t)
 	_scale_texts(true)
+	_fit_footer()
