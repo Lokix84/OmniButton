@@ -255,7 +255,7 @@ Each problem says which entry and line it's on, for example `gate, line 4`.
 
    Plus the window's own settings:
    - **Popup:** title, message, buttons, typing the message.
-   - **Toast:** duration, how many show at once, click to dismiss.
+   - **Toast:** duration, how many show at once, click to dismiss, and `tall_text_scale` for bigger text on a phone held upright (the look's body text size times it; the toast widens as far as the screen goes and grows taller when its text wraps).
    - **Dialogue box and narration:** text speed, auto-advance, typing sound.
 
 2. **A look** (`../style/looks/*.tres`, an `OmniDialogTheme`). Colors, fonts, panel and button styles for every window at once. A look is a **palette** (background, surface, border, accent, text, muted and a few more colors), a **shape** (corner radius, border width, slant, shadow, padding) and a **font**; it builds every button state, panel, toast, slider and text style from those. Drop a shape from `../style/pieces/` into one of its **Pieces** slots to change just that part.

@@ -21,6 +21,11 @@ class_name OmniToast
 @export var dismiss_on_click: bool = true
 ## the scene each toast gets made from ([code]parts/omni_toast_item.tscn[/code]). edit it, or point this at your own, to restyle or resize toasts.
 @export var item_scene: PackedScene = preload("res://addons/omni_button/prebuilt/dialog/parts/omni_toast_item.tscn")
+## on a tall screen (a phone held upright), each toast's text times this, for bigger text there: the
+## look's body text size times this (the toast's own size times this when the look doesn't set one).
+## the toast gets that much wider too, as far as the screen goes, and taller when its text wraps.
+## keep it a whole number for a pixel font, or its pixels come out uneven sizes.
+@export_range(1.0, 3.0, 0.25) var tall_text_scale: float = 1.0
 
 ## the [VBoxContainer] toasts get added to.
 @onready var toast_list: VBoxContainer = %Toasts
@@ -36,6 +41,7 @@ func show_toast(text: String, duration: float = -1.0) -> void:
 	var t := get_dialog_theme()
 	if t != null:
 		t.style_text(item)
+	_scale_item(item, t)
 	toast_list.add_child(item)
 	if dismiss_on_click and item.has_signal("pressed"):
 		item.connect("pressed", _on_item_pressed.bind(item))
@@ -66,6 +72,27 @@ func count() -> int:
 func clear() -> void:
 	for item in _items.duplicate():
 		_remove(item, false)
+
+## space kept free at each side of a toast made wider by [member tall_text_scale].
+const TALL_MARGIN := 24.0
+
+## [param item]'s text and size times [member tall_text_scale] on a tall screen: as wide as the
+## screen leaves, and tall enough for its text once it wraps.
+func _scale_item(item: Control, t: OmniDialogTheme) -> void:
+	var room := get_room()
+	if tall_text_scale == 1.0 or room.y <= room.x or not item is OmniButton:
+		return
+	var b := item as OmniButton
+	if t != null and t.body_font_size > 0:
+		b.max_font_size = roundi(t.body_font_size * tall_text_scale)
+		b.min_font_size = mini(b.min_font_size, b.max_font_size)
+	else:
+		b.min_font_size = roundi(b.min_font_size * tall_text_scale)
+		b.max_font_size = roundi(b.max_font_size * tall_text_scale)
+	b.custom_minimum_size.x = maxf(b.custom_minimum_size.x, minf(b.custom_minimum_size.x * tall_text_scale, room.x - TALL_MARGIN * 2.0))
+	var font: Font = b.label_font if b.label_font != null else b.get_theme_default_font()
+	var text := font.get_multiline_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, b.custom_minimum_size.x - b.label_padding.x * 2.0, b.max_font_size)
+	b.custom_minimum_size.y = maxf(b.custom_minimum_size.y * tall_text_scale, ceilf(text.y + b.label_padding.y * 2.0))
 
 func _on_dialog_theme(t: OmniDialogTheme) -> void:
 	for item in _items:
