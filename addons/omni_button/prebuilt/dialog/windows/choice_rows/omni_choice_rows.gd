@@ -35,6 +35,10 @@ signal _answered(picks: Array)
 @export var name_width: float = 150.0
 ## once a row has a pick, its other choices fade to this.
 @export_range(0.0, 1.0, 0.05) var unpicked_alpha: float = 0.6
+## on a tall screen (a phone held upright), the text times this, for bigger text there: the title,
+## the names, the choices and Confirm, with the pictures and the name's width growing to match. keep
+## it a whole number for a pixel font, or its pixels come out uneven sizes.
+@export_range(1.0, 3.0, 0.25) var tall_text_scale: float = 1.0
 
 ## [{"buttons", "picked"}] for the rows showing.
 var _rows: Array = []
@@ -101,6 +105,7 @@ func _build(rows: Array) -> void:
 	_rows.clear()
 	var room := get_room()
 	var tall := room.y > room.x
+	var scale := _text_scale()
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 14)
 	content.add_child(column)
@@ -126,11 +131,12 @@ func _build(rows: Array) -> void:
 	footer.alignment = BoxContainer.ALIGNMENT_END
 	column.add_child(footer)
 	_confirm = _make_button(confirm_text, t)
-	_confirm.custom_minimum_size.x = 200
+	_confirm.custom_minimum_size.x = 200 * scale
 	_confirm.pressed.connect(confirm)
 	footer.add_child(_confirm)
 	_refresh()
 	apply_dialog_theme()
+	_scale_labels()
 	# the whole width (less the edges) so the choices have room to spread out. a slanted panel draws
 	# past its box by half its lean at the most it could be tall, so that much less
 	var box := panel.get_theme_stylebox(&"panel") as StyleBoxFlat
@@ -154,14 +160,14 @@ func _make_row(row: Dictionary, t: OmniDialogTheme, tall: bool) -> Control:
 	if image is Texture2D:
 		var face := TextureRect.new()
 		face.texture = image
-		face.custom_minimum_size = Vector2(image_size, image_size)
+		face.custom_minimum_size = Vector2(image_size, image_size) * _text_scale()
 		face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		head.add_child(face)
 	var who := Label.new()
 	who.text = str(row.get("text", ""))
 	who.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	who.custom_minimum_size.x = name_width
+	who.custom_minimum_size.x = name_width * _text_scale()
 	who.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	head.add_child(who)
 	var data := {"buttons": [], "picked": -1}
@@ -189,7 +195,44 @@ func _make_button(text: String, t: OmniDialogTheme) -> OmniButton:
 	b.text = text
 	if t != null:
 		t.style_option(b)
+		_scale_option(b, t)
 	return b
+
+
+## [member tall_text_scale] on a tall screen, 1 on a wide one.
+func _text_scale() -> float:
+	var room := get_room()
+	return tall_text_scale if room.y > room.x else 1.0
+
+
+## the look's option text sizes and height on [param b], times [method _text_scale].
+func _scale_option(b: OmniButton, t: OmniDialogTheme) -> void:
+	var scale := _text_scale()
+	if scale == 1.0:
+		return
+	b.max_font_size = roundi(t.option_max_font_size * scale)
+	b.min_font_size = roundi(mini(t.option_min_font_size, t.option_max_font_size) * scale)
+	b.custom_minimum_size.y = roundf(t.option_height * scale)
+
+
+## whether [param node] is part of an OmniButton (its own text, which the look sizes).
+func _in_button(node: Node) -> bool:
+	while node != null and node != content:
+		if node is OmniButton:
+			return true
+		node = node.get_parent()
+	return false
+
+
+## the title and the names times [method _text_scale], over the size the look gives them.
+func _scale_labels() -> void:
+	var scale := _text_scale()
+	for label in content.find_children("*", "Label", true, false):
+		if _in_button(label):
+			continue
+		label.remove_theme_font_size_override(&"font_size")
+		if scale != 1.0:
+			label.add_theme_font_size_override(&"font_size", roundi(label.get_theme_font_size(&"font_size") * scale))
 
 
 ## one text size for every choice and taller ones where the text needs it, then the rows get as much
@@ -200,13 +243,13 @@ func _fit_height() -> void:
 	var t := get_dialog_theme()
 	if t != null:
 		var choices := _all_buttons()
-		await t.fit_option_group(choices)
+		await t.fit_option_group(choices, _text_scale())
 		if scroll != _scroll or not is_instance_valid(scroll):
 			return
 		# slanted choices stick out further the taller they are, so the side room goes in once they've
 		# grown, then they fit again, a little narrower
 		t.leave_lean_room(list, _tallest(choices))
-		await t.fit_option_group(choices)
+		await t.fit_option_group(choices, _text_scale())
 		if scroll != _scroll or not is_instance_valid(scroll):
 			return
 		t.leave_lean_room(list, _tallest(choices))
@@ -249,6 +292,9 @@ func _refresh() -> void:
 func _on_dialog_theme(t: OmniDialogTheme) -> void:
 	for b in _all_buttons():
 		t.style_option(b)
+		_scale_option(b, t)
 	if _confirm != null:
 		t.style_option(_confirm)
+		_scale_option(_confirm, t)
+	_scale_labels()
 	_refresh()
