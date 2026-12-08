@@ -508,8 +508,10 @@ func _sharpen_list(drop: OptionButton) -> void:
 	if is_equal_approx(k, 1.0) or k <= 0.0:
 		return
 	list.content_scale_factor = 1.0
-	list.add_theme_font_size_override("font_size", maxi(1, roundi(font_size * k)))
-	list.add_theme_constant_override("v_separation", roundi(font_size * 0.6 * k))
+	# the drop-down's own size, which a screen with bigger text may have scaled past the look's
+	var size := drop.get_theme_font_size(&"font_size")
+	list.add_theme_font_size_override("font_size", maxi(1, roundi(size * k)))
+	list.add_theme_constant_override("v_separation", roundi(size * 0.6 * k))
 	list.add_theme_constant_override("item_start_padding", roundi(10 * k))
 	list.add_theme_constant_override("h_separation", roundi(list.get_theme_constant("h_separation") * k))
 	for name in ["panel", "hover"]:
