@@ -42,7 +42,7 @@ func _ready() -> void:
 
 Drop `omni_pause_menu.tscn` into your level (or player) scene. That's all: during play, Esc or the controller's Start button opens it and pauses the game (`get_tree().paused`). Esc / Start again, cancel or **Resume** closes it and unpauses.
 
-- **Only when nothing else is open.** It won't open over a dialog window, a popup or another menu, or when the game is already paused.
+- **Only when nothing else is open.** It won't open over a dialog window, a popup or another menu, or when the game is already paused. The exception is a window with `allows_pause_menu` on (an `OmniOverlay` setting): the pause menu opens over it, for a window that holds up play for a while, like a level-up pick. The pause action passes through that window to the menu, and closing the menu leaves the game paused under the window. `can_pause()` tells you whether the menu may open right now.
 - **Quit to title** asks first (`confirm_quit`, `quit_question`), then changes to **Title Scene** if you set one, and emits `quit_to_title`.
 - **Quit game** is there but hidden (`show_quit_game`).
 - **Room for your own panel.** `side_room` keeps a share of the screen's width free at the right, for something the game shows next to the buttons (a squad's gear, a map), and `bottom_room` a share of the height at the bottom (the same panel under the buttons on a tall screen). A look whose pause menu is a popup centers it in what's left. Set it before the menu opens; add your panel under the menu's `Root`.

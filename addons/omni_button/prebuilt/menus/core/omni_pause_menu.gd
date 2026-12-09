@@ -6,7 +6,7 @@ extends OmniMenu
 ## drop [code]omni_pause_menu.tscn[/code] into your level (or player) scene. during play the pause
 ## action opens it and pauses the game, and pressing it again, cancel or Resume closes it and
 ## unpauses. it only opens if nothing else is open on screen (a dialog, another menu) and the game
-## isn't already paused. Quit to title asks first, then changes to [member title_scene] or sends
+## isn't already paused, or over a window that lets it ([member OmniOverlay.allows_pause_menu]). Quit to title asks first, then changes to [member title_scene] or sends
 ## [signal quit_to_title].
 
 ## the menu closed and the game's running again.
@@ -72,9 +72,17 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			resume()
 		return
-	if open_on_pause and OmniOverlay.get_top() == null and not get_tree().paused:
+	if open_on_pause and can_pause():
 		get_viewport().set_input_as_handled()
 		pause()
+
+## true when the menu may open now: nothing's open and the game's running, or the window on top
+## lets it open over it ([member OmniOverlay.allows_pause_menu]).
+func can_pause() -> bool:
+	var top := OmniOverlay.get_top()
+	if top == null:
+		return not get_tree().paused
+	return top != self and top.allows_pause_menu
 
 func _is_pause_input(event: InputEvent) -> bool:
 	if event is InputEventJoypadButton and event.pressed and not event.is_echo() and event.button_index == pause_button:

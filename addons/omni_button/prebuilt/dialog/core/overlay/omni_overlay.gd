@@ -30,6 +30,11 @@ enum OverlayAnimation {NONE, FADE, SCALE, SLIDE_UP, SLIDE_DOWN}
 @export var modal: bool = true
 ## pauses the game (SceneTree.paused) while it's open. the overlay itself keeps running.
 @export var pause_tree: bool = false
+## the pause menu ([OmniPauseMenu]) can still open over it, for a window that holds up play for a
+## while (a level up pick, say) so the player can get to options or quit without finishing it first.
+## closing the pause menu leaves the game paused under this one. the pause action goes past it to
+## the pause menu, unless cancelling does something here.
+@export var allows_pause_menu: bool = false
 ## scales the window to the game's resolution so it takes up the same amount of screen at any size
 ## (320x180, 640x360, 1920x1080...). the window is laid out for
 ## [b]Project Settings > omni_button/dialog/reference_size[/b] and scaled from there. turn it off to
@@ -443,6 +448,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not is_top():
 		return
 	if cancel_action != &"" and InputMap.has_action(cancel_action) and event.is_action_pressed(cancel_action):
+		# nothing to back out of here: let it through to open the pause menu
+		if allows_pause_menu and not _cancel_has_effect():
+			return
 		get_viewport().set_input_as_handled()
 		_cancel_with_sound()
 
