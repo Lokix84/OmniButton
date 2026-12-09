@@ -14,6 +14,9 @@ extends Node
 ##   pointing/emulate_mouse_from_touch is off, since with it on godot's sliders already get a mouse.
 ## - godot's own buttons (a drop-down, a check box...): a tap clicks them like a mouse would, and a
 ##   drop-down's list takes taps and drags too (see touch_as_mouse). also only while emulation is off.
+## - tooltips above: godot opens a tooltip below and right of the pointer, under a finger on a
+##   phone. this moves it to just above the control it's for, centered on it (below it when
+##   there's no room above). turn it off with [member tooltips_above].
 ## godot's own controls only scroll, slide and show tooltips from the mouse, and with
 ## pointing/emulate_mouse_from_touch off they never get one from a finger.
 
@@ -25,6 +28,12 @@ const FRICTION := 5.0
 const MIN_FLING := 40.0
 ## where the hover goes when a finger lifts: far off the screen, so nothing's under it.
 const AWAY := Vector2(-100000, -100000)
+
+## the room between a tooltip and the control it's for, in viewport pixels.
+const TOOLTIP_GAP := 4.0
+
+## moves tooltips to just above the control they're for (see the list up top).
+static var tooltips_above := true
 
 static var _instance: OmniTouchGestures
 
@@ -67,6 +76,38 @@ static func in_scroll(control: Node) -> bool:
 
 func _ready() -> void:
 	set_process(false)
+	get_tree().node_added.connect(_on_node_added)
+
+
+## godot's tooltip is a PopupPanel with the TooltipPanel look. it's sized a frame after it's
+## added, so it's moved then.
+func _on_node_added(node: Node) -> void:
+	if tooltips_above and node is PopupPanel and (node as PopupPanel).theme_type_variation == &"TooltipPanel":
+		_place_tooltip.call_deferred(node)
+
+
+func _place_tooltip(popup: PopupPanel) -> void:
+	await get_tree().process_frame
+	if not is_instance_valid(popup) or not popup.visible:
+		return
+	# godot hangs the tooltip on the control it's for (on the viewport in older versions)
+	var view := popup.get_parent().get_viewport()
+	var over := popup.get_parent() as Control
+	if over == null and view != null:
+		over = view.gui_get_hovered_control()
+	if over == null or view == null:
+		return
+	# the control's rect where the tooltip lives: its canvas layer's move and scale on
+	var to_view := over.get_global_transform_with_canvas()
+	var rect := Rect2(to_view.origin, over.size * to_view.get_scale())
+	var size := Vector2(popup.size)
+	var room := view.get_visible_rect()
+	var spot := Vector2(rect.get_center().x - size.x * 0.5, rect.position.y - size.y - TOOLTIP_GAP)
+	if spot.y < room.position.y:
+		spot.y = rect.end.y + TOOLTIP_GAP
+	spot.x = clampf(spot.x, room.position.x, maxf(room.position.x, room.end.x - size.x))
+	spot.y = clampf(spot.y, room.position.y, maxf(room.position.y, room.end.y - size.y))
+	popup.position = Vector2i(spot.round())
 
 
 func _exit_tree() -> void:

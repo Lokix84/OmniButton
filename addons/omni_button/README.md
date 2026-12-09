@@ -75,7 +75,7 @@ Most modules in `core/` are stateless: they contain only static functions that t
 - `omni_button_typewriter.gd` — tokenizes and reveals text over time, and holds the reveal state. Only `_tw_active` stays on the button, because `_process` checks it every frame.
 - `omni_button_state.gd` — owns selected/toggle/press/hover/hold state changes and press-session reset behavior.
 - `omni_button_input.gd` — handles pointer/focused InputMap actions, active-touch matching, and hit testing.
-- `omni_touch_gestures.gd` — `OmniTouchGestures`, one node under the root (the first button that becomes ready adds it) that handles drag-to-scroll in ScrollContainers, long-press tooltips and sliders for touch.
+- `omni_touch_gestures.gd` — `OmniTouchGestures`, one node under the root (the first button that becomes ready adds it) that handles drag-to-scroll in ScrollContainers, long-press tooltips and sliders for touch. It also moves every tooltip to just above the control it belongs to (below it when there is no room above), so a finger doesn't cover it; set `OmniTouchGestures.tooltips_above = false` to keep Godot's placement.
 - `omni_button_editor.gd` — editor-only: decides which Inspector properties are visible and detects property changes when the editor's undo/redo history changes.
 - `omni_button_inspector.gd` — supplies custom Inspector editors, labels, and tooltips.
 - `omni_button_visuals.gd` — manages the `_Managed` layer, creates and lays out the generated visuals, and applies per-state styling.
