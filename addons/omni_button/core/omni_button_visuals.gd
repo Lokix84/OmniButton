@@ -149,7 +149,6 @@ static func setup_children(_o: OmniButton) -> void:
 
 static func _create_icon(_o: OmniButton) -> void:
 	var icon := new_item(_o, OmniDrawItem.Kind.TEXTURE, "Icon", Z_ICON)
-	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_o._icon = icon
 	_sync_icon(_o)
 
@@ -160,6 +159,8 @@ static func content_modulate(_o: OmniButton) -> Color:
 static func _sync_icon(_o: OmniButton) -> void:
 	var icon := _o._icon
 	icon.texture = _o._icon_texture
+	# crisp pixels unless the button picks its own filter (texture_filter), say smooth for a big icon shrunk small
+	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST if _o.texture_filter == CanvasItem.TEXTURE_FILTER_PARENT_NODE else _o.texture_filter
 	icon.expand_mode = _o.icon_expand_mode
 	icon.stretch_mode = _o.icon_stretch_mode
 	icon.flip_h = _o.icon_flip_h
