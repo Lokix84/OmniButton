@@ -19,9 +19,11 @@ func _run() -> void:
 
 	var face := PlaceholderTexture2D.new()
 	face.size = Vector2(32, 32)
+	var heart := PlaceholderTexture2D.new()
+	heart.size = Vector2(16, 16)
 	var result := [null]
 	var run := func(): result[0] = await rows.choose_each("Level Up!", [
-		{"image": face, "text": "Dawn\nLv 2", "choices": [{"title": "+HP", "text": "+8% max HP."}, "Heal", {"title": "Long", "text": LONG}]},
+		{"image": face, "text": "Dawn\nLv 2", "choices": [{"title": "+HP", "text": "+8% max HP.", "icon": heart}, "Heal", {"title": "Long", "text": LONG}]},
 		{"text": "Finren", "choices": ["+Damage", "+Speed"]}])
 	run.call()
 	for i in 30:
@@ -40,6 +42,13 @@ func _run() -> void:
 	_check(panel_rect.size.x <= room.x - rows.edge * 2.0 + 1.0, "the window leaves the edges free (%s of %s)" % [panel_rect.size.x, room.x])
 	var faces := rows.content.find_children("*", "TextureRect", true, false).filter(func(r): return r.texture == face)
 	_check(faces.size() == 1, "a row with an image shows it, one without doesn't")
+	var hp_button := _find_button(rows, "+HP\n+8% max HP.")
+	var icons := rows.content.find_children("ChoiceIcon", "TextureRect", true, false)
+	_check(icons.size() == 1 and hp_button != null and icons[0].get_parent() == hp_button and icons[0].texture == heart,
+			"a choice with an icon shows it on its button, the others don't (%d)" % icons.size())
+	_check(hp_button != null and hp_button.label_additional_padding_left >= rows.icon_size and icons[0].get_global_rect().end.x <= hp_button.get_global_rect().position.x + hp_button.label_additional_padding_left + 1.0,
+			"its text starts past the icon")
+	_check(hp_button != null and hp_button.get_global_rect().encloses(icons[0].get_global_rect()) and not hp_button.managed_draw_on_top, "the icon fits inside its button and draws over it")
 
 	short_button.pressed.emit()
 	_check(rows.get_picks() == [1, -1] and confirm.disabled, "clicking a choice picks it, confirm waits for the other rows")

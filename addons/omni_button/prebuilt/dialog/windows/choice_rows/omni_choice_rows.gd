@@ -11,7 +11,7 @@ class_name OmniChoiceRows
 ## row has a pick. you can await it, it returns the picks once it's closed.
 ## [codeblock]
 ## var picks: Array = await $ChoiceRows.choose_each("Level Up!", [
-##     {"image": dawn_face, "text": "Dawn\nLv 2", "choices": [{"title": "+HP", "text": "+8% max HP."}, "Heal 35%"]},
+##     {"image": dawn_face, "text": "Dawn\nLv 2", "choices": [{"title": "+HP", "text": "+8% max HP.", "icon": heart}, "Heal 35%"]},
 ##     {"image": finren_face, "text": "Finren\nLv 3", "choices": ["+Damage", "+Speed"]}])
 ## # picks: the one picked in each row, like [1, 0]. empty if it got canceled.
 ## [/codeblock]
@@ -20,6 +20,9 @@ class_name OmniChoiceRows
 ## Confirm got pressed: the index picked in each row, in the rows' order.
 signal confirmed(picks: Array)
 signal _answered(picks: Array)
+
+## room between a choice's icon and the button's edge, and its text, at 1x.
+const ICON_GAP := 8.0
 
 @export_group("Content")
 ## title above the rows. empty hides it.
@@ -33,6 +36,8 @@ signal _answered(picks: Array)
 @export var image_size: int = 64
 ## how wide the name next to the picture is. a longer name wraps.
 @export var name_width: float = 150.0
+## how big a choice's icon is, on its left with the text past it.
+@export var icon_size: int = 32
 ## once a row has a pick, its other choices fade to this.
 @export_range(0.0, 1.0, 0.05) var unpicked_alpha: float = 0.6
 ## on a tall screen (a phone held upright), the text times this, for bigger text there: the title,
@@ -52,8 +57,8 @@ var _confirming := false
 ## shows [param rows] under [param title_text] and returns the index picked in each row once it's
 ## confirmed (empty if it got canceled). each row is [code]{"image", "text", "choices"}[/code]:
 ## [code]image[/code] a texture or a path (optional), [code]text[/code] the name next to it, and
-## [code]choices[/code] a list of Strings or [code]{"title", "text"}[/code] (the title on top, the
-## text under it).
+## [code]choices[/code] a list of Strings or [code]{"title", "text", "icon"}[/code] (the title on top,
+## the text under it, and the icon, a texture or a path, on the left; each one optional).
 func choose_each(title_text: String, rows: Array) -> Array:
 	title = title_text
 	_build(rows)
@@ -181,6 +186,8 @@ func _make_row(row: Dictionary, t: OmniDialogTheme, tall: bool) -> Control:
 			var body := str(c.get("text", ""))
 			text = heading + ("\n" if not heading.is_empty() and not body.is_empty() else "") + body
 		var b := _make_button(text, t)
+		if c is Dictionary:
+			_add_icon(b, c.get("icon"))
 		# the choices share what's left of the width and wrap their text to it
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.pressed.connect(pick.bind(index, i))
@@ -197,6 +204,33 @@ func _make_button(text: String, t: OmniDialogTheme) -> OmniButton:
 		t.style_option(b)
 		_scale_option(b, t)
 	return b
+
+
+## [param icon] (a texture or a path) on [param b]'s left, middle high, its text moved over past it.
+## nothing for no icon.
+func _add_icon(b: OmniButton, icon: Variant) -> void:
+	if icon is String and not (icon as String).is_empty():
+		icon = load(icon)
+	if not icon is Texture2D:
+		return
+	var side := roundf(icon_size * _text_scale())
+	var gap := roundf(ICON_GAP * _text_scale())
+	var rect := TextureRect.new()
+	rect.name = "ChoiceIcon"
+	rect.texture = icon
+	rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rect.anchor_top = 0.5
+	rect.anchor_bottom = 0.5
+	rect.offset_left = gap
+	rect.offset_right = gap + side
+	rect.offset_top = -side * 0.5
+	rect.offset_bottom = side * 0.5
+	b.add_child(rect)
+	b.managed_draw_on_top = false
+	b.label_additional_padding_left = side + gap
+	b.custom_minimum_size.y = maxf(b.custom_minimum_size.y, side + gap)
 
 
 ## [member tall_text_scale] on a tall screen, 1 on a wide one.
