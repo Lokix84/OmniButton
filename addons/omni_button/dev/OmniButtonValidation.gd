@@ -536,6 +536,43 @@ func _run() -> void:
 	scaled_layer.queue_free()
 	await process_frame
 
+	# an icon beside the text: its own square at that side, and the text moves over for it
+	var beside = OmniButtonScript.new()
+	beside.size = Vector2(200, 40)
+	beside.text = "Beside"
+	beside.icon_texture = load("res://addons/omni_button/demo/icons/Icon-Potion6.png")
+	root.add_child(beside)
+	await process_frame
+	await process_frame
+	var behind_rect := Rect2(beside._icon.position, beside._icon.size)
+	var behind_left: float = beside._label.offset_left
+	_check(behind_rect == Rect2(Vector2.ZERO, beside.size), "an icon behind the text fills the button (%s)" % behind_rect)
+	_check(not _shown(beside, &"icon_size"), "icon size stays hidden while the icon is behind the text")
+	beside.icon_placement = OmniButtonScript.IconPlacement.LEFT
+	await process_frame
+	await process_frame
+	var left_rect := Rect2(beside._icon.position, beside._icon.size)
+	_check(left_rect == Rect2(Vector2.ZERO, Vector2(40, 40)), "a left icon is a square as tall as the button at its left (%s)" % left_rect)
+	_check(is_equal_approx(beside._label.offset_left, behind_left + 44.0), "the text moves over by the icon and its gap (%s from %s)" % [beside._label.offset_left, behind_left])
+	_check(_shown(beside, &"icon_size") and _shown(beside, &"icon_spacing"), "icon size and spacing show while the icon is beside the text")
+	beside.icon_placement = OmniButtonScript.IconPlacement.RIGHT
+	beside.icon_size = 20.0
+	beside.icon_spacing = 6.0
+	await process_frame
+	await process_frame
+	var right_rect := Rect2(beside._icon.position, beside._icon.size)
+	_check(right_rect == Rect2(Vector2(180, 10), Vector2(20, 20)), "a right icon with a set size sits at the right edge, centered (%s)" % right_rect)
+	_check(is_equal_approx(beside._label.offset_left, behind_left) and is_equal_approx(-beside._label.offset_right, behind_left + 26.0), "the text gives up room on the right instead (%s, %s)" % [beside._label.offset_left, beside._label.offset_right])
+	beside.icon_placement = OmniButtonScript.IconPlacement.ABOVE
+	beside.icon_size = 0.0
+	beside.size = Vector2(80, 80)
+	await process_frame
+	await process_frame
+	var above_rect := Rect2(beside._icon.position, beside._icon.size)
+	_check(above_rect == Rect2(Vector2(20, 0), Vector2(40, 40)), "an icon above fits half the height, centered across (%s)" % above_rect)
+	beside.queue_free()
+	await process_frame
+
 	if _failures.is_empty():
 		print("OmniButton validation passed (%d checks)." % _checks)
 		quit(0)

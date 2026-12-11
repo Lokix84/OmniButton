@@ -94,6 +94,18 @@ class OmniIconAccessor:
 	var stretch_mode: int:
 		get: return _o.icon_stretch_mode
 		set(value): _o.icon_stretch_mode = value; _o.queue_refresh(false, false, false)
+	## same as [member icon_placement].
+	var placement: int:
+		get: return _o.icon_placement
+		set(value): _o.icon_placement = value
+	## same as [member icon_size].
+	var size: float:
+		get: return _o.icon_size
+		set(value): _o.icon_size = value
+	## same as [member icon_spacing].
+	var spacing: float:
+		get: return _o.icon_spacing
+		set(value): _o.icon_spacing = value
 	## same as [member icon_flip_h].
 	var flip_h: bool:
 		get: return _o.icon_flip_h

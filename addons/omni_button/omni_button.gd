@@ -88,6 +88,7 @@ enum CooldownTrigger {NONE = 0, ON_PRESS = 1, ON_RELEASE = 2, ON_PRESS_AND_RELEA
 enum DebuggerLogMode {OFF = 0, BASIC = 1}
 enum LabelKind {NONE = 2, LABEL = 0, RICH_TEXT_LABEL = 1}
 enum InteractionMode {MOMENTARY = 0, TOGGLE_ON_PRESS = 1, TOGGLE_ON_RELEASE = 2}
+enum IconPlacement {BEHIND = 0, LEFT = 1, RIGHT = 2, ABOVE = 3, BELOW = 4}
 ## who owns the current press (mouse or real touch) when emulate_mouse_from_touch is on.
 enum PointerGestureSource {NONE = 0, MOUSE = 1, NATIVE_TOUCH = 2}
 
@@ -384,7 +385,7 @@ var _enable_default_thumb := true
 
 @export_group("Icon")
 var _icon_texture: Texture2D
-## the icon texture. it sits behind the text.
+## the icon texture. it sits behind the text, or beside it (see [member icon_placement]).
 @export var icon_texture: Texture2D:
 	get: return _icon_texture
 	set(value):
@@ -402,6 +403,28 @@ var icon_expand_mode: int = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
 ## how the icon gets drawn: scaled, tiled, native size, centered, or fit/cover keeping the aspect ratio.
 @export_enum("Scale", "Tile", "Keep", "Keep Centered", "Keep Aspect", "Keep Aspect Centered", "Keep Aspect Covered")
 var icon_stretch_mode: int = TextureRect.STRETCH_SCALE
+## where the icon goes. behind fills the button with the text drawn over it. left, right, above and
+## below put it beside the text instead: it takes a strip off that side (the padded area) and the text
+## gets the rest.
+@export var icon_placement: IconPlacement = IconPlacement.BEHIND:
+	set(value):
+		if icon_placement == value:
+			return
+		var was_behind := icon_placement == IconPlacement.BEHIND
+		icon_placement = value
+		if was_behind != (value == IconPlacement.BEHIND): _notify_inspector()
+		queue_refresh(false, false, true)
+## how big the icon is beside the text, in pixels (square). zero fits it: as tall as the padded area
+## to the left or right of the text, half of it above or below.
+@export_range(0, 1024, 1, "or_greater") var icon_size: float = 0.0:
+	set(value):
+		icon_size = maxf(0.0, value)
+		queue_refresh(false, false, true)
+## the gap between the icon and the text when it's beside it, in pixels.
+@export_range(0, 256, 1, "or_greater") var icon_spacing: float = 4.0:
+	set(value):
+		icon_spacing = maxf(0.0, value)
+		queue_refresh(false, false, true)
 ## flips the icon left to right.
 @export var icon_flip_h: bool = false
 ## flips the icon upside down.

@@ -100,7 +100,8 @@ Feature settings appear only while their feature is on, so unused features don't
 | `follow_mode` = `FOLLOW_BOTH` or `VIRTUAL_JOYSTICK` | `clamp_to_bounds` |
 | `follow_mode` = `VIRTUAL_JOYSTICK` | Virtual Joystick settings, plus the Area and Thumb switches |
 | `enable_joystick_area` / `enable_default_thumb` | Area / Thumb settings |
-| `icon_texture` set | Icon expand, stretch, flips, and modulate |
+| `icon_texture` set | Icon expand, stretch, flips, modulate, and placement |
+| `icon_placement` ≠ `BEHIND` | Icon size and spacing |
 | `hold_duration` > 0 | Hold fill color and direction |
 | Swipe action checkbox | Swipe threshold and init/exit modes |
 | `cooldown_trigger` ≠ `NONE` | Cooldown settings (`cooldown_invert_duration` also needs `invert_on_cooldown`; the hover and hold options also need hover scaling or hold build-up) |
@@ -116,8 +117,9 @@ Feature settings appear only while their feature is on, so unused features don't
 - Actions is the first section in the built-in OmniButton Inspector category.
 
 ### Button
-- icon_texture renders as a full-size layer behind the full-size text node.
-- Icon properties use concise Inspector labels: Texture, Expand, Stretch, Flip H, Flip V, and Modulate. Expand and Stretch retain the named TextureRect choices.
+- icon_texture renders as a full-size layer behind the full-size text node by default.
+- `icon_placement` puts the icon beside the text instead: `LEFT`, `RIGHT`, `ABOVE` or `BELOW`. The icon takes a square at that side of the padded area, centered along it, and the text gets the rest, `icon_spacing` pixels away (4 by default). `icon_size` sets the square's side in pixels. At 0 it fits: the padded height for left and right, half of it for above and below. Expand and Stretch still decide how the texture fills its square.
+- Icon properties use concise Inspector labels: Texture, Expand, Stretch, Placement, Size, Spacing, Flip H, Flip V, and Modulate. Expand and Stretch retain the named TextureRect choices.
 - Hold Build-Up — Duration, Fill Color, Fill Direction. A duration greater than zero enables hold build-up; zero disables it.
 - Swipe — Threshold, Touch Init/Exit, Mouse Init/Exit.
 - Toggle Behavior — interaction_mode.

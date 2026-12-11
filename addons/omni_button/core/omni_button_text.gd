@@ -150,12 +150,20 @@ static func get_effective_label_padding(_o: OmniButton) -> Vector4:
 	return Vector4(left, top, right, bottom)
 
 ## how far in from each edge the label sits: the padding, plus half the text_fit_padding on each side
-## (left, top, right, bottom).
+## (left, top, right, bottom), plus the icon and its gap on its side when it's beside the text.
 static func label_insets(_o: OmniButton) -> Vector4:
 	var ep := get_effective_label_padding(_o)
 	var hx: float = max(0.0, _o.text_fit_padding.x) * 0.5
 	var hy: float = max(0.0, _o.text_fit_padding.y) * 0.5
-	return Vector4(ep.x + hx, ep.y + hy, ep.z + hx, ep.w + hy)
+	var insets := Vector4(ep.x + hx, ep.y + hy, ep.z + hx, ep.w + hy)
+	if OmniButtonVisuals.icon_beside(_o):
+		var room := OmniButtonVisuals.icon_side(_o) + _o.icon_spacing
+		match _o.icon_placement:
+			OmniButton.IconPlacement.LEFT: insets.x += room
+			OmniButton.IconPlacement.RIGHT: insets.z += room
+			OmniButton.IconPlacement.ABOVE: insets.y += room
+			OmniButton.IconPlacement.BELOW: insets.w += room
+	return insets
 
 
 static func strip_bbcode(_o: OmniButton, src: String) -> String:

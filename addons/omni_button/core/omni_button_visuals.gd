@@ -277,12 +277,52 @@ static func configure_rich_label(_o: OmniButton, rtl: RichTextLabel) -> void:
 	rtl.visible_characters_behavior = TextServer.VC_CHARS_AFTER_SHAPING
 	OmniButtonText.apply_fit(_o, rtl, OmniButtonText._RICH_SIZE_KEYS)
 
-## full rect visuals follow the button's size (the nodes used to do this with anchors).
+## full rect visuals follow the button's size (the nodes used to do this with anchors). an icon
+## beside the text gets its own spot (icon_rect).
 static func layout_content(_o: OmniButton) -> void:
 	var s := _o.size
-	for item in [_o._panel, _o._background_tex, _o._icon, _o._overlay]:
+	for item in [_o._panel, _o._background_tex, _o._overlay]:
 		if _alive(_o, item):
 			item.size = s
+	if _alive(_o, _o._icon):
+		var r := icon_rect(_o)
+		_o._icon.position = r.position
+		_o._icon.size = r.size
+
+## true while the icon sits beside the text, not behind it.
+static func icon_beside(_o: OmniButton) -> bool:
+	return _o.icon_placement != OmniButton.IconPlacement.BEHIND and _o._icon_texture != null
+
+## the side of the square the icon gets beside the text: icon_size, or fitted to the padded area
+## (its full height to the left or right, half of it above or below).
+static func icon_side(_o: OmniButton) -> float:
+	if _o.icon_size > 0.0:
+		return _o.icon_size
+	var ep := OmniButtonText.get_effective_label_padding(_o)
+	var inner := maxf(0.0, _o.size.y - ep.y - ep.w)
+	match _o.icon_placement:
+		OmniButton.IconPlacement.ABOVE, OmniButton.IconPlacement.BELOW:
+			return inner * 0.5
+	return inner
+
+## where the icon's drawn: the whole button behind the text, otherwise a square at its side of the
+## padded area, centered along that side.
+static func icon_rect(_o: OmniButton) -> Rect2:
+	var s := _o.size
+	if not icon_beside(_o):
+		return Rect2(Vector2.ZERO, s)
+	var ep := OmniButtonText.get_effective_label_padding(_o)
+	var side := icon_side(_o)
+	var mid := Vector2((ep.x + s.x - ep.z) * 0.5, (ep.y + s.y - ep.w) * 0.5) - Vector2(side, side) * 0.5
+	match _o.icon_placement:
+		OmniButton.IconPlacement.LEFT:
+			return Rect2(Vector2(ep.x, mid.y), Vector2(side, side))
+		OmniButton.IconPlacement.RIGHT:
+			return Rect2(Vector2(s.x - ep.z - side, mid.y), Vector2(side, side))
+		OmniButton.IconPlacement.ABOVE:
+			return Rect2(Vector2(mid.x, ep.y), Vector2(side, side))
+		_:
+			return Rect2(Vector2(mid.x, s.y - ep.w - side), Vector2(side, side))
 
 static func apply_visual_state(_o: OmniButton) -> void:
 	if _o._background_mode == OmniButton.BackgroundMode.USE_PANEL and not _alive(_o, _o._panel):

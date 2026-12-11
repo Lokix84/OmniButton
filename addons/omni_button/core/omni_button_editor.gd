@@ -6,7 +6,7 @@ class_name OmniButtonEditor
 ## which inspector group each conditional setting is in. one lookup per setting instead of building
 ## six arrays and searching them on every _validate_property call.
 enum _Group {SHARED_TEXT, LABEL, RICH_TEXT, EXTRA_TEXT, PANEL, TEXTURE_RECT,
-	HOVER, BOUNDS, JOYSTICK, JOYSTICK_AREA, JOYSTICK_THUMB, ICON, HOLD, SWIPE,
+	HOVER, BOUNDS, JOYSTICK, JOYSTICK_AREA, JOYSTICK_THUMB, ICON, ICON_BESIDE, HOLD, SWIPE,
 	COOLDOWN, COOLDOWN_INVERT, COOLDOWN_HOVER, COOLDOWN_HOLD}
 const _PROPERTY_GROUPS := {
 	&"text": _Group.SHARED_TEXT, &"label_font": _Group.SHARED_TEXT, &"label_text_color": _Group.SHARED_TEXT,
@@ -39,7 +39,8 @@ const _PROPERTY_GROUPS := {
 	&"joystick_area_external_path": _Group.JOYSTICK_AREA,
 	&"default_thumb_size_ratio": _Group.JOYSTICK_THUMB, &"default_thumb_color": _Group.JOYSTICK_THUMB,
 	&"icon_expand_mode": _Group.ICON, &"icon_stretch_mode": _Group.ICON, &"icon_flip_h": _Group.ICON,
-	&"icon_flip_v": _Group.ICON, &"icon_modulate": _Group.ICON,
+	&"icon_flip_v": _Group.ICON, &"icon_modulate": _Group.ICON, &"icon_placement": _Group.ICON,
+	&"icon_size": _Group.ICON_BESIDE, &"icon_spacing": _Group.ICON_BESIDE,
 	&"hold_fill_color": _Group.HOLD, &"hold_fill_direction": _Group.HOLD,
 	&"swipe_threshold": _Group.SWIPE, &"touch_swipe_init": _Group.SWIPE, &"touch_swipe_exit": _Group.SWIPE,
 	&"mouse_swipe_init": _Group.SWIPE, &"mouse_swipe_exit": _Group.SWIPE,
@@ -100,6 +101,8 @@ static func validate_property(_o: OmniButton, property: Dictionary) -> void:
 			visible = _joystick_on(_o) and _o._enable_default_thumb
 		_Group.ICON:
 			visible = _o._icon_texture != null
+		_Group.ICON_BESIDE:
+			visible = _o._icon_texture != null and _o.icon_placement != OmniButton.IconPlacement.BEHIND
 		_Group.HOLD:
 			visible = _o._hold_duration > 0.0
 		_Group.SWIPE:
