@@ -17,6 +17,14 @@ class_name OmniToast
 @export_range(1, 20) var max_visible: int = 4
 ## seconds each toast takes to fade in and out.
 @export_range(0.0, 2.0, 0.01, "suffix:s") var fade_time: float = 0.2
+## how see-through each toast is, text and all: 1 is solid, lower lets the screen show through, so a
+## pile of them doesn't hide everything behind.
+@export_range(0.1, 1.0, 0.05) var opacity: float = 1.0:
+	set(v):
+		opacity = v
+		for item in _items:
+			if is_instance_valid(item):
+				item.modulate.a = v
 ## clicking or tapping a toast gets rid of it. off lets clicks go through toasts to the game.
 @export var dismiss_on_click: bool = true
 ## the scene each toast gets made from ([code]parts/omni_toast_item.tscn[/code]). edit it, or point this at your own, to restyle or resize toasts.
@@ -52,9 +60,10 @@ func show_toast(text: String, duration: float = -1.0) -> void:
 		_remove(_items[0], false)
 	if not is_open():
 		open()
+	item.modulate.a = opacity
 	if fade_time > 0.0:
 		item.modulate.a = 0.0
-		create_tween().tween_property(item, "modulate:a", 1.0, fade_time)
+		create_tween().tween_property(item, "modulate:a", opacity, fade_time)
 	var wait := default_duration if duration < 0.0 else duration
 	await get_tree().create_timer(wait, true, false, true).timeout
 	if is_instance_valid(item) and _items.has(item):
