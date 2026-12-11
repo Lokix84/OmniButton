@@ -333,9 +333,14 @@ func _fit_to_screen() -> void:
 	if is_equal_approx(s, 1.0):
 		root_control.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		return
+	# set the edges themselves: setting size on a control that grows both ways keeps it centered
+	# (godot 4.8), which pushes it off the top left
+	var room := screen / s
 	root_control.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	root_control.position = Vector2.ZERO
-	root_control.size = screen / s
+	root_control.offset_left = 0.0
+	root_control.offset_top = 0.0
+	root_control.offset_right = room.x
+	root_control.offset_bottom = room.y
 
 #region Hooks for window scenes
 

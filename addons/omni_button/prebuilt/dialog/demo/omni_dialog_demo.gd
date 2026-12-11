@@ -121,8 +121,11 @@ func _fit_to_screen() -> void:
 		s = minf(screen.x / reference.x, screen.y / reference.y)
 	margin.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	margin.scale = Vector2(s, s)
-	margin.position = Vector2.ZERO
-	margin.size = screen / s
+	# edges, not position + size: size keeps a grow-both control centered in 4.8
+	margin.offset_left = 0.0
+	margin.offset_top = 0.0
+	margin.offset_right = screen.x / s
+	margin.offset_bottom = screen.y / s
 
 func _process(delta: float) -> void:
 	# keeps spinning unless an overlay pauses the game.

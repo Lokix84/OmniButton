@@ -177,7 +177,7 @@ func _run() -> void:
 	root.content_scale_size = Vector2i(576, 324)
 	await process_frame
 	_check(is_equal_approx(a.get_screen_scale(), 0.5), "a half-size screen scales the window by 0.5")
-	_check(a.root_control.size.is_equal_approx(Vector2(1152, 648)), "the root covers the screen in reference-size pixels")
+	_check(a.root_control.size.is_equal_approx(Vector2(1152, 648)) and a.root_control.position == Vector2.ZERO, "the root covers the screen in reference-size pixels, from the top left")
 	root.content_scale_size = Vector2i(320, 240)
 	await process_frame
 	_check(is_equal_approx(a.get_screen_scale(), 320.0 / 1152.0) and a.root_control.size.is_equal_approx(Vector2(1152, 864)),
