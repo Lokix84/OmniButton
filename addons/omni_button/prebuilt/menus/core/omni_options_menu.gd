@@ -59,6 +59,11 @@ var _scale := 1.0
 ## the title's size before scaling, and what it got scaled to.
 var _title_base := 0
 var _title_set := -1
+## the tabs' widths and the room they had when they were last put in rows, and whether another go
+## is already coming.
+var _tab_widths: Array = []
+var _tab_room := -1.0
+var _tabs_queued := false
 var _page_names: PackedStringArray = []
 
 ## pages added with [method define_page], in the order they were defined.
@@ -172,17 +177,53 @@ func _scale_title() -> void:
 	_title_set = roundi(_title_base * _scale)
 	title_label.add_theme_font_size_override(&"font_size", _title_set)
 
+## puts the tabs in rows again (and fits the pages) at the end of the frame, once, when a tab's size
+## or the room for them really changed since they last were.
+func _queue_tab_layout() -> void:
+	if _tabs_queued:
+		return
+	_tabs_queued = true
+	(func():
+		_tabs_queued = false
+		if tabs == null or not is_inside_tree():
+			return
+		if _widths_now() != _tab_widths or not is_equal_approx(_tab_room_now(), _tab_room):
+			_lay_out_tabs()
+			_fit_pages()).call_deferred()
+
+func _widths_now() -> Array:
+	return tabs.get_tabs().map(func(b: Control): return b.get_combined_minimum_size().x)
+
 ## one row of tabs on a wide screen, as few rows as fit across the panel on a narrow one, stretched
 ## all the way across either way.
 func _lay_out_tabs() -> void:
 	if tabs == null or not is_inside_tree():
 		return
-	var room := 0.0
-	if _narrow:
-		# the panel's own sides (plate, margins) don't hold tabs
-		var layout := tabs.get_parent() as Control
-		room = panel.custom_minimum_size.x - (panel.size.x - layout.size.x if layout.size.x > 0.0 else 48.0)
-	tabs.lay_out_rows(room, true)
+	_tab_widths = _widths_now()
+	_tab_room = _tab_room_now()
+	tabs.lay_out_rows(_tab_room, true)
+
+## how wide the tab rows can be: the panel's width less its own sides on a narrow screen, 0 (one
+## row) on a wide one.
+func _tab_room_now() -> float:
+	return panel.custom_minimum_size.x - _panel_sides() if _narrow else 0.0
+
+## what the panel takes off the sides before the tabs: its plate, and the margins of the containers
+## between it and the tabs. worked out from their styles, not their sizes, which lag a frame or two
+## behind when the screen turns.
+func _panel_sides() -> float:
+	var sides := 0.0
+	var node := tabs.get_parent()
+	while node != null and node != panel.get_parent():
+		if node is MarginContainer:
+			var m := node as MarginContainer
+			sides += m.get_theme_constant(&"margin_left") + m.get_theme_constant(&"margin_right")
+		elif node is PanelContainer:
+			var box := (node as PanelContainer).get_theme_stylebox(&"panel")
+			if box != null:
+				sides += box.get_margin(SIDE_LEFT) + box.get_margin(SIDE_RIGHT)
+		node = node.get_parent()
+	return sides
 
 ## rebuilds the tabs and rows from the current definitions and values.
 func rebuild() -> void:
@@ -208,6 +249,8 @@ func rebuild() -> void:
 		# as wide as its name needs, so long names like "Accessibility" don't wrap
 		tab.custom_minimum_size.x = maxf(120.0, t.option_width(page, 0.0) * _text_scale() + 56.0) if t != null else 120.0
 		tabs.add_child(tab)
+		# its text settles a frame later, wider on a turned screen, so the rows go again then
+		tab.minimum_size_changed.connect(_queue_tab_layout)
 		# a page with more rows than fit on screen scrolls (see _fit_pages)
 		var scroll := ScrollContainer.new()
 		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
