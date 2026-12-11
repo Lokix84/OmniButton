@@ -321,6 +321,9 @@ static func set_value(key: String, value: Variant) -> void:
 		return
 	_values[key] = value
 	_apply(key)
+	_tell_watchers(key, value)
+
+static func _tell_watchers(key: String, value: Variant) -> void:
 	for w in _watchers.duplicate():
 		if w.is_valid():
 			w.call(key, value)
@@ -480,6 +483,28 @@ static func _apply_window_mode(value: String) -> void:
 	# top): size it from window_base_size and center it. a window that fits is left as it is.
 	if not was_windowed or not _window_fits():
 		_fit_window()
+
+## catches the window going in or out of fullscreen some other way, like godot's own Alt+Enter
+## (ui_toggle_fullscreen, new in 4.8), and puts that in display/window_mode and saves it, so the
+## options screen shows it and the next start keeps it. the OmniMenus autoload calls it whenever the
+## window changes size.
+static func sync_window_mode() -> void:
+	if not _loaded or not _defs.has("display/window_mode") or not _can_change_window() or OS.has_feature("mobile"):
+		return
+	var now := ""
+	match DisplayServer.window_get_mode():
+		DisplayServer.WINDOW_MODE_FULLSCREEN, DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN:
+			now = "fullscreen"
+		DisplayServer.WINDOW_MODE_WINDOWED, DisplayServer.WINDOW_MODE_MAXIMIZED:
+			now = "windowed"
+		_:
+			return # minimized, leave it
+	if now == str(get_value("display/window_mode")):
+		return
+	# the window's already there, so no applying, just remember it
+	_values["display/window_mode"] = now
+	_tell_watchers("display/window_mode", now)
+	save()
 
 ## the window's title bar and borders, a typical windows one when it can't tell yet (right after
 ## leaving fullscreen).

@@ -36,6 +36,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	OmniSettings.ensure_loaded()
 	OmniSettings.watch(_on_setting_changed)
+	get_tree().root.size_changed.connect(OmniSettings.sync_window_mode)
 	if OS.has_feature("mobile"):
 		get_tree().quit_on_go_back = false
 

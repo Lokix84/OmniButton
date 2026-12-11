@@ -254,6 +254,18 @@ func _check_settings() -> void:
 	_check(OmniSettings.fitted_window_size(Vector2i(1904, 993)) == Vector2i(1280, 720), "settings: a 1080p screen gets a 1280x720 window")
 	_check(OmniSettings.fitted_window_size(Vector2i(2544, 1393)) == Vector2i(1920, 1080), "settings: a 1440p screen gets 1920x1080")
 	_check(OmniSettings.fitted_window_size(Vector2i(600, 300)) == Vector2i(640, 360), "settings: a tiny screen still gets the base size")
+	# the window going fullscreen some other way (godot's Alt+Enter) ends up in the setting too
+	if OmniSettings._can_change_window() and OmniSettings.get_value("display/window_mode") == "windowed":
+		var seen := []
+		var spy := func(k, v): seen.append([k, v])
+		OmniSettings.watch(spy)
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+		OmniSettings.sync_window_mode()
+		_check(OmniSettings.get_value("display/window_mode") == "fullscreen" and seen == [["display/window_mode", "fullscreen"]], "settings: fullscreen from outside the options gets picked up")
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+		OmniSettings.sync_window_mode()
+		_check(OmniSettings.get_value("display/window_mode") == "windowed", "settings: and so does going back to a window")
+		OmniSettings.unwatch(spy)
 	var seen := []
 	var watcher := func(key: String, value: Variant): seen.append([key, value])
 	OmniSettings.watch(watcher)
