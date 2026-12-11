@@ -7,8 +7,11 @@ class_name OmniToast
 ## toasts never take focus or react to cancel, so a popup that's open at the same time keeps working. a few can show at once, newest at the bottom. each toast is an [code]OmniButton[/code] made from [member item_scene]. its panel comes from the look's [code]OmniDialogToast[/code] style, long text wraps and shrinks to fit, and clicking it gets rid of it.
 ## [codeblock]
 ## $Toast.toast("Game saved")
-## $Toast.toast("Achievement unlocked", 4.0)
+## $Toast.toast("Achievement unlocked", 4.0, true) # also pops up as a desktop notification
 ## [/codeblock]
+
+## a desktop notification sent by a toast (or [method desktop_toast]) got clicked.
+signal desktop_clicked(text: String)
 
 @export_group("Toasts")
 ## seconds a toast stays up when you don't give it a duration.
@@ -35,21 +38,36 @@ class_name OmniToast
 ## keep it a whole number for a pixel font, or its pixels come out uneven sizes.
 @export_range(1.0, 3.0, 0.25) var tall_text_scale: float = 1.0
 
+@export_group("Desktop")
+## every toast also pops up as a desktop notification (the system's own, outside the game window).
+## off, only the toasts you ask for do (the [code]desktop[/code] argument of [method toast]), so
+## save the desktop for the big stuff like achievements. only windows has these for now; elsewhere
+## it's just the in-game toast, see [method desktop_supported].
+@export var send_desktop: bool = false
+## the desktop notification's title. empty uses the game's name (application/config/name).
+@export var desktop_title: String = ""
+## the picture on desktop notifications, square and at most 512 pixels a side. empty shows none.
+@export var desktop_image: Texture2D
+
 ## the [VBoxContainer] toasts get added to.
 @onready var toast_list: VBoxContainer = %Toasts
 
 var _items: Array[Control] = []
 
 ## same as [method toast].
-func show_toast(text: String, duration: float = -1.0) -> void:
+func show_toast(text: String, duration: float = -1.0, desktop: bool = false) -> void:
 	if Engine.is_editor_hint():
 		return
+	if desktop or send_desktop:
+		desktop_toast(text)
 	var item: Control = item_scene.instantiate()
 	item.set("text", text)
 	var t := get_dialog_theme()
 	if t != null:
 		t.style_text(item)
 	_scale_item(item, t)
+	# a screen reader reads new toasts out when they show up, without moving focus to them.
+	toast_list.accessibility_live = AccessibilityServer.LIVE_POLITE
 	toast_list.add_child(item)
 	if dismiss_on_click and item.has_signal("pressed"):
 		item.connect("pressed", _on_item_pressed.bind(item))
@@ -70,8 +88,31 @@ func show_toast(text: String, duration: float = -1.0) -> void:
 		await _remove(item, true)
 
 ## shows [param text] for [param duration] seconds (negative uses [member default_duration]). only await it if you want to wait until it's gone. pausing and [member Engine.time_scale] don't affect it.
-func toast(text: String, duration: float = -1.0) -> void:
-	await show_toast(text, duration)
+## [param desktop] also sends it as a desktop notification (always on with [member send_desktop]).
+func toast(text: String, duration: float = -1.0, desktop: bool = false) -> void:
+	await show_toast(text, duration, desktop)
+
+## true when this platform can show desktop notifications (windows, in godot 4.8).
+static func desktop_supported() -> bool:
+	return OS.has_feature("windows") and DisplayServer.get_name() != "headless"
+
+## sends only a desktop notification, no in-game toast. [param title] empty uses [member desktop_title].
+## returns its id (for [method DisplayServer.hide_toast_notification]), or -1 when it couldn't be sent.
+func desktop_toast(text: String, title: String = "") -> int:
+	if Engine.is_editor_hint() or not desktop_supported():
+		return DisplayServer.INVALID_NOTIFICATION_ID
+	if title.is_empty():
+		title = desktop_title
+	if title.is_empty():
+		title = str(ProjectSettings.get_setting("application/config/name", ""))
+	# the desktop shows plain text, so take the bbcode off
+	var plain := RegEx.create_from_string("\\[[^\\]]*\\]").sub(text, "", true)
+	return DisplayServer.send_toast_notification(title, plain, desktop_image, _on_desktop_status.bind(text))
+
+func _on_desktop_status(_id: int, status: DisplayServer.NotificationStatus, text: String) -> void:
+	# this can come from outside the main thread
+	if status == DisplayServer.NOTIFICATION_ACTIVATED:
+		desktop_clicked.emit.call_deferred(text)
 
 ## returns how many toasts are showing.
 func count() -> int:

@@ -88,8 +88,9 @@ func _ready() -> void:
 #region Windows
 
 ## shows a short message that goes away on its own after [param duration] seconds (negative uses the toast's [member OmniToast.default_duration]). it doesn't block, only await it if you want to wait until it's gone.
-func toast(text: String, duration: float = -1.0) -> void:
-	await get_toast().toast(text, duration)
+## [param desktop] also pops it up as a desktop notification, for the big stuff like achievements (see [member OmniToast.send_desktop]).
+func toast(text: String, duration: float = -1.0, desktop: bool = false) -> void:
+	await get_toast().toast(text, duration, desktop)
 
 ## shows [param text] with one ok button. returns once it's dismissed.
 func alert(text: String, title: String = "", ok: String = "OK") -> void:
