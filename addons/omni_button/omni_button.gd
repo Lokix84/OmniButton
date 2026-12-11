@@ -14,6 +14,8 @@ extends Control
 ## a [Label] or a [RichTextLabel] with bbcode, and can type itself out with [method start_typewriter].
 ## the typewriter also gets the timing tags [code][pause=0.5][/code], [code][speed=10][/code] and
 ## [code][/speed][/code].
+## screen readers see it as a button (or a toggle with its on/off state) named by its text, or by its
+## tooltip when it's only an icon, and can press it. set [member Control.accessibility_name] to name it yourself.
 ## [codeblock]
 ## var button := OmniButton.new()
 ## button.text = "Start"
@@ -993,6 +995,8 @@ func _try_stop_process_when_fully_idle() -> void:
 
 func _notification(what: int) -> void:
 	match what:
+		NOTIFICATION_ACCESSIBILITY_UPDATE:
+			OmniButtonAccessibility.update(self)
 		NOTIFICATION_MOUSE_ENTER:
 			OmniButtonInput.on_mouse_entered(self)
 		NOTIFICATION_MOUSE_EXIT:
@@ -1196,6 +1200,7 @@ func _set_action_enabled(bit: int, enabled: bool) -> void:
 
 ## full redo of config and state. use it when a setting changes.
 func _invalidate_visual_state() -> void:
+	queue_accessibility_update()
 	# the theme gets to our children through normal Control inheritance, so _apply_theme_now() only
 	# has to run on NOTIFICATION_THEME_CHANGED, not every time a property changes.
 	if not _pending_visual_refresh:
@@ -1204,6 +1209,7 @@ func _invalidate_visual_state() -> void:
 
 ## just a state change (hover/press/toggle/hold/focus/cooldown). gets batched into next frame.
 func _invalidate_state_visuals() -> void:
+	queue_accessibility_update()
 	if not _pending_state_refresh:
 		_pending_state_refresh = true
 		set_process(true)

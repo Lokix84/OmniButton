@@ -213,6 +213,39 @@ func _run() -> void:
 	if is_instance_valid(button._icon):
 		_check(button._icon.material == null, "hold inversion clears when the button is released")
 
+	# screen readers: role, name and the press they can do.
+	var sr = OmniButtonScript.new()
+	sr.size = Vector2(120, 40)
+	root.add_child(sr)
+	await process_frame
+	sr.text = "[b]Play[/b]"
+	_check(OmniButtonAccessibility.role_for(sr) == AccessibilityServer.ROLE_CONTAINER, "accessibility: a button with no actions is just text")
+	var sr_counts := {"pressed": 0, "released": 0, "toggled": 0}
+	sr.pressed.connect(func(): sr_counts["pressed"] += 1)
+	sr.released.connect(func(): sr_counts["released"] += 1)
+	sr.toggled.connect(func(_on): sr_counts["toggled"] += 1)
+	sr.enable_pressed_actions = true
+	sr.enable_released_actions = true
+	_check(OmniButtonAccessibility.role_for(sr) == AccessibilityServer.ROLE_BUTTON and OmniButtonAccessibility.name_for(sr) == "Play", "accessibility: a pressable button is a button named by its text without bbcode")
+	OmniButtonAccessibility.click(null, sr)
+	_check(sr_counts["pressed"] == 1 and sr_counts["released"] == 1 and not sr._is_pressed, "accessibility: the screen reader's press sends pressed and released")
+	sr.disabled = true
+	OmniButtonAccessibility.click(null, sr)
+	_check(sr_counts["pressed"] == 1, "accessibility: a disabled button ignores the screen reader's press")
+	sr.disabled = false
+	sr.interaction_mode = sr.InteractionMode.TOGGLE_ON_RELEASE
+	_check(OmniButtonAccessibility.role_for(sr) == AccessibilityServer.ROLE_CHECK_BUTTON, "accessibility: a toggle reads as a toggle button")
+	OmniButtonAccessibility.click(null, sr)
+	_check(sr.is_toggled and sr_counts["toggled"] == 1, "accessibility: the screen reader's press flips a toggle")
+	sr.text = ""
+	sr.tooltip_text = "Settings"
+	_check(OmniButtonAccessibility.name_for(sr) == "Settings", "accessibility: an icon-only button is named by its tooltip")
+	# with a screen reader on (--accessibility always) godot runs the real update for it here.
+	sr.queue_accessibility_update()
+	await process_frame
+	sr.queue_free()
+	await process_frame
+
 	button.label_type = button.LabelKind.LABEL
 	button.start_typewriter("ABC", 1000.0)
 	_check(button._typewriter != null, "first typewriter request initializes its module")

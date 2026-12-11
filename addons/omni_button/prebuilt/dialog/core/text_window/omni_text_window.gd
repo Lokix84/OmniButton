@@ -88,6 +88,8 @@ func _ready() -> void:
 	super()
 	if Engine.is_editor_hint():
 		return
+	# a screen reader reads each new line out as it comes up.
+	body.accessibility_live = AccessibilityServer.LIVE_POLITE
 	if continue_indicator != null:
 		continue_indicator.visible = false
 	if options_box != null:
