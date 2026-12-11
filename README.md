@@ -69,7 +69,7 @@ The checks cover input/state cleanup, missing joystick-area and freed-bounds fal
 
 ## Compatibility
 
-Godot 4.x with GDScript.
+Godot 4.8 or later, GDScript. OmniButton 1.6 uses the text autosizing Label and RichTextLabel got in 4.8; use OmniButton 1.5 on older 4.x versions.
 
 ## License
 

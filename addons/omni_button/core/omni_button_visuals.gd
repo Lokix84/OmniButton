@@ -237,11 +237,7 @@ static func remove_hold_fill(_o: OmniButton) -> void:
 static func configure_label(_o: OmniButton, lbl: Label) -> void:
 	# fill the parent with zero offsets so it actually stretches
 	lbl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var ep := OmniButtonText.get_effective_label_padding(_o)
-	lbl.offset_left = ep.x
-	lbl.offset_top = ep.y
-	lbl.offset_right = - ep.z
-	lbl.offset_bottom = - ep.w
+	OmniButtonText.place_label(_o, lbl)
 	lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	lbl.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	# use the alignment and wrap from the settings
@@ -255,15 +251,13 @@ static func configure_label(_o: OmniButton, lbl: Label) -> void:
 	if _o.label_font != null:
 		lbl.add_theme_font_override("font", _o.label_font)
 	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# after shaping: the typewriter's hidden letters still count, so the font fits the whole line from the start
 	lbl.visible_characters_behavior = TextServer.VC_CHARS_AFTER_SHAPING
+	OmniButtonText.apply_fit(_o, lbl, OmniButtonText._PLAIN_SIZE_KEYS)
 
 static func configure_rich_label(_o: OmniButton, rtl: RichTextLabel) -> void:
 	rtl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var ep := OmniButtonText.get_effective_label_padding(_o)
-	rtl.offset_left = ep.x
-	rtl.offset_top = ep.y
-	rtl.offset_right = - ep.z
-	rtl.offset_bottom = - ep.w
+	OmniButtonText.place_label(_o, rtl)
 	rtl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	rtl.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	rtl.bbcode_enabled = _o.rich_label_use_bbcode
@@ -281,6 +275,7 @@ static func configure_rich_label(_o: OmniButton, rtl: RichTextLabel) -> void:
 	# rich text only needs the mouse for its own selecting and scrolling, otherwise it's just decoration.
 	rtl.mouse_filter = Control.MOUSE_FILTER_PASS if (_o.rich_text_selection_enabled or _o.rich_text_scroll_active) else Control.MOUSE_FILTER_IGNORE
 	rtl.visible_characters_behavior = TextServer.VC_CHARS_AFTER_SHAPING
+	OmniButtonText.apply_fit(_o, rtl, OmniButtonText._RICH_SIZE_KEYS)
 
 ## full rect visuals follow the button's size (the nodes used to do this with anchors).
 static func layout_content(_o: OmniButton) -> void:

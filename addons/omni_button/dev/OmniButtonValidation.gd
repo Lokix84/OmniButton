@@ -220,11 +220,16 @@ func _run() -> void:
 	_check(button.text == "ABC", "typewriter completes and preserves final text")
 	_check(counts["typed"] == 1, "typewriter completion emits once")
 
-	button.start_typewriter("A long typewriter message should keep its prefit size", 60.0)
-	var prefit_size: int = button._label.get_theme_font_size("font_size")
+	button.label_autowrap = TextServer.AUTOWRAP_WORD_SMART
+	button.start_typewriter("A long typewriter message should keep its full-text size", 60.0)
+	await process_frame
+	await process_frame
+	var prefit_size: int = button.get_fitted_font_size()
 	await create_timer(0.05).timeout
 	_check(button._label.visible_characters > 0 and button._label.visible_characters < button._typewriter.full_text.length(), "typewriter reveals text incrementally")
-	_check(button._label.get_theme_font_size("font_size") == prefit_size, "typewriter keeps the final-text font size while revealing characters")
+	_check(button._label.resize_font_to_fit and button._label.visible_characters_behavior == TextServer.VC_CHARS_AFTER_SHAPING, "the label sizes its own text, counting the hidden letters")
+	_check(prefit_size > 0 and button.get_fitted_font_size() == prefit_size, "typewriter keeps the final-text font size while revealing characters")
+	button.label_autowrap = TextServer.AUTOWRAP_OFF
 	await create_timer(1.0).timeout
 	_check(not button._tw_active, "long typewriter finishes after revealing the full text")
 
@@ -232,7 +237,7 @@ func _run() -> void:
 	button.fixed_font_size = 13
 	await process_frame
 	button.start_typewriter("A much longer line of text than before", 1000.0)
-	_check(button._label.get_theme_font_size("font_size") == 13, "typewriter keeps fixed_font_size")
+	_check(button._label.get_theme_font_size("font_size") == 13 and not button._label.resize_font_to_fit, "typewriter keeps fixed_font_size")
 	button.skip_typewriter()
 	button.fixed_font_size = 0
 	await process_frame
@@ -419,8 +424,9 @@ func _run() -> void:
 	root.add_child(fit_button)
 	for _frame in range(8):
 		await process_frame
-	_check(fit_button._label.has_theme_font_size_override("font_size"), "plain label is autosized after the scene-load child rebuild")
-	_check(fit_button._label.get_combined_minimum_size().x <= fit_button.size.x, "autosized plain label does not overflow the button width")
+	_check(fit_button._label.resize_font_to_fit and fit_button._label.minimum_font_size == fit_button.min_font_size and fit_button._label.maximum_font_size == fit_button.max_font_size, "plain label is autosized after the scene-load child rebuild")
+	var fit_font: Font = fit_button._label.get_theme_font("font")
+	_check(fit_font.get_string_size(fit_button._label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fit_button.get_fitted_font_size()).x <= fit_button._label.size.x + 0.5, "autosized plain label does not overflow its width")
 	var all_ignore := true
 	for child in fit_button._managed_root.get_children():
 		if child is Control and (child as Control).mouse_filter != Control.MOUSE_FILTER_IGNORE:

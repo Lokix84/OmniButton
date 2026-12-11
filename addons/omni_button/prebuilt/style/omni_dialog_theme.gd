@@ -410,7 +410,7 @@ func fit_option_group(buttons: Array[Control], scale := 1.0) -> void:
 		return
 	var shared := roundi(option_max_font_size * scale)
 	for b in live:
-		var fitted := int(b.get("_last_fit_font_size"))
+		var fitted := int(b.call("get_fitted_font_size")) if b.has_method("get_fitted_font_size") else 0
 		if fitted > 0:
 			shared = mini(shared, fitted)
 	shared = maxi(shared, roundi(mini(option_min_font_size, option_max_font_size) * scale))

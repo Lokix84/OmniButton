@@ -569,7 +569,6 @@ var _label_autowrap: TextServer.AutowrapMode = TextServer.AUTOWRAP_OFF
 		if _label_autowrap == value:
 			return
 		_label_autowrap = value
-		OmniButtonText.invalidate_autosize_state(self)
 		_invalidate_visual_state()
 		_schedule_fit_label()
 
@@ -615,11 +614,12 @@ var _label_autowrap: TextServer.AutowrapMode = TextServer.AUTOWRAP_OFF
 @export_category("Extra")
 
 @export_group("Text Sizing")
-## extra room left over on each side when working out the auto font size.
+## room kept clear inside the padding when the text sizes itself: x is split between left and right,
+## y between top and bottom.
 @export var text_fit_padding: Vector2 = Vector2(12, 4)
-## smallest font size autosizing will try. the bigger the gap to max_font_size the more sizes it has to try.
+## smallest font size autosizing will go to (the label's minimum_font_size).
 @export_range(6, 300, 1) var min_font_size: int = 6
-## biggest font size autosizing will try.
+## biggest font size autosizing will go to (the label's maximum_font_size).
 @export_range(6, 300, 1) var max_font_size: int = 100
 ## anything above zero forces that font size. zero lets autosizing pick.
 @export_range(0, 300, 1) var fixed_font_size: int = 0
@@ -803,7 +803,6 @@ var _pending_fit_label := false
 ## the cheap refresh for state changes (hover/press/toggle/hold/focus/cooldown). only touches the
 ## invert material, panel style and selected overlay. full config redo goes through _pending_visual_refresh.
 var _pending_state_refresh := false
-var _runtime_refit_frames := 0
 
 # logging and auto enabled actions
 ## cached "is logging on". callers check `if _dbg:` before building strings so logging off costs nothing.
@@ -844,13 +843,6 @@ var _touch_swipe_eligible := false
 ## turn into a drag that scrolls, see OmniTouchGestures).
 var _touch_press_waiting := false
 
-# text fitting
-# remember the last autosize so adding text on the end goes quicker
-var _last_fit_font_size: int = -1
-var _rich_current_font_size: int = -1
-var _rich_verify_passes: int = 0
-var _fitting_label := false
-var _fit_cache_sig: Array = []
 var _theme_applying := false
 
 # typewriter, the rest of its state is in OmniButtonTypewriter
@@ -947,10 +939,6 @@ func _ready() -> void:
 	# whatever the setters queued before ready is already covered by the build above.
 	_pending_children_refresh = false; _pending_panel_styling = false
 	_pending_visual_refresh = false; _pending_state_refresh = false; _pending_fit_label = false
-	# layout usually isn't settled yet at _ready, so refit once deferred and then for a few frames.
-	call_deferred("_fit_label_text")
-	if not Engine.is_editor_hint():
-		_runtime_refit_frames = 4
 	OmniButtonSignals.auto_enable_actions_once_from_connections(self)
 	if not Engine.is_editor_hint() and _follow_mode == FollowMode.VIRTUAL_JOYSTICK and joystick_hide_when_inactive:
 		visible = false
@@ -985,11 +973,6 @@ func _process(delta: float) -> void:
 	# typewriter
 	if _tw_active:
 		_typewriter.process_typewriter(delta)
-	# at runtime give layout a few frames of refit to settle. the fit cache key has the size and every
-	# fit input in it, so unless the layout actually moved these are just one array compare.
-	if not Engine.is_editor_hint() and _runtime_refit_frames > 0:
-		_runtime_refit_frames -= 1
-		_fit_label_text()
 
 	_try_stop_process_when_fully_idle()
 	# don't set the exported state properties every frame, the setters cost something.
@@ -997,8 +980,6 @@ func _process(delta: float) -> void:
 
 func _try_stop_process_when_fully_idle() -> void:
 	if _pending_children_refresh or _pending_panel_styling or _pending_visual_refresh or _pending_state_refresh or _pending_fit_label:
-		return
-	if _runtime_refit_frames > 0:
 		return
 	if _tw_active or _cooldown_delay_pending:
 		return
@@ -1020,14 +1001,11 @@ func _notification(what: int) -> void:
 			_on_focus_changed()
 		NOTIFICATION_RESIZED:
 			_layout_content()
-			_fit_label_text()
 			if _background_mode == BackgroundMode.USE_PANEL: queue_redraw()
 			if _default_thumb != null and is_instance_valid(_default_thumb): _ensure_joystick().update_default_thumb_visual()
 			if _is_hovering and _hover_scale > 0.0:
 				OmniButtonTiming.update_hover_pivots(self); _hover_target_scale = OmniButtonTiming.hover_target_for_viewport(self); set_process(true)
 		NOTIFICATION_THEME_CHANGED:
-			# theme fonts aren't in the fit cache key so force a refit.
-			_fit_cache_sig = []
 			_apply_theme_now(); _apply_panel_styling(); _fit_label_text()
 			if _default_thumb != null and is_instance_valid(_default_thumb): _ensure_joystick().update_default_thumb_visual()
 			if _is_hovering and _hover_scale > 0.0: _hover_target_scale = OmniButtonTiming.hover_target_for_viewport(self); set_process(true)
@@ -1306,7 +1284,7 @@ func _apply_theme_now() -> void:
 	_theme_applying = false
 
 # the wrappers below don't do anything until _ready has built everything. _layout_content,
-# _fit_label_text, _verify_rich_text_fit and _reset_pressed_visuals_after_cooldown_start also get
+# _fit_label_text and _reset_pressed_visuals_after_cooldown_start also get
 # called with call_deferred (by name), so they have to stay methods on the node.
 
 func _setup_children() -> void:
@@ -1330,6 +1308,11 @@ func _fit_label_text() -> void:
 	if not _built: return
 	OmniButtonText.fit_label_text(self)
 
+## the font size the text is showing at. while it sizes itself to fit that's the label's own pick,
+## worked out when it lays out, so ask a frame after changing the text or the size.
+func get_fitted_font_size() -> int:
+	return OmniButtonText.fitted_font_size(self)
+
 func _apply_visual_state() -> void:
 	if not _built: return
 	OmniButtonVisuals.apply_visual_state(self)
@@ -1337,9 +1320,6 @@ func _apply_visual_state() -> void:
 func _apply_panel_styling() -> void:
 	if not _built: return
 	OmniButtonVisuals.apply_panel_styling(self)
-
-func _verify_rich_text_fit() -> void:
-	OmniButtonText.verify_rich_text_fit(self)
 
 func _reset_pressed_visuals_after_cooldown_start() -> void:
 	OmniButtonTiming.reset_pressed_visuals_after_cooldown_start(self)

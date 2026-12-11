@@ -79,10 +79,9 @@ func start_typewriter(final_text: String = "", cps: float = 30.0, by_word: bool 
 	# effects like [wave] animate letters that are already showing, so hold them back until the reveal is done.
 	display_text = _strip_effect_tags(content) if (want_bb and _o.delay_effect_tags_during_typewriter) else content
 	_o._tw_active = true
-	# the prefit only needs the label node to exist. a full setup_children() would throw away and
-	# remake every visual each time the typewriter starts.
+	# only the label needs making, with the whole text on it (the label sizes the font to all of it,
+	# hidden letters included). a full setup_children() would remake every visual each time.
 	_o._set_label_text()
-	_prefit_for_text(content)
 	total_chars = _count_revealable_chars()
 	_plain_text = _revealable_text()
 	_word_ends = _word_end_offsets(content) if _by_word else PackedInt32Array()
@@ -386,38 +385,3 @@ func _is_effect_tag(tag: String) -> bool:
 	var normalized := name_eq[0].strip_edges().to_lower()
 	return _o.TYPEWRITER_EFFECT_TAGS.has(normalized)
 
-## sizes the label for the final text before the reveal starts so the font doesn't shrink halfway through.
-## uses the same autosize search as omni_button_text.gd instead of having a second copy here.
-func _prefit_for_text(content: String) -> void:
-	# a fixed font size gets used as is, with autosizing off the label keeps its size.
-	if _o.fixed_font_size > 0:
-		if _o._label != null and is_instance_valid(_o._label):
-			OmniButtonText.set_plain_font(_o, null, _o.fixed_font_size)
-		if _o._rich_label != null and is_instance_valid(_o._rich_label):
-			OmniButtonText.apply_rich_label_font_sizes(_o, _o.fixed_font_size)
-		_o._last_fit_font_size = _o.fixed_font_size
-		_o._rich_current_font_size = _o.fixed_font_size
-		return
-	if not _o.enable_text_auto_size:
-		return
-	var avail := OmniButtonText.calculate_available_area(_o)
-	if avail.x <= 1.0 or avail.y <= 1.0: return
-	var wrap_enabled := _o.label_autowrap != TextServer.AUTOWRAP_OFF
-	var wrap_w := avail.x if wrap_enabled else -1.0
-	if _o._label_type == _o.LabelKind.RICH_TEXT_LABEL and _o._rich_label != null and is_instance_valid(_o._rich_label):
-		var fnt: Font = OmniButtonText.get_rich_fit_font(_o)
-		if fnt == null: return
-		var plain := OmniButtonText.strip_bbcode(_o, content)
-		var best := OmniButtonText.find_best_font_size(_o, fnt, plain, avail, wrap_w, wrap_enabled)
-		best = OmniButtonText.grow_font_size(_o, fnt, plain, avail, wrap_w, wrap_enabled, best)
-		OmniButtonText.apply_rich_label_font_sizes(_o, best)
-		_o._last_fit_font_size = best
-		_o._rich_current_font_size = best
-	elif _o._label_type == _o.LabelKind.LABEL and _o._label != null and is_instance_valid(_o._label):
-		var theme_font := _o._label.get_theme_font("font")
-		var fnt2: Font = theme_font if theme_font != null else ThemeDB.fallback_font
-		if fnt2 == null: return
-		var best2 := OmniButtonText.find_best_font_size(_o, fnt2, content, avail, wrap_w, wrap_enabled)
-		best2 = OmniButtonText.grow_font_size(_o, fnt2, content, avail, wrap_w, wrap_enabled, best2)
-		OmniButtonText.set_plain_font(_o, fnt2, best2)
-		_o._last_fit_font_size = best2
