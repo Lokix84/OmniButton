@@ -107,6 +107,8 @@ var _sub_tab_ids: Array[StringName] = []
 ## a trigger that's held down, so holding it steps once.
 var _trigger_held := false
 var _selected := &""
+## what [method set_list_content] put in the list's place.
+var _list_content: Control
 var _quiet := false
 ## the list plate's size from the scene, for going back to side by side.
 var _list_min := Vector2.ZERO
@@ -377,6 +379,37 @@ func select_item(item: StringName, focus: bool = false) -> void:
 		return
 	if focus and is_open():
 		b.grab_focus()
+	_pick(item)
+
+## a [Control] of your own in the list's place (a skill tree, a map, a grid of pictures), filling
+## the list's plate; [code]null[/code] puts the list back. it stays till you change it, over any
+## tab. pick things in it with [method pick_item], so the details' actions carry that id.
+func set_list_content(content: Control) -> void:
+	if _list_content == content:
+		return
+	if is_instance_valid(_list_content):
+		_list_content.get_parent().remove_child(_list_content)
+		_list_content.queue_free()
+	_list_content = content
+	var scroll := items_box.get_parent() as Control if items_box != null and items_box.get_parent() is ScrollContainer else items_box
+	if content == null:
+		_show_empty(not _has_items())
+		return
+	if empty_label != null:
+		empty_label.visible = false
+	scroll.visible = false
+	content.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.get_parent().add_child(content)
+	scroll.get_parent().move_child(content, scroll.get_index())
+
+## the control [method set_list_content] put in the list's place, or [code]null[/code].
+func get_list_content() -> Control:
+	return _list_content if is_instance_valid(_list_content) else null
+
+## picks [param item] without a list button for it, for what's picked in [method set_list_content]'s
+## control (sends [signal item_selected] when it's a new pick).
+func pick_item(item: StringName) -> void:
 	_pick(item)
 
 ## the list button for [param item], or [code]null[/code].
@@ -686,6 +719,8 @@ func _has_items() -> bool:
 	return items_box != null and items_box.get_child_count() > 0
 
 func _show_empty(empty: bool) -> void:
+	if get_list_content() != null:
+		return
 	if empty_label != null:
 		empty_label.visible = empty
 	# the list's scroll area steps aside so the message sits in the middle.
