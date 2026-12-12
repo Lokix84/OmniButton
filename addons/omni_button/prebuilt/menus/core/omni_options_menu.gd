@@ -134,8 +134,9 @@ func _fit_width() -> void:
 	_lay_out_tabs.call_deferred()
 	_fit_pages.call_deferred()
 
-## the text scale in use, see [method _pick_text_scale].
-func _text_scale() -> float:
+## the text scale in use, see [method _pick_text_scale]. a custom page's own buttons and sizes go by
+## this, so they come out as big as the rows and tabs on a narrow screen.
+func text_scale() -> float:
 	return _scale
 
 ## [member tall_text_scale] on a narrow screen, 1 on a wide one. a whole step smaller for each step
@@ -247,7 +248,7 @@ func rebuild() -> void:
 	for page in _page_names:
 		var tab := _make_button(page, t)
 		# as wide as its name needs, so long names like "Accessibility" don't wrap
-		tab.custom_minimum_size.x = maxf(120.0, t.option_width(page, 0.0) * _text_scale() + 56.0) if t != null else 120.0
+		tab.custom_minimum_size.x = maxf(120.0, t.option_width(page, 0.0) * text_scale() + 56.0) if t != null else 120.0
 		tabs.add_child(tab)
 		# its text settles a frame later, wider on a turned screen, so the rows go again then
 		tab.minimum_size_changed.connect(_queue_tab_layout)
@@ -288,9 +289,9 @@ func rebuild() -> void:
 		# one font size per group, like a popup's buttons.
 		var tab_buttons: Array[Control] = []
 		tab_buttons.assign(tabs.get_tabs())
-		t.fit_option_group(tab_buttons, _text_scale())
-		t.fit_option_group([reset_button, back_button] as Array[Control], _text_scale())
-	if _text_scale() != 1.0:
+		t.fit_option_group(tab_buttons, text_scale())
+		t.fit_option_group([reset_button, back_button] as Array[Control], text_scale())
+	if text_scale() != 1.0:
 		_scale_labels(pages)
 	# after any stylizer has set the title's size for the look
 	_scale_title.call_deferred()
@@ -425,7 +426,7 @@ func _make_slider(def: Dictionary, row: BoxContainer) -> HSlider:
 	slider.focus_mode = Control.FOCUS_ALL
 	slider.value = inverse_lerp(lo, hi, float(OmniSettings.get_value(key, def["default"]))) * 100.0
 	var shown := Label.new()
-	shown.custom_minimum_size.x = 48.0 * _text_scale()
+	shown.custom_minimum_size.x = 48.0 * text_scale()
 	shown.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	# a "format" callable shows the value your way (like "x1.5"), otherwise it's a percent of the range.
 	var format: Callable = def.get("format", Callable())
@@ -490,7 +491,7 @@ func _make_button(text: String, t: OmniDialogTheme) -> OmniButton:
 
 ## the look's option text sizes and height on [param b], times [method _text_scale].
 func _scale_option(b: OmniButton, t: OmniDialogTheme) -> void:
-	var scale := _text_scale()
+	var scale := text_scale()
 	if scale == 1.0:
 		return
 	b.max_font_size = roundi(t.option_max_font_size * scale)
@@ -502,7 +503,7 @@ func _scale_option(b: OmniButton, t: OmniDialogTheme) -> void:
 func _scale_labels(node: Node) -> void:
 	for c in node.get_children():
 		if c is Label:
-			c.add_theme_font_size_override(&"font_size", roundi(c.get_theme_font_size(&"font_size") * _text_scale()))
+			c.add_theme_font_size_override(&"font_size", roundi(c.get_theme_font_size(&"font_size") * text_scale()))
 		_scale_labels(c)
 
 #endregion
