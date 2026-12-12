@@ -118,6 +118,10 @@ func _build(rows: Array) -> void:
 		var heading := Label.new()
 		heading.text = title
 		heading.theme_type_variation = &"OmniDialogTitle"
+		# a tall slanted panel's top corner sits well in from the content's edge, so a title on the
+		# left looks like it hangs off it: in the middle there
+		if tall:
+			heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		column.add_child(heading)
 	_scroll = ScrollContainer.new()
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
