@@ -12,11 +12,16 @@ extends Node
 ## - sliders: a tap on a slider jumps it there, and a sideways drag (up and down for a VSlider)
 ##   slides it. a drag the other way still scrolls the list it's in. only while
 ##   pointing/emulate_mouse_from_touch is off, since with it on godot's sliders already get a mouse.
-## - godot's own buttons (a drop-down, a check box...): a tap clicks them like a mouse would, and a
-##   drop-down's list takes taps and drags too (see touch_as_mouse). also only while emulation is off.
+## - godot's own buttons (a drop-down, a check box...): a tap clicks them like a mouse would (unless
+##   godot already pressed it from the touch itself, like 4.8 does), and a drop-down's list takes
+##   taps and drags too (see touch_as_mouse). also only while emulation is off.
 ## - tooltips above: godot opens a tooltip below and right of the pointer, under a finger on a
 ##   phone. this moves it to just above the control it's for, centered on it (below it when
 ##   there's no room above). turn it off with [member tooltips_above].
+## - big tooltips for a finger: one a held finger brings up goes in the middle of the screen
+##   instead, wide and with bigger text, like a popup window, so it's easy to read on a phone.
+##   lifting the finger still closes it. a mouse's tooltips stay small. turn it off with
+##   [member touch_tooltips_centered].
 ## godot's own controls only scroll, slide and show tooltips from the mouse, and with
 ## pointing/emulate_mouse_from_touch off they never get one from a finger.
 
@@ -34,6 +39,15 @@ const TOOLTIP_GAP := 4.0
 
 ## moves tooltips to just above the control they're for (see the list up top).
 static var tooltips_above := true
+## a tooltip a held finger brings up goes big in the middle of the screen (see the list up top).
+static var touch_tooltips_centered := true
+
+## a big tooltip's width: this share of the screen's width, up to [constant CENTER_MAX_WIDTH]
+## viewport pixels.
+const CENTER_WIDTH_SHARE := 0.85
+const CENTER_MAX_WIDTH := 420.0
+## how much bigger a big tooltip's text is than a small one's.
+const CENTER_TEXT_SCALE := 1.5
 
 static var _instance: OmniTouchGestures
 
@@ -82,13 +96,19 @@ func _ready() -> void:
 ## godot's tooltip is a PopupPanel with the TooltipPanel look. it's sized a frame after it's
 ## added, so it's moved then.
 func _on_node_added(node: Node) -> void:
-	if tooltips_above and node is PopupPanel and (node as PopupPanel).theme_type_variation == &"TooltipPanel":
-		_place_tooltip.call_deferred(node)
+	if (tooltips_above or touch_tooltips_centered) and node is PopupPanel and (node as PopupPanel).theme_type_variation == &"TooltipPanel":
+		# a finger's still down: it's a long press's tooltip
+		_place_tooltip.call_deferred(node, _index >= 0)
 
 
-func _place_tooltip(popup: PopupPanel) -> void:
+func _place_tooltip(popup: PopupPanel, by_touch: bool) -> void:
 	await get_tree().process_frame
 	if not is_instance_valid(popup) or not popup.visible:
+		return
+	if by_touch and touch_tooltips_centered:
+		_center_tooltip(popup)
+		return
+	if not tooltips_above:
 		return
 	# godot hangs the tooltip on the control it's for (on the viewport in older versions)
 	var view := popup.get_parent().get_viewport()
@@ -108,6 +128,30 @@ func _place_tooltip(popup: PopupPanel) -> void:
 	spot.x = clampf(spot.x, room.position.x, maxf(room.position.x, room.end.x - size.x))
 	spot.y = clampf(spot.y, room.position.y, maxf(room.position.y, room.end.y - size.y))
 	popup.position = Vector2i(spot.round())
+
+
+## [param popup] big in the middle of the screen: its text larger, centered and wrapped to the
+## big width, like a popup window.
+func _center_tooltip(popup: PopupPanel) -> void:
+	var view := popup.get_parent().get_viewport()
+	if view == null:
+		return
+	var room := view.get_visible_rect()
+	var width := minf(room.size.x * CENTER_WIDTH_SHARE, CENTER_MAX_WIDTH)
+	var panel := popup.get_theme_stylebox(&"panel")
+	var inside := width - (panel.get_minimum_size().x if panel != null else 0.0)
+	for label: Label in popup.find_children("*", "Label", true, false):
+		label.add_theme_font_size_override(&"font_size", roundi(label.get_theme_font_size(&"font_size") * CENTER_TEXT_SCALE))
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label.custom_minimum_size.x = inside
+	# the labels settle their new size a frame later
+	popup.reset_size()
+	await get_tree().process_frame
+	if not is_instance_valid(popup) or not popup.visible:
+		return
+	popup.reset_size()
+	popup.position = Vector2i((room.get_center() - Vector2(popup.size) * 0.5).round())
 
 
 func _exit_tree() -> void:
@@ -135,9 +179,12 @@ func _input(event: InputEvent) -> void:
 				_slide(touch.position if _moved else _start)
 				_slider = null
 				get_viewport().set_input_as_handled()
-			# a tap on one of godot's buttons: a mouse click there, before the hover goes away
+			# a tap on one of godot's buttons: a mouse click there, before the hover goes away (not
+			# when the button took the finger itself, or it'd get pressed twice)
 			if not _moved and _slider == null and _scroll == null:
-				_click_button.call_deferred(touch.position, _button_under(touch.position))
+				var button := _button_under(touch.position)
+				if button != null and not _held_by_touch(button):
+					_click_button.call_deferred(touch.position, button)
 			_hover.call_deferred(AWAY)
 			if _scroll != null:
 				get_viewport().set_input_as_handled()
@@ -202,6 +249,16 @@ func _button_under(point: Vector2) -> BaseButton:
 	# in the button's own pixels, so a scaled menu (a CanvasLayer at half size) still lines up
 	var local := b.get_global_transform_with_canvas().affine_inverse() * point
 	return b if Rect2(Vector2.ZERO, b.size).has_point(local) else null
+
+
+## true when [param button]'s already being held down by the finger. newer godots (4.8 at least)
+## press their own buttons from a touch with emulation off, so a click of ours on top would press
+## it twice: a check box would flip back, a toggle would open and shut. a held button looks pressed
+## when its toggle state says it shouldn't, or the other way round.
+static func _held_by_touch(button: BaseButton) -> bool:
+	var mode := button.get_draw_mode()
+	var looks_down := mode == BaseButton.DRAW_PRESSED or mode == BaseButton.DRAW_HOVER_PRESSED
+	return looks_down != (button.toggle_mode and button.button_pressed)
 
 
 ## a left click (down and up) at [param point], for [param button] (nothing when it's null).
