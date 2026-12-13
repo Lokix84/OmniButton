@@ -76,8 +76,9 @@ signal sub_tab_changed(tab: StringName)
 ## puts the tab rows on top of the details, in place of across the whole screen: for tabs that are
 ## pages of the picked item (a character's weapon and armor, say).
 @export var tabs_over_details := false
-## a tab row that would wrap onto more rows than this stays one row you scroll sideways in place of
-## (only where the tabs sit in a scroll area, like the stylized scene). 0 for no limit.
+## a tab row that would wrap onto more rows than this first takes its text down a quarter at a time
+## on a tall screen (not under the wide screen's size), then stays one row you scroll sideways in
+## place of (only where the tabs sit in a scroll area, like the stylized scene). 0 for no limit.
 @export_range(0, 10) var max_tab_rows := 3
 ## button scene for the tabs, list items and actions (the look styles it).
 @export var option_button_scene: PackedScene = preload("res://addons/omni_button/prebuilt/dialog/parts/omni_option_button.tscn")
@@ -183,9 +184,7 @@ func _rescale() -> void:
 	_on_dialog_theme(t)
 	for bar: OmniTabBar in [tabs, sub_tabs]:
 		if bar != null:
-			for b in bar.get_tabs():
-				b.custom_minimum_size.x = _tab_width(b.text, t)
-			_fit_group(bar.get_tabs())
+			_size_tabs(bar, t, text_scale())
 	if actions_box != null:
 		for b in actions_box.get_children():
 			if b is OmniButton:
@@ -284,6 +283,7 @@ func _fill_tab_bar(bar: OmniTabBar, ids: Array[StringName], list: Array, current
 	bar.refresh()
 	bar.current_tab = maxi(0, ids.find(current))
 	_quiet = false
+	bar.set_meta(&"_tab_scale", text_scale())
 	_fit_group(bar.get_tabs())
 	_lay_out_tabs.call_deferred()
 	_show_current_tab(bar)
@@ -650,11 +650,27 @@ func _longest_word_width(text: String, t: OmniDialogTheme) -> float:
 		widest = maxf(widest, t.option_width(word, 0.0) * text_scale() + 56.0)
 	return widest
 
-## wide enough for [param text] at the look's button text size, 150 at least.
-func _tab_width(text: String, t: OmniDialogTheme) -> float:
+## wide enough for [param text] at the look's button text size (times [param scale], the screen's
+## text scale when left out), 150 at least.
+func _tab_width(text: String, t: OmniDialogTheme, scale := -1.0) -> float:
+	if scale < 0.0:
+		scale = text_scale()
 	if t == null:
-		return maxf(150.0, ThemeDB.fallback_font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x + 56.0)
-	return maxf(150.0, t.option_width(text, 0.0) * text_scale() + 56.0)
+		return maxf(150.0, ThemeDB.fallback_font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x * scale + 56.0)
+	return maxf(150.0, t.option_width(text, 0.0) * scale + 56.0)
+
+## the tabs in [param bar] sized for their text at [param scale], and their text fitted to that.
+func _size_tabs(bar: OmniTabBar, t: OmniDialogTheme, scale: float) -> void:
+	_set_tab_widths(bar, t, scale)
+	bar.set_meta(&"_tab_scale", scale)
+	_fit_group(bar.get_tabs(), scale)
+
+## just the widths, for trying a scale out.
+func _set_tab_widths(bar: OmniTabBar, t: OmniDialogTheme, scale: float) -> void:
+	for b in bar.get_tabs():
+		# lay_out_rows keeps the width from before it wrapped a tab, which would undo this one
+		b.remove_meta(&"_full_width")
+		b.custom_minimum_size.x = _tab_width(b.text, t, scale)
 
 func _on_item_pressed(item: StringName) -> void:
 	if not is_top():
@@ -683,7 +699,22 @@ func _lay_out_tabs() -> void:
 		if row != null and row.visible:
 			# the rows always fit, so nothing scrolls: no clipping, or a leaning tab's corner gets cut off
 			row.clip_contents = false
-			var rows := bar.lay_out_rows((row.get_parent() as Control).size.x, true)
+			var room := (row.get_parent() as Control).size.x
+			var rows := bar.lay_out_rows(room, true)
+			# too many rows on a tall screen: the text steps down a quarter at a time (not under the
+			# wide screen's) till they fit, before giving up and scrolling
+			var t := get_dialog_theme()
+			var scale := text_scale()
+			if t != null and max_tab_rows > 0:
+				_set_tab_widths(bar, t, scale)
+				rows = bar.lay_out_rows(room, true)
+				while rows > max_tab_rows and scale > 1.0:
+					scale = maxf(1.0, scale - 0.25)
+					_set_tab_widths(bar, t, scale)
+					rows = bar.lay_out_rows(room, true)
+				if scale != float(bar.get_meta(&"_tab_scale", text_scale())):
+					bar.set_meta(&"_tab_scale", scale)
+					_fit_group(bar.get_tabs(), scale)
 			if max_tab_rows > 0 and rows > max_tab_rows and row is ScrollContainer:
 				# too many rows push the screen taller than it is, so one row that scrolls
 				bar.lay_out_rows(0.0)
@@ -850,7 +881,7 @@ static func _put_back(c: Object, size_name: StringName, base: Array) -> void:
 		c.remove_theme_font_size_override(size_name)
 
 ## one font size per group of buttons, like a popup's.
-func _fit_group(nodes: Array) -> void:
+func _fit_group(nodes: Array, scale := -1.0) -> void:
 	var t := get_dialog_theme()
 	if t == null or not is_inside_tree():
 		return
@@ -859,7 +890,7 @@ func _fit_group(nodes: Array) -> void:
 		if n is Control and not n.is_queued_for_deletion():
 			group.append(n)
 	if not group.is_empty():
-		t.fit_option_group(group, text_scale())
+		t.fit_option_group(group, text_scale() if scale < 0.0 else scale)
 
 func _apply_title() -> void:
 	if title_label != null:
