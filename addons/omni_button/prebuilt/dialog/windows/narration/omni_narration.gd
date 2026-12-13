@@ -17,6 +17,34 @@ class_name OmniNarration
 ## shows when no line has set a background yet, and comes back after narration closes. handy for
 ## a scene that wants its own backdrop behind the narration. [code]null[/code] is the plain backdrop.
 var default_background: Texture2D
+## the room at the panel's left and right on a tall screen (a phone held upright), in place of the
+## scene's, so the text gets the width there. below 0 keeps the scene's.
+@export var tall_side_margin := 24.0
+## the text this many times the look's body text size (or the scene's, when the look doesn't set
+## one). narration has the screen to itself, so it can go bigger than the dialogue box's.
+@export_range(0.5, 4.0, 0.25) var body_scale := 1.0
+
+## the scene's left and right offsets, for a wide screen.
+var _wide_sides := Vector2.ZERO
+## the body's own text size from the scene, before any look or scale.
+var _scene_body_size := -1
+
+func _ready() -> void:
+	super()
+	if Engine.is_editor_hint():
+		return
+	_wide_sides = Vector2(panel.offset_left, panel.offset_right)
+	get_viewport().size_changed.connect(_fit_sides)
+	_fit_sides()
+
+## the tall screen's side room, or the scene's back on a wide one.
+func _fit_sides() -> void:
+	if tall_side_margin < 0.0:
+		return
+	var view := get_viewport().get_visible_rect().size
+	var tall := view.y > view.x
+	panel.offset_left = tall_side_margin if tall else _wide_sides.x
+	panel.offset_right = -tall_side_margin if tall else _wide_sides.y
 
 ## shows one narration line, then closes unless another line comes right after. [param background_image] is a [Texture2D] or a resource path, [code]null[/code] keeps the current one.
 func narrate(text: String, background_image: Variant = null) -> void:
@@ -35,6 +63,13 @@ func _set_background(image: Variant) -> void:
 		background.texture = default_background
 	background.visible = background.texture != null
 	shade.visible = background.visible
+
+func _on_dialog_theme(t: OmniDialogTheme) -> void:
+	if _scene_body_size < 0:
+		_scene_body_size = int(body.get("fixed_font_size"))
+	super(t)
+	var size := t.body_font_size if t.body_font_size > 0 else _scene_body_size
+	body.set("fixed_font_size", roundi(size * body_scale))
 
 func _on_close() -> void:
 	super()

@@ -545,8 +545,32 @@ func _fit_footer() -> void:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL if tall else Control.SIZE_SHRINK_BEGIN
 		if tall:
 			b.label_autowrap = TextServer.AUTOWRAP_WORD_SMART
-	if tall and not extras.is_empty():
-		_fit_group(back_button.get_parent().get_children())
+	# all of them wider than the screen leaves (a wide font on a phone) would push the whole screen
+	# wider than the phone: they all give up the same share, and their text goes down with them
+	var row := back_button.get_parent() as BoxContainer
+	var buttons: Array = row.get_children().filter(func(c): return c is OmniButton and c.visible and not c.is_queued_for_deletion())
+	var gaps := row.get_theme_constant(&"separation") * maxi(0, buttons.size() - 1)
+	var want := 0.0
+	for b: OmniButton in buttons:
+		want += b.custom_minimum_size.x
+	var squeeze := clampf((_footer_room() - gaps) / want, 0.0, 1.0) if want > 0.0 and _footer_room() > 0.0 else 1.0
+	if squeeze < 1.0:
+		for b: OmniButton in buttons:
+			b.custom_minimum_size.x = floorf(b.custom_minimum_size.x * squeeze)
+	if t != null and is_inside_tree() and ((tall and not extras.is_empty()) or squeeze < 1.0):
+		var group: Array[Control] = []
+		group.assign(buttons)
+		t.fit_option_group(group, text_scale() * squeeze)
+
+## how wide the footer row can be: the screen less the panel's and the content's sides.
+func _footer_room() -> float:
+	if root_control == null or panel == null or content == null:
+		return 0.0
+	var room := root_control.size.x - panel.offset_left + panel.offset_right
+	var box := panel.get_theme_stylebox(&"panel")
+	if box != null:
+		room -= box.get_minimum_size().x
+	return room - content.get_theme_constant(&"margin_left") - content.get_theme_constant(&"margin_right")
 
 ## the list buttons, for [OmniMenuStylizer].
 func get_stylized_items() -> Array[OmniButton]:
