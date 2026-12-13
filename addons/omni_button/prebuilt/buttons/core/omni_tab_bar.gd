@@ -36,7 +36,8 @@ func get_tabs() -> Array[OmniButton]:
 ## puts the tabs in as few rows as fit [param room] wide, about as many in each, stretched so every
 ## row goes all the way across (the bar fills its parent's width while it's in rows). all in one
 ## row when they fit (or [param room] is 0), stretched across too with [param fill]. call it again
-## when the room changes. gives back how many rows there are.
+## when the room changes. gives back how many rows there are. a tab wider than [param room] by itself
+## gets that wide and wraps its words, so it stays inside.
 func lay_out_rows(room: float, fill := false) -> int:
 	var buttons := get_tabs()
 	var rows_box := get_node_or_null(^"Rows")
@@ -51,6 +52,20 @@ func lay_out_rows(room: float, fill := false) -> int:
 		b.remove_meta(&"_row_flags")
 	size_flags_horizontal = get_meta(&"_bar_flags", size_flags_horizontal)
 	remove_meta(&"_bar_flags")
+	# a tab too wide for the room by itself (a long name on a narrow screen) wraps in place of
+	# running past the edge
+	for b in buttons:
+		var full: float = b.get_meta(&"_full_width", b.custom_minimum_size.x)
+		var wrap: TextServer.AutowrapMode = b.get_meta(&"_wrap", b.label_autowrap)
+		b.remove_meta(&"_full_width")
+		b.remove_meta(&"_wrap")
+		b.custom_minimum_size.x = full
+		b.label_autowrap = wrap
+		if room > 0.0 and full > room:
+			b.set_meta(&"_full_width", full)
+			b.set_meta(&"_wrap", wrap)
+			b.custom_minimum_size.x = room
+			b.label_autowrap = TextServer.AUTOWRAP_WORD_SMART
 	var gap := float(get_theme_constant(&"separation"))
 	var per := buttons.size()
 	while room > 0.0 and per > 1 and _widest_row(buttons, per, gap) > room:

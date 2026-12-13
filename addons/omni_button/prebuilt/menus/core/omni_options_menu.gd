@@ -139,8 +139,9 @@ func _fit_width() -> void:
 func text_scale() -> float:
 	return _scale
 
-## [member tall_text_scale] on a narrow screen, 1 on a wide one. a whole step smaller for each step
-## where a choice wouldn't fit across the page or two tabs across the panel (a wide font), down to 1.
+## [member tall_text_scale] on a narrow screen, 1 on a wide one. a quarter step smaller each time a
+## choice wouldn't fit across the page or two tabs across the panel (a wide font), down to 1. small
+## steps, so a wide font still gets bigger text than the wide screen's.
 func _pick_text_scale(t: OmniDialogTheme) -> float:
 	var scale := tall_text_scale if _narrow else 1.0
 	if t == null or scale <= 1.0:
@@ -158,10 +159,16 @@ func _pick_text_scale(t: OmniDialogTheme) -> float:
 	while scale > 1.0:
 		var size := roundi(t.option_max_font_size * scale)
 		# a tab is its name plus 56 (see rebuild), in the room _lay_out_tabs gives the tab rows
-		if fits.call(choices, room, size) and fits.call(Array(_page_names), (panel.custom_minimum_size.x - 48.0) * 0.5 - 56.0 - 8.0, size):
+		# a tab's text can shrink to the look's smallest option size to fit two across
+		var tab_size := roundi(mini(t.option_min_font_size, t.option_max_font_size) * scale)
+		if fits.call(choices, room, size) and fits.call(Array(_page_names), _two_tabs_width() - 56.0, tab_size):
 			break
-		scale = maxf(1.0, scale - 1.0)
+		scale = maxf(1.0, scale - 0.25)
 	return scale
+
+## how wide a tab can be with two across the panel on a narrow screen.
+func _two_tabs_width() -> float:
+	return (panel.custom_minimum_size.x - 48.0) * 0.5 - 8.0
 
 ## true when rows put their name above their control (bigger text on a narrow screen).
 func _stacked() -> bool:
@@ -249,6 +256,10 @@ func rebuild() -> void:
 		var tab := _make_button(page, t)
 		# as wide as its name needs, so long names like "Accessibility" don't wrap
 		tab.custom_minimum_size.x = maxf(120.0, t.option_width(page, 0.0) * text_scale() + 56.0) if t != null else 120.0
+		if _narrow:
+			# two across at least: a long name shrinks its text to fit (fit_option_group) in place of
+			# taking a row of its own
+			tab.custom_minimum_size.x = minf(tab.custom_minimum_size.x, _two_tabs_width())
 		tabs.add_child(tab)
 		# its text settles a frame later, wider on a turned screen, so the rows go again then
 		tab.minimum_size_changed.connect(_queue_tab_layout)

@@ -453,6 +453,7 @@ func show_details(details: Dictionary) -> void:
 				var name_label := Label.new()
 				name_label.text = str(pair[0])
 				name_label.modulate.a = 0.7
+				name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 				var value_label := Label.new()
 				value_label.text = str(pair[1])
 				value_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -534,6 +535,10 @@ func _fit_footer() -> void:
 		return
 	var t := get_dialog_theme()
 	var tall := text_scale() != 1.0
+	# back keeps the scene's width, but never narrower than its word (a wide font would wrap it)
+	var back_min: float = back_button.get_meta(&"_scene_min_x", back_button.custom_minimum_size.x)
+	back_button.set_meta(&"_scene_min_x", back_min)
+	back_button.custom_minimum_size.x = maxf(back_min, _longest_word_width(back_button.text, t))
 	var extras := back_button.get_parent().get_children().filter(func(c): return c is OmniButton and c.has_meta(&"_catalog_footer") and not c.is_queued_for_deletion())
 	for b: OmniButton in extras:
 		b.custom_minimum_size.x = _longest_word_width(b.text, t) if tall else maxf(160.0, _tab_width(b.text, t))
@@ -757,6 +762,33 @@ func _scale_option(b: OmniButton, t: OmniDialogTheme) -> void:
 func _scale_texts(recapture := false) -> void:
 	if root_control != null and not Engine.is_editor_hint():
 		_scale_texts_in(root_control, text_scale(), recapture)
+		_fit_stat_words()
+
+## the stats wrap between words, never in one: a name gets its whole width up to a bit under half
+## the stats' width (past that it wraps), and a value at least its longest word, so a long name
+## can't squeeze its value until the value breaks mid-word (a wide font on a phone).
+func _fit_stat_words() -> void:
+	if details_stats == null:
+		return
+	if not details_stats.resized.is_connected(_fit_stat_words):
+		details_stats.resized.connect(_fit_stat_words)
+	var cap := details_stats.size.x * 0.45 if details_stats.size.x > 0.0 else INF
+	var kids := details_stats.get_children()
+	for i in kids.size():
+		var label := kids[i] as Label
+		if label == null:
+			continue
+		var font: Font = label.get_theme_font(&"font")
+		var size: int = label.get_theme_font_size(&"font_size")
+		var widest := 0.0
+		for word in label.text.split(" ", false):
+			widest = maxf(widest, font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x)
+		var want := ceilf(widest)
+		if i % 2 == 0:
+			# a name: all of it when that fits under the cap
+			want = maxf(want, minf(ceilf(font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x), cap))
+		if absf(label.custom_minimum_size.x - want) > 0.5:
+			label.custom_minimum_size.x = want
 
 func _scale_texts_in(node: Node, scale: float, recapture: bool) -> void:
 	for c in node.get_children():

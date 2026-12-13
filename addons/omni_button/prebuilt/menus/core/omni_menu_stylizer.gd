@@ -46,6 +46,10 @@ extends Node
 ## a menu that isn't the pause menu becomes a popup in the middle too, when the look's pause menu is
 ## one ([member OmniDialogTheme.pause_layout] POPUP), like a hub's menu bar. other layouts keep the scene's.
 @export var popup_like_pause := false
+## a menu that isn't the pause menu lays out like the look's pause menu, whatever that is: a popup,
+## the whole screen or the scene's plate ([member OmniDialogTheme.pause_layout]). for a screen that
+## stands in for the pause menu, like a game over screen.
+@export var layout_like_pause := false
 
 @export_group("Tall Screen")
 ## what happens on a tall screen (a phone held upright), see [enum TallLayout]. a popup stays a popup.
@@ -163,8 +167,8 @@ func _apply_look_now() -> void:
 		bands.show_bands = t.show_menu_bands
 		bands.straight = t.straight_menus
 	var layout := t.pause_layout if _overlay is OmniPauseMenu else OmniDialogTheme.PauseLayout.SCENE
-	if popup_like_pause and t.pause_layout == OmniDialogTheme.PauseLayout.POPUP:
-		layout = OmniDialogTheme.PauseLayout.POPUP
+	if layout_like_pause or (popup_like_pause and t.pause_layout == OmniDialogTheme.PauseLayout.POPUP):
+		layout = t.pause_layout
 	var popup := layout == OmniDialogTheme.PauseLayout.POPUP
 	_in_popup = popup
 	_was_tall = _is_tall()
@@ -288,13 +292,16 @@ func _item_px() -> Vector2:
 		return Vector2(item_size_px.x, height)
 	return Vector2(maxf(_room_across(), item_size_px.x), height)
 
-## [member title_size], times [member tall_text_scale] with bigger text when the title still fits
-## across the screen that big.
+## [member title_size], times [member tall_text_scale] with bigger text on a tall screen, or as big
+## as still fits across the screen.
 func _title_px() -> int:
-	if not _scaled or _font == null:
+	if _font == null:
 		return title_size
-	var big := roundi(title_size * tall_text_scale)
-	return big if _font.get_string_size(title_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x <= _room_across() else title_size
+	var big := roundi(title_size * tall_text_scale) if _scaled else title_size
+	var wide := _font.get_string_size(title_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x
+	if wide <= _room_across():
+		return big
+	return clampi(floori(big * _room_across() / wide), 12, big)
 
 ## how wide an item can be and still fit across the screen.
 func _room_across() -> float:
@@ -327,9 +334,9 @@ func _use(node: Object, property: StringName, on: bool, value: Variant) -> void:
 ## the pause menu as a popup in the middle (the look's window panel, no bands, tighter margins), or
 ## back to the scene's layout.
 func _popup(on: bool) -> void:
-	# only the pause menu has this layout (and menus with popup_like_pause), so other menus' panels are left alone
+	# only the pause menu has this layout (and menus with popup_like_pause or layout_like_pause), so other menus' panels are left alone
 	var p := _overlay.get("panel") as Control
-	if p == null or not (_overlay is OmniPauseMenu or popup_like_pause):
+	if p == null or not (_overlay is OmniPauseMenu or popup_like_pause or layout_like_pause):
 		return
 	_use(bands, &"visible", on, false)
 	# the scene's empty box off, so the look's window panel shows
