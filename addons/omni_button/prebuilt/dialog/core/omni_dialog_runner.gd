@@ -318,7 +318,7 @@ func _run_text_line(line: Dictionary, given: Dictionary, kind: String) -> String
 	var pick := -1
 	if kind == "dialogue_box":
 		pick = await (window as OmniDialogueBox).show_line(_tr(line.get("name", "")), _tr(line.get("text", "")),
-			line.get("portrait"), str(line.get("side", "left")), labels, speed)
+			line.get("portrait"), str(line.get("side", "left")), labels, speed, line.get("voice"))
 	else:
 		_put_backdrop(window as OmniNarration)
 		pick = await (window as OmniNarration).show_text(_tr(line.get("text", "")), line.get("background"), labels, speed)

@@ -30,6 +30,12 @@ class_name OmniDialogueBox
 ## speaker name -> their portrait (a [Texture2D] or a resource path), for lines that don't give one. a line's own portrait still wins. fill it once and story files only need the name.
 @export var speaker_portraits: Dictionary = {}
 
+@export_group("Voices")
+## speaker name -> their typing sound (an [AudioStream] or a resource path), so everyone can tick differently. anyone not in here uses [member OmniTextWindow.typing_sound]. a line's own voice still wins.
+@export var speaker_sounds: Dictionary = {}
+## speaker name -> the pitch their typing sound plays at (1 is normal, 0.8 lower, 1.2 higher). one sound file can be a different voice for each speaker this way. [member OmniTextWindow.typing_pitch_variation] still wobbles it a bit.
+@export var speaker_pitches: Dictionary = {}
+
 ## shows one line, then closes unless another line comes right after (so a bunch of [method say] calls in a row reads as one conversation). [param portrait] is a [Texture2D] or a resource path, [param side] is [code]"left"[/code] or [code]"right"[/code].
 func say(speaker: String, text: String, portrait: Variant = null, side: String = "left") -> void:
 	await show_line(speaker, text, portrait, side)
@@ -41,9 +47,9 @@ func ask(speaker: String, text: String, options: PackedStringArray, portrait: Va
 	close_if_idle()
 	return pick
 
-## shows one line and leaves the box open, call [method OmniTextWindow.close_if_idle] after the last one. returns the answer picked, or [code]-1[/code] if the line has no [param options]. [param speed] overrides [member OmniTextWindow.characters_per_second] for just this line.
-func show_line(speaker: String, text: String, portrait: Variant = null, side: String = "left", options: PackedStringArray = PackedStringArray(), speed: float = 0.0) -> int:
-	return await _show_text(text, options, speed, _set_speaker.bind(speaker, portrait, side))
+## shows one line and leaves the box open, call [method OmniTextWindow.close_if_idle] after the last one. returns the answer picked, or [code]-1[/code] if the line has no [param options]. [param speed] overrides [member OmniTextWindow.characters_per_second] for just this line. [param voice] (an [AudioStream] or a resource path) overrides the speaker's typing sound for just this line.
+func show_line(speaker: String, text: String, portrait: Variant = null, side: String = "left", options: PackedStringArray = PackedStringArray(), speed: float = 0.0, voice: Variant = null) -> int:
+	return await _show_text(text, options, speed, _set_speaker.bind(speaker, portrait, side, voice))
 
 func _layout_for_line(has_options: bool) -> void:
 	options_column.visible = has_options
@@ -62,7 +68,11 @@ func _on_close() -> void:
 	super()
 	clear_portraits()
 
-func _set_speaker(speaker: String, portrait: Variant, side: String) -> void:
+func _set_speaker(speaker: String, portrait: Variant, side: String, voice: Variant = null) -> void:
+	var sound := to_sound(voice)
+	if sound == null:
+		sound = to_sound(speaker_sounds.get(speaker))
+	_set_line_voice(sound, float(speaker_pitches.get(speaker, 1.0)))
 	name_label.text = speaker
 	name_label.visible = speaker != ""
 	if portrait == null or (portrait is String and portrait == ""):

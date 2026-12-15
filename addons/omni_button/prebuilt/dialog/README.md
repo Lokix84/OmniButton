@@ -68,6 +68,7 @@ The method names are the same either way.
 - A run of `say()` calls reads as one conversation: the box stays open between lines and closes after the last one.
 - **Two speakers at once:** turn on **Portraits > Keep Portraits** on the dialogue box. Each side keeps its portrait until someone else speaks on that side, and whoever isn't talking is dimmed (**Listener Modulate**). Portraits clear when the box closes; `clear_portraits("left")` (or `"right"` / `"both"`) takes one off sooner, and so does a `say` line's `"clear_portraits"` field in a story file. With the autoload, set it from code: `OmniDialog.get_dialogue().keep_portraits = true`.
 - **Portraits by speaker:** fill **Portraits > Speaker Portraits** (speaker name to a texture or path) and a line with no `portrait` uses its speaker's, so a story file only needs the name. A line's own portrait still wins. From code: `OmniDialog.get_dialogue().speaker_portraits["Guard"] = "res://portraits/guard.png"`.
+- **Voices by speaker:** fill **Voices > Speaker Sounds** (speaker name to an audio stream or path) and each speaker's text ticks with their own sound; anyone not listed uses **Typing Sound**. **Voices > Speaker Pitches** (speaker name to a number, 1 is normal) plays a speaker's sound higher or lower, so one sound file can give everyone a different voice. A `say` line's `"voice"` field (a sound's path) overrides the speaker's sound for that one line. From code: `OmniDialog.get_dialogue().speaker_sounds["Guard"] = "res://sounds/guard_blip.wav"`.
 - **Facing the middle:** turn on **Portraits > Flip Right Portrait** to mirror the right side's picture, so portraits drawn facing right look toward the middle from both sides.
 - Every call can be awaited and returns when the window is done. A call made while a window is busy waits for its turn.
 - **Autoload:** creates each window the first time it's needed and reuses it.
@@ -159,7 +160,7 @@ An entry can also be an object, `{ "skippable": false, "lines": [ ... ] }`, for 
 
 | `type` | Shows | Fields |
 |---|---|---|
-| `say` (default) | dialogue box | `name`, `text`, `portrait`, `side`, `clear_portraits`, `choices`, `speed` |
+| `say` (default) | dialogue box | `name`, `text`, `portrait`, `side`, `clear_portraits`, `choices`, `speed`, `voice` |
 | `narrate` | narration | `text`, `background`, `choices`, `speed` |
 | `toast` | toast | `text`, `duration` |
 | `alert` | popup | `text`, `title`, `button` |
@@ -279,7 +280,7 @@ Each problem says which entry and line it's on, for example `gate, line 4`.
 
 - **Focus:** keyboard and gamepad work everywhere, Enter / A presses and Esc / B cancels. Focus stays inside the top window and goes back to where it was when the window closes.
 - **Stacking:** a popup opened over a dialogue box is on top. Only the top window reacts to cancel.
-- **Sounds:** the dialogue box and narration can play a sound as text types: set **Typing Sound** in their Inspector (with how often it plays, a little random pitch, and its audio bus). Popup and choice buttons click with the project's button sounds (**Project Settings > omni_button/sound**), while the text boxes you click to move on, and toasts, stay quiet. Backing out of a window with Esc or a backdrop click plays the cancel sound, but only when that does something (a popup that can't be cancelled stays quiet).
+- **Sounds:** the dialogue box and narration can play a sound as text types: set **Typing Sound** in their Inspector (with how often it plays, a little random pitch, and its audio bus), and the dialogue box can give each speaker their own sound and pitch (see **Voices by speaker**). Popup and choice buttons click with the project's button sounds (**Project Settings > omni_button/sound**), while the text boxes you click to move on, and toasts, stay quiet. Backing out of a window with Esc or a backdrop click plays the cancel sound, but only when that does something (a popup that can't be cancelled stays quiet).
 - **Toasts:** never take focus. A popup open at the same time keeps working.
 - **Dialogue box:** keeps the same size the whole time. On a line with answers, the question types on the left and the answers appear on the right once it's done. Long answers wrap and share one font size. An answer that still doesn't fit gets taller, and the answer list scrolls.
 - **Pausing:** windows keep working while the game is paused, and can pause it themselves (**Window > Pause Tree**).

@@ -82,6 +82,9 @@ var _options := PackedStringArray()
 var _option_nodes: Array[Control] = []
 var _blink: Tween
 var _sound_player: AudioStreamPlayer
+# this line's typing sound and base pitch (a speaker's voice). null uses typing_sound.
+var _line_sound: AudioStream
+var _line_pitch := 1.0
 var _skip_available := false
 
 func _ready() -> void:
@@ -116,6 +119,8 @@ func _show_text(text: String, options: PackedStringArray, speed: float, prepare:
 	_options = options
 	_clear_options()
 	_set_indicator(false)
+	_line_sound = null
+	_line_pitch = 1.0
 	if prepare.is_valid():
 		prepare.call()
 	_layout_for_line(not options.is_empty())
@@ -322,15 +327,30 @@ func _set_indicator(on: bool) -> void:
 		_blink.tween_property(continue_indicator, "modulate:a", 1.0, 0.5)
 
 func _on_char_revealed(index: int, character: String) -> void:
-	if typing_sound == null or index % typing_sound_every != 0 or character.strip_edges() == "":
+	var sound := _line_sound if _line_sound != null else typing_sound
+	if sound == null or index % typing_sound_every != 0 or character.strip_edges() == "":
 		return
 	if _sound_player == null:
 		_sound_player = AudioStreamPlayer.new()
 		add_child(_sound_player)
-	_sound_player.stream = typing_sound
+	_sound_player.stream = sound
 	_sound_player.bus = typing_sound_bus
-	_sound_player.pitch_scale = 1.0 + randf_range(-typing_pitch_variation, typing_pitch_variation)
+	_sound_player.pitch_scale = maxf(_line_pitch + randf_range(-typing_pitch_variation, typing_pitch_variation), 0.01)
 	_sound_player.play()
+
+## gives the line being shown its own typing sound and base pitch, call it from the line's
+## prepare. a null [param sound] keeps [member typing_sound].
+func _set_line_voice(sound: AudioStream, pitch: float = 1.0) -> void:
+	_line_sound = sound
+	_line_pitch = pitch if pitch > 0.0 else 1.0
+
+## returns [param value] as an [AudioStream]. a stream comes back as is, a resource path gets loaded, anything else gives [code]null[/code].
+static func to_sound(value: Variant) -> AudioStream:
+	if value is AudioStream:
+		return value
+	if value is String and value != "" and ResourceLoader.exists(value):
+		return load(value) as AudioStream
+	return null
 
 ## returns [param value] as a [Texture2D]. a texture comes back as is, a resource path gets loaded, anything else gives [code]null[/code].
 static func to_texture(value: Variant) -> Texture2D:

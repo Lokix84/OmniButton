@@ -388,6 +388,28 @@ func _run() -> void:
 	own.dialogue_box = own_box
 	given = await _play(own, "plain_options", [0])
 	_check(given.get("num") == 0 and own.get_answer("num") == 0 and dlg.get_answer("num") == 1, "a runner works on its own windows with its own answers")
+
+	# --- voices: each speaker's own typing sound and pitch, a line's voice wins
+	var tick := AudioStreamGenerator.new()
+	var guard_tick := AudioStreamGenerator.new()
+	var line_tick := AudioStreamGenerator.new()
+	own_box.typing_sound = tick
+	own_box.typing_sound_every = 1
+	own_box.typing_pitch_variation = 0.0
+	own_box.speaker_sounds = {"Guard": guard_tick}
+	own_box.speaker_pitches = {"Guard": 0.5}
+	var voices := []
+	for line in [["Guard", null], ["Mira", null], ["Guard", line_tick]]:
+		own_box.show_line(line[0], "hello there", null, "left", PackedStringArray(), 0.0, line[1])
+		for i in 10:
+			await process_frame
+		var p: AudioStreamPlayer = own_box._sound_player
+		voices.append([p.stream if p != null else null, p.pitch_scale if p != null else 0.0])
+		own_box.advance()
+		await process_frame
+	_check(voices[0][0] == guard_tick and is_equal_approx(voices[0][1], 0.5), "a speaker ticks with their own sound and pitch")
+	_check(voices[1][0] == tick and is_equal_approx(voices[1][1], 1.0), "a speaker who isn't listed uses the typing sound")
+	_check(voices[2][0] == line_tick and is_equal_approx(voices[2][1], 0.5), "a line's own voice wins over the speaker's sound")
 	own_box.queue_free()
 
 	dlg.queue_free()
