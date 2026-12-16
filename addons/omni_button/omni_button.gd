@@ -518,22 +518,31 @@ var _cooldown_trigger := CooldownTrigger.NONE
 @export var hide_cooldown_during_hold_build_up: bool = true
 
 @export_group("Sound")
-## plays when it gets pressed. empty uses the project's press sound
-## ([b]Project Settings > omni_button/sound/press_sound[/b]).
+## plays when it gets pressed. empty uses the theme's [code]pressed_sound[/code], then the project's
+## press sound ([b]Project Settings > omni_button/sound/press_sound[/b]).
 @export var press_sound: AudioStream
-## plays when the pointer comes onto it. empty uses the project's hover sound.
+## plays when the pointer comes onto it. empty uses the theme's [code]hover_sound[/code], then the
+## project's.
 @export var hover_sound: AudioStream
-## falls back on the project's sounds when this button doesn't set its own. only buttons you can
-## press (enable_pressed_actions on) use them, so plain text stays quiet. turn it off for things like
-## joysticks or text boxes you click to move on.
+## plays when keys or a gamepad move focus onto it (not on a click, or a menu grabbing focus as it
+## opens). empty uses the theme's [code]focus_sound[/code], then the project's.
+@export var focus_sound: AudioStream
+## plays when it gets pressed while [member disabled], a "can't do that" bump. empty uses the theme's
+## [code]pressed_disabled_sound[/code], then the project's.
+@export var disabled_sound: AudioStream
+## falls back on the theme's and the project's sounds when this button doesn't set its own. only
+## buttons you can press (enable_pressed_actions on) use them, so plain text stays quiet. turn it off
+## for things like joysticks or text boxes you click to move on.
 @export var use_default_sounds: bool = true
-## plays the cancel sound ([b]omni_button/sound/cancel_sound[/b]) instead of the press sound, for
-## Back and Close buttons. its own [member press_sound] still wins.
+## plays the cancel sound (the theme's [code]cancel_sound[/code], else
+## [b]omni_button/sound/cancel_sound[/b]) instead of the press sound, for Back and Close buttons.
+## its own [member press_sound] still wins.
 @export var cancel_button: bool = false
-## audio bus for this button's sounds. empty uses [b]omni_button/sound/bus[/b].
+## audio bus for this button's sounds. empty uses [b]omni_button/sound/bus[/b], and if that's empty
+## too, the engine's [b]audio/buses/gui_theme_bus[/b].
 @export var sound_bus: StringName = &""
-## volume of this button's own [member press_sound] / [member hover_sound], in dB (0 is as is,
-## -6 about half as loud). the project sounds use their own volumes in [b]omni_button/sound[/b].
+## volume of this button's own sounds, in dB (0 is as is, -6 about half as loud). theme and project
+## sounds use the project's volume for that sound in [b]omni_button/sound[/b].
 @export_range(-40.0, 12.0, 0.5, "suffix:dB") var sound_volume_db: float = 0.0
 #endregion
 
@@ -1024,7 +1033,10 @@ func _notification(what: int) -> void:
 			OmniButtonInput.on_mouse_entered(self)
 		NOTIFICATION_MOUSE_EXIT:
 			OmniButtonInput.on_mouse_exited(self)
-		NOTIFICATION_FOCUS_ENTER, NOTIFICATION_FOCUS_EXIT:
+		NOTIFICATION_FOCUS_ENTER:
+			OmniButtonSound.focus(self)
+			_on_focus_changed()
+		NOTIFICATION_FOCUS_EXIT:
 			_on_focus_changed()
 		NOTIFICATION_RESIZED:
 			_layout_content()

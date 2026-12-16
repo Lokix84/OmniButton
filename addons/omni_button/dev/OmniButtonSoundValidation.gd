@@ -1,7 +1,8 @@
 extends SceneTree
-# checks OmniButton's press, hover and cancel sounds: a button's own sound wins, pressable buttons
-# fall back on the project's sounds, plain text and opted out buttons stay quiet, the bus is right,
-# and Back buttons and windows backing out play the cancel sound.
+# checks OmniButton's press, hover, focus, disabled and cancel sounds: a button's own sound wins,
+# then the theme's, then the project's; plain text and opted out buttons stay quiet, the bus is
+# right, focus only sounds for key/gamepad moves, and Back buttons and windows backing out play the
+# cancel sound.
 # usage: godot --headless --path . -s res://addons/omni_button/dev/OmniButtonSoundValidation.gd
 
 var _failures: Array[String] = []
@@ -21,7 +22,7 @@ func _run() -> void:
 	ResourceSaver.save(def_hover, dir + "hover.tres")
 	ResourceSaver.save(_tone(220.0), dir + "cancel.tres")
 	var old_cancel = ProjectSettings.get_setting(OmniButtonSound.CANCEL_SETTING, "")
-	var old := [ProjectSettings.get_setting(OmniButtonSound.PRESS_SETTING, ""), ProjectSettings.get_setting(OmniButtonSound.HOVER_SETTING, ""), ProjectSettings.get_setting(OmniButtonSound.BUS_SETTING, "Master")]
+	var old := [ProjectSettings.get_setting(OmniButtonSound.PRESS_SETTING, ""), ProjectSettings.get_setting(OmniButtonSound.HOVER_SETTING, ""), ProjectSettings.get_setting(OmniButtonSound.BUS_SETTING, "")]
 	AudioServer.add_bus(AudioServer.bus_count)
 	AudioServer.set_bus_name(AudioServer.bus_count - 1, "TestUI")
 
@@ -126,6 +127,7 @@ func _run() -> void:
 		_check(menu.back_button.cancel_button, path.get_file() + "'s Back button plays the cancel sound")
 		menu.queue_free()
 	ProjectSettings.set_setting(OmniButtonSound.CANCEL_SETTING, old_cancel)
+	await _check_theme_sounds(dir)
 
 	_set_defaults(old[0], old[1], old[2])
 	for f in ["press.tres", "hover.tres", "cancel.tres"]:
@@ -139,6 +141,128 @@ func _run() -> void:
 			push_error(failure)
 		print("OmniButton sound validation failed (%d/%d checks)." % [_failures.size(), _checks])
 		quit(1)
+
+## godot 4.8 theme sounds, focus, disabled presses and the engine's theme bus.
+func _check_theme_sounds(dir: String) -> void:
+	var project_press := _loaded(dir + "press.tres")
+	var t_press := _tone(500.0)
+	var t_var := _tone(520.0)
+	var t_stock := _tone(540.0)
+	var t_hover := _tone(560.0)
+	var t_focus := _tone(580.0)
+	var t_nope := _tone(600.0)
+	var t_cancel := _tone(620.0)
+	var theme := Theme.new()
+	theme.set_sound(&"pressed_sound", &"OmniButton", t_press)
+	theme.set_sound(&"hover_sound", &"Button", t_hover)
+	theme.set_sound(&"pressed_sound", &"FancyButton", t_var)
+	theme.set_type_variation(&"FancyButton", &"OmniButton") # godot only finds a variation the theme declares
+	theme.set_sound(&"focus_sound", &"OmniButton", t_focus)
+	theme.set_sound(&"pressed_disabled_sound", &"OmniButton", t_nope)
+	theme.set_sound(&"cancel_sound", &"OmniButton", t_cancel)
+	_set_defaults(dir + "press.tres", dir + "hover.tres", "TestUI")
+
+	_stop_all()
+	var themed := _button(true)
+	themed.theme = theme
+	OmniButtonInput._emit_pressed(themed, "test")
+	_check(_playing(t_press) and not _playing(project_press), "the theme's OmniButton pressed_sound wins over the project's")
+	OmniButtonInput.on_mouse_entered(themed)
+	_check(_playing(t_hover), "a sound set on the stock Button type reaches OmniButtons too")
+	var fancy := _button(true)
+	fancy.theme = theme
+	fancy.theme_type_variation = &"FancyButton"
+	OmniButtonInput._emit_pressed(fancy, "test")
+	_check(_playing(t_var), "the button's theme type variation wins over the OmniButton type")
+	var own := _button(true)
+	own.theme = theme
+	var mine := _tone(700.0)
+	own.press_sound = mine
+	_stop_all()
+	OmniButtonInput._emit_pressed(own, "test")
+	_check(_playing(mine) and not _playing(t_press), "a button's own sound wins over the theme's")
+	var text_only := _button(false)
+	text_only.theme = theme
+	_stop_all()
+	OmniButtonInput._emit_pressed(text_only, "test")
+	_check(not _playing(t_press), "plain text ignores the theme's sounds")
+	ProjectSettings.set_setting(OmniButtonSound.PRESS_VOLUME_SETTING, -5.0)
+	OmniButtonSound.reload_defaults()
+	OmniButtonInput._emit_pressed(themed, "test")
+	_check(is_equal_approx(_player(t_press).volume_db, -5.0), "a theme sound plays at the project's volume for it")
+	ProjectSettings.set_setting(OmniButtonSound.PRESS_VOLUME_SETTING, 0.0)
+	OmniButtonSound.reload_defaults()
+
+	# focus: only when keys or a gamepad move it
+	var a := _button(true)
+	a.theme = theme
+	a.focus_mode = Control.FOCUS_ALL
+	var b := _button(true)
+	b.theme = theme
+	b.focus_mode = Control.FOCUS_ALL
+	await process_frame
+	_stop_all()
+	a.grab_focus()
+	_check(not _playing(t_focus), "grabbing focus from code (a menu opening) is quiet")
+	Input.action_press(&"ui_down")
+	b.grab_focus()
+	_check(_playing(t_focus), "focus moved by a navigation key plays the focus sound")
+	Input.action_release(&"ui_down")
+	await process_frame
+	b.release_focus()
+
+	# disabled: pressing a locked button bumps
+	var locked := _button(true)
+	locked.theme = theme
+	locked.disabled = true
+	_stop_all()
+	OmniButtonInput.gui_input(locked, _click(locked, false))
+	_check(not _playing(t_nope), "moving over a disabled button doesn't bump")
+	OmniButtonInput.gui_input(locked, _click(locked, true))
+	_check(_playing(t_nope), "pressing a disabled button plays the theme's pressed_disabled_sound")
+	var before: int = OmniButtonSound._last_disabled[locked.get_instance_id()]
+	OmniButtonInput.gui_input(locked, _click(locked, true))
+	_check(OmniButtonSound._last_disabled[locked.get_instance_id()] == before, "a second press right after (a touch's pretend click) doesn't bump again")
+	_stop_all()
+	OmniButtonInput.gui_input(themed, _click(themed, true))
+	_check(not _playing(t_nope), "an enabled button doesn't play the disabled sound")
+	var nope_project := _tone(640.0)
+	ResourceSaver.save(nope_project, dir + "nope.tres")
+	ProjectSettings.set_setting(OmniButtonSound.DISABLED_SETTING, dir + "nope.tres")
+	OmniButtonSound.reload_defaults()
+	var plain_locked := _button(true)
+	plain_locked.disabled = true
+	OmniButtonInput.gui_input(plain_locked, _click(plain_locked, true))
+	_check(_playing(_loaded(dir + "nope.tres")), "with no theme sound, a disabled press uses omni_button/sound/disabled_sound")
+	ProjectSettings.set_setting(OmniButtonSound.DISABLED_SETTING, "")
+	DirAccess.remove_absolute(dir + "nope.tres")
+
+	# cancel from a themed control
+	_stop_all()
+	OmniButtonSound.cancel(themed)
+	_check(_playing(t_cancel), "backing out from a themed control plays the theme's cancel_sound")
+
+	# bus: an empty omni_button/sound/bus falls back on the engine's gui_theme_bus
+	var old_engine_bus = ProjectSettings.get_setting(OmniButtonSound.ENGINE_BUS_SETTING, "Master")
+	ProjectSettings.set_setting(OmniButtonSound.ENGINE_BUS_SETTING, "TestUI")
+	_set_defaults(dir + "press.tres", dir + "hover.tres", "")
+	OmniButtonInput._emit_pressed(themed, "test")
+	_check(_player(t_press).bus == &"TestUI", "an empty omni bus plays on audio/buses/gui_theme_bus")
+	ProjectSettings.set_setting(OmniButtonSound.ENGINE_BUS_SETTING, old_engine_bus)
+	OmniButtonSound.reload_defaults()
+
+func _click(b: OmniButton, pressed: bool) -> InputEvent:
+	if not pressed:
+		var m := InputEventMouseMotion.new()
+		m.global_position = b.get_global_rect().get_center()
+		m.position = m.global_position
+		return m
+	var e := InputEventMouseButton.new()
+	e.button_index = MOUSE_BUTTON_LEFT
+	e.pressed = true
+	e.global_position = b.get_global_rect().get_center()
+	e.position = e.global_position
+	return e
 
 func _button(pressable: bool) -> OmniButton:
 	var b := OmniButton.new()

@@ -37,6 +37,8 @@ static func gui_input(_o: OmniButton, event: InputEvent) -> void:
 	if _o.finish_typewriter_on_press and _o._tw_active and is_press_input(_o, event):
 		_o.skip_typewriter()
 	if _o._disabled:
+		if is_press_input(_o, event) and input_inside(_o, event):
+			OmniButtonSound.disabled(_o)
 		return
 	if _o._cooldown_trigger != _o.CooldownTrigger.NONE and _o._cooldown_active and not _o._is_pressed:
 		return
@@ -236,7 +238,10 @@ static func try_process_activation_action(_o: OmniButton, event: InputEvent) -> 
 		_o.skip_typewriter()
 		_o.get_viewport().set_input_as_handled()
 		return true
-	if _o._disabled or _o._follow_mode != _o.FollowMode.NONE:
+	if _o._disabled:
+		OmniButtonSound.disabled(_o)
+		return false
+	if _o._follow_mode != _o.FollowMode.NONE:
 		return false
 	if _o._cooldown_trigger != _o.CooldownTrigger.NONE and _o._cooldown_active and not _o._is_pressed:
 		return false

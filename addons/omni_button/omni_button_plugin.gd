@@ -60,22 +60,24 @@ func _sync_autoloads() -> void:
 		elif not wanted and present:
 			remove_autoload_singleton(a[0])
 
-## project settings > omni_button/sound/*: the press, hover and cancel sounds every pressable
-## OmniButton (and window backing out) uses unless it sets its own, and the bus they play on.
+## project settings > omni_button/sound/*: the press, hover, cancel, focus and disabled sounds every
+## pressable OmniButton (and window backing out) uses unless it or the theme sets its own, and the
+## bus they play on.
 func _register_sound_settings() -> void:
-	for entry in [[OmniButtonSound.PRESS_SETTING, ""], [OmniButtonSound.HOVER_SETTING, ""], [OmniButtonSound.CANCEL_SETTING, ""]]:
+	for entry in [[OmniButtonSound.PRESS_SETTING, ""], [OmniButtonSound.HOVER_SETTING, ""], [OmniButtonSound.CANCEL_SETTING, ""], [OmniButtonSound.FOCUS_SETTING, ""], [OmniButtonSound.DISABLED_SETTING, ""]]:
 		if not ProjectSettings.has_setting(entry[0]):
 			ProjectSettings.set_setting(entry[0], entry[1])
 		ProjectSettings.set_initial_value(entry[0], entry[1])
 		ProjectSettings.add_property_info({"name": entry[0], "type": TYPE_STRING, "hint": PROPERTY_HINT_FILE, "hint_string": "*.wav,*.ogg,*.mp3"})
 		ProjectSettings.set_as_basic(entry[0], true)
+	# empty plays on the engine's audio/buses/gui_theme_bus, like stock buttons' theme sounds
 	if not ProjectSettings.has_setting(OmniButtonSound.BUS_SETTING):
-		ProjectSettings.set_setting(OmniButtonSound.BUS_SETTING, "Master")
-	ProjectSettings.set_initial_value(OmniButtonSound.BUS_SETTING, "Master")
+		ProjectSettings.set_setting(OmniButtonSound.BUS_SETTING, "")
+	ProjectSettings.set_initial_value(OmniButtonSound.BUS_SETTING, "")
 	ProjectSettings.add_property_info({"name": OmniButtonSound.BUS_SETTING, "type": TYPE_STRING})
 	ProjectSettings.set_as_basic(OmniButtonSound.BUS_SETTING, true)
 	# how loud each project sound plays, in dB. 0 is the sound as is.
-	for setting in [OmniButtonSound.PRESS_VOLUME_SETTING, OmniButtonSound.HOVER_VOLUME_SETTING, OmniButtonSound.CANCEL_VOLUME_SETTING]:
+	for setting in [OmniButtonSound.PRESS_VOLUME_SETTING, OmniButtonSound.HOVER_VOLUME_SETTING, OmniButtonSound.CANCEL_VOLUME_SETTING, OmniButtonSound.FOCUS_VOLUME_SETTING, OmniButtonSound.DISABLED_VOLUME_SETTING]:
 		if not ProjectSettings.has_setting(setting):
 			ProjectSettings.set_setting(setting, 0.0)
 		ProjectSettings.set_initial_value(setting, 0.0)
