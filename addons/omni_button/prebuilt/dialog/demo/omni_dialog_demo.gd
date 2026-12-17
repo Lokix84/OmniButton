@@ -77,7 +77,7 @@ func _ready() -> void:
 		r.register_event("flash", _flash)
 		r.register_event("shake", _shake)
 		r.register_event("give_item", _give_item)
-	# the End key skips too (hold the button above the text, or hold End).
+	# the End key skips too (hold the button in the top right, or hold End).
 	for w in [dialog.get_dialogue(), dialog.get_narration(), scene_box, scene_narration]:
 		w.skip_action = &"ui_end"
 	for o: OmniOverlay in [overlay_a, overlay_b]:
