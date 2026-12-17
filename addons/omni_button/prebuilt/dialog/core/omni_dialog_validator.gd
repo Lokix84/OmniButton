@@ -17,7 +17,7 @@ class_name OmniDialogValidator
 
 ## the fields each line type uses (on top of [constant COMMON_FIELDS]).
 const LINE_FIELDS := {
-	"say": ["name", "text", "portrait", "side", "clear_portraits", "choices", "speed", "voice"],
+	"say": ["name", "text", "portrait", "side", "clear_portraits", "choices", "speed", "voice", "slot", "art", "enter", "leave"],
 	"narrate": ["text", "background", "choices", "speed"],
 	"toast": ["text", "duration"],
 	"alert": ["text", "title", "button"],
@@ -130,12 +130,41 @@ static func _check_line(problems: Array[Dictionary], entries: Dictionary, stored
 		_add(problems, "error", key, n, "\"side\" must be \"left\" or \"right\".")
 	if line.has("clear_portraits") and not str(line["clear_portraits"]) in ["left", "right", "both"]:
 		_add(problems, "error", key, n, "\"clear_portraits\" must be \"left\", \"right\" or \"both\".")
-	for f in ["portrait", "background", "voice"]:
+	for f in ["portrait", "background", "voice", "art"]:
 		if line.get(f) is String and line[f] != "" and not ResourceLoader.exists(line[f]):
 			_add(problems, "error", key, n, "%s not found: %s" % [f, line[f]])
+	if line.has("slot"):
+		_check_slot(problems, key, n, line["slot"])
+	if line.has("leave"):
+		var leaving: Variant = line["leave"]
+		for who in (leaving if leaving is Array else [leaving]):
+			if not who is String or who == "":
+				_add(problems, "error", key, n, "\"leave\" must be a name or a list of names.")
+				break
+	if line.has("enter"):
+		var entering: Variant = line["enter"]
+		for e in (entering if entering is Array else [entering]):
+			if e is String and e != "":
+				continue
+			if not e is Dictionary or str(e.get("name", "")) == "":
+				_add(problems, "error", key, n, "each \"enter\" needs a name: \"Miren\" or { \"name\": \"Miren\", \"side\": \"right\", \"slot\": 1 }.")
+				continue
+			for k in e:
+				if not k in ["name", "side", "slot", "art"]:
+					_add(problems, "warning", key, n, "\"enter\" doesn't use \"%s\" (it takes name, side, slot and art)." % k)
+			if e.has("side") and not str(e["side"]) in ["left", "right"]:
+				_add(problems, "error", key, n, "\"enter\" side must be \"left\" or \"right\".")
+			if e.has("slot"):
+				_check_slot(problems, key, n, e["slot"])
+			if e.get("art") is String and e["art"] != "" and not ResourceLoader.exists(e["art"]):
+				_add(problems, "error", key, n, "art not found: %s" % e["art"])
 	if line.has("choices"):
 		_check_choices(problems, entries, stored, key, n, line["choices"])
 	_check_common(problems, stored, key, n, line)
+
+static func _check_slot(problems: Array[Dictionary], key: String, n: int, slot: Variant) -> void:
+	if not (slot is int or slot is float) or int(slot) != slot or slot < 0 or slot > 2:
+		_add(problems, "error", key, n, "\"slot\" must be 0 (front), 1 or 2 (back).")
 
 static func _check_choices(problems: Array[Dictionary], entries: Dictionary, stored: Dictionary, key: String, n: int, group: Variant) -> void:
 	if not group is Dictionary:

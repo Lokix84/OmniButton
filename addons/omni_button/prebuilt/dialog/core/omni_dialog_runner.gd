@@ -292,11 +292,9 @@ func _run_line(line: Dictionary, given: Dictionary) -> String:
 ## a dialogue or narration line, maybe with answers.
 func _run_text_line(line: Dictionary, given: Dictionary, kind: String) -> String:
 	var group := _choices(line)
-	# runs even while skipping, so the portraits are right when the skip stops.
-	if kind == "dialogue_box" and line.has("clear_portraits"):
-		var box := _get_window(kind, false) as OmniDialogueBox
-		if box != null:
-			box.clear_portraits(str(line["clear_portraits"]))
+	# runs even while skipping, so the portraits and the stage are right when the skip stops.
+	if kind == "dialogue_box":
+		_stage_line(line)
 	if _skipping:
 		if group["options"].is_empty():
 			return ""
@@ -318,13 +316,35 @@ func _run_text_line(line: Dictionary, given: Dictionary, kind: String) -> String
 	var pick := -1
 	if kind == "dialogue_box":
 		pick = await (window as OmniDialogueBox).show_line(_tr(line.get("name", "")), _tr(line.get("text", "")),
-			line.get("portrait"), str(line.get("side", "left")), labels, speed, line.get("voice"))
+			line.get("portrait"), str(line.get("side", "")), labels, speed, line.get("voice"),
+			int(line.get("slot", -1)), line.get("art"))
 	else:
 		_put_backdrop(window as OmniNarration)
 		pick = await (window as OmniNarration).show_text(_tr(line.get("text", "")), line.get("background"), labels, speed)
 	if group["options"].is_empty():
 		return ""
 	return await _apply_option(group, pick, given)
+
+## a dialogue line's "clear_portraits", "leave" and "enter", and while skipping the speaker stepping
+## onto the stage too, so whoever should be standing there is when the skip stops.
+func _stage_line(line: Dictionary) -> void:
+	var stage_fields := line.has("enter") or line.has("leave") or (_skipping and line.has("name"))
+	var box := _get_window("dialogue_box", stage_fields) as OmniDialogueBox
+	if box == null:
+		return
+	if line.has("clear_portraits"):
+		box.clear_portraits(str(line["clear_portraits"]))
+	var leaving: Variant = line.get("leave", [])
+	for who in (leaving if leaving is Array else [leaving]):
+		box.stage_leave(_tr(str(who)), _skipping)
+	var entering: Variant = line.get("enter", [])
+	for e in (entering if entering is Array else [entering]):
+		if e is Dictionary:
+			box.stage_enter(_tr(str(e.get("name", ""))), str(e.get("side", "")), int(e.get("slot", -1)), e.get("art"), _skipping)
+		elif e is String:
+			box.stage_enter(_tr(e), "", -1, null, _skipping)
+	if _skipping and str(line.get("name", "")) != "":
+		box.stage_enter(_tr(str(line["name"])), str(line.get("side", "")), int(line.get("slot", -1)), line.get("art") if line.get("art") != null else line.get("portrait"), true)
 
 ## the line's "choices" group, minus any options whose conditions fail.
 ## returns { "id": String, "options": Array[Dictionary] (with "_index": where it was originally) }.

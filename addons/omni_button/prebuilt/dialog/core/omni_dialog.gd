@@ -104,12 +104,12 @@ func confirm(text: String, title: String = "", yes: String = "Yes", no: String =
 func choose(text: String, options: PackedStringArray, title: String = "") -> int:
 	return await get_popup().choose(text, options, title)
 
-## shows one line in the dialogue box. [param portrait] is a [Texture2D] or a resource path, [param side] is [code]"left"[/code] or [code]"right"[/code]. a bunch of [method say] calls in a row reads as one conversation, the box stays open between lines.
-func say(speaker: String, text: String, portrait: Variant = null, side: String = "left") -> void:
+## shows one line in the dialogue box. [param portrait] is a [Texture2D] or a resource path, [param side] is [code]"left"[/code] or [code]"right"[/code] (empty is left, or where they already stand on the stage). a bunch of [method say] calls in a row reads as one conversation, the box stays open between lines.
+func say(speaker: String, text: String, portrait: Variant = null, side: String = "") -> void:
 	await get_dialogue().say(speaker, text, portrait, side)
 
 ## shows a dialogue line with answers in the dialogue box. returns the index picked.
-func ask(speaker: String, text: String, options: PackedStringArray, portrait: Variant = null, side: String = "left") -> int:
+func ask(speaker: String, text: String, options: PackedStringArray, portrait: Variant = null, side: String = "") -> int:
 	return await get_dialogue().ask(speaker, text, options, portrait, side)
 
 ## shows one full screen narration line. [param background] is a [Texture2D] or a resource path, [code]null[/code] keeps the current one while narration stays open.

@@ -27,6 +27,7 @@ dialog/
 │   ├── popup/          omni_popup.tscn         alert, confirm, choice
 │   ├── toast/          omni_toast.tscn         short messages that go away on their own
 │   ├── dialogue_box/   omni_dialogue_box.tscn  speaker, portrait, typing text, answers
+│   │                   omni_character_stage.gd full size art on screen, visual novel style
 │   ├── narration/      omni_narration.tscn     full screen text over an optional background
 │   └── choice_rows/    omni_choice_rows.tscn   pick one per row, then Confirm
 ├── parts/          CUSTOMIZE SHAPE: the repeated pieces windows are built from
@@ -70,6 +71,13 @@ The method names are the same either way.
 - **Portraits by speaker:** fill **Portraits > Speaker Portraits** (speaker name to a texture or path) and a line with no `portrait` uses its speaker's, so a story file only needs the name. A line's own portrait still wins. From code: `OmniDialog.get_dialogue().speaker_portraits["Guard"] = "res://portraits/guard.png"`.
 - **Voices by speaker:** fill **Voices > Speaker Sounds** (speaker name to an audio stream or path) and each speaker's text ticks with their own sound; anyone not listed uses **Typing Sound**. **Voices > Speaker Pitches** (speaker name to a number, 1 is normal) plays a speaker's sound higher or lower, so one sound file can give everyone a different voice. A `say` line's `"voice"` field (a sound's path) overrides the speaker's sound for that one line. From code: `OmniDialog.get_dialogue().speaker_sounds["Guard"] = "res://sounds/guard_blip.wav"`.
 - **Facing the middle:** turn on **Portraits > Flip Right Portrait** to mirror the right side's picture, so portraits drawn facing right look toward the middle from both sides.
+- **Visual novel stage:** set **Portraits > Portrait Style** to **Stage**. The portraits in the box hide, and full size art stands on the left and right of the screen behind the box instead.
+  - **Places:** each side has 3 places, filled in the order people turn up. The first person stands at the outer edge, the next a step in toward the middle, the third another step in, each a little darker (**Depth Modulate**) and partly covered by the one before. Everyone is drawn the same size, so nobody's height is made up; **Back Scale** below 1 shrinks each later place if you want depth. **Stage > Front At Center** turns the order round (the first person nearest the middle). Up to 6 people fit on screen. **Art Height**, **Front X** (where the innermost place sits) and **Spacing** set how big they are and how much they overlap.
+  - **Who stands where:** someone who talks steps onto the stage, on their `side` and in the front-most free place, and stays there until they leave or the box closes. Talking again with no `side` keeps them where they are. A `slot` (0 to 2) puts them in that place; whoever stood there swaps with them. A full side sends its back person off for someone new. With **Speaker To Front** on, whoever talks swaps up to the front.
+  - **Who's talking:** the speaker is at full brightness and drawn in front of everyone, even from the third place, while keeping their place. Everyone else is dimmed with **Listener Modulate**. A line with no name dims everyone.
+  - **Art:** fill **Stage > Speaker Art** (speaker name to a texture or path), like Speaker Portraits. A line's own `art` wins (handy for a different pose), and anyone with no art stands in their portrait. Art drawn bigger than its own size (pixel art) keeps sharp pixels; turn off **Stage > Sharp Pixels** to smooth it.
+  - **More than one name:** someone who speaks as both `"Dawn"` and `"Dawn Loftinsen"` would stand there twice. Fill **Stage > Speaker Ids** (each name to one id, like `"dawn"`) and both names are the same person on the stage.
+  - **Walking on and off:** people slide in and out over **Move Time**. From code: `stage_enter(name, side, place, art)` puts someone up without them talking, `stage_leave(name)` takes them off, and `clear_portraits("left")` clears a side. In a story file, a `say` line's `"enter"` (a name, or `{ "name": "Miren", "side": "right", "slot": 1, "art": "..." }`, or a list of them) and `"leave"` (a name or a list) do the same before the line shows. Skipping still places everyone, so the stage is right when the skip stops.
 - Every call can be awaited and returns when the window is done. A call made while a window is busy waits for its turn.
 - **Autoload:** creates each window the first time it's needed and reuses it.
 - **Dropped-in window:** uses its own Inspector settings, such as slower text or a different animation. Dropped-in windows are hidden until shown. Click the eye icon in the Scene dock to preview one while you edit.
@@ -160,7 +168,7 @@ An entry can also be an object, `{ "skippable": false, "lines": [ ... ] }`, for 
 
 | `type` | Shows | Fields |
 |---|---|---|
-| `say` (default) | dialogue box | `name`, `text`, `portrait`, `side`, `clear_portraits`, `choices`, `speed`, `voice` |
+| `say` (default) | dialogue box | `name`, `text`, `portrait`, `side`, `clear_portraits`, `choices`, `speed`, `voice`, and on the stage `slot`, `art`, `enter`, `leave` |
 | `narrate` | narration | `text`, `background`, `choices`, `speed` |
 | `toast` | toast | `text`, `duration` |
 | `alert` | popup | `text`, `title`, `button` |
@@ -229,8 +237,9 @@ It reports:
   - `next` / `on_yes` / `on_no` / `goto` pointing to an entry that doesn't exist;
   - missing text;
   - options without text;
-  - portraits or backgrounds that don't exist;
-  - a `side` other than left / right;
+  - portraits, art or backgrounds that don't exist;
+  - a `side` other than left / right, or a `slot` other than 0, 1 or 2;
+  - an `enter` without a name, or a `leave` that isn't a name or a list of names;
   - malformed `choices`, `if`, `set`, `event` and `wait`.
 - **Warnings:**
   - misspelled or unused fields (`"nmae"`);

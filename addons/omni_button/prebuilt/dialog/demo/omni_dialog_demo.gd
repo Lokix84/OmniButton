@@ -20,6 +20,12 @@ const DialogScript := preload("res://addons/omni_button/prebuilt/dialog/core/omn
 const STORY := "res://addons/omni_button/prebuilt/dialog/demo/story/gate_story.json"
 const GUARD := "res://addons/omni_button/prebuilt/dialog/demo/icons/Icon-Sword1.png"
 const MIRA := "res://addons/omni_button/prebuilt/dialog/demo/icons/Icon-Potion6.png"
+## tall stand-ins for full size character art, for the visual novel stage.
+const STAGE_ART := {
+	"Gate Guard": "res://addons/omni_button/prebuilt/dialog/demo/stage/stage_guard-placeholder.png",
+	"Mira": "res://addons/omni_button/prebuilt/dialog/demo/stage/stage_mira-placeholder.png",
+	"Scout": "res://addons/omni_button/prebuilt/dialog/demo/stage/stage_scout-placeholder.png",
+}
 const BACKGROUND := "res://addons/omni_button/OmniButtonGDV1.png"
 const OPTION_SCENE := "res://addons/omni_button/prebuilt/dialog/parts/omni_option_button.tscn"
 const LOOKS := {
@@ -97,7 +103,7 @@ func _connect_buttons() -> void:
 		"ToastButton": _on_toast, "AlertButton": _on_alert, "ConfirmButton": _on_confirm,
 		"ChooseButton": _on_choose, "ChainButton": _on_chain, "ShopButton": _on_shop, "ChoiceRowsButton": _on_choice_rows,
 		"ConversationButton": _on_conversation, "AskButton": _on_ask, "LongAskButton": _on_long_ask,
-		"NarrationButton": _on_narration, "MixedButton": _on_mixed,
+		"NarrationButton": _on_narration, "MixedButton": _on_mixed, "StageButton": _on_stage,
 		"OpeningButton": _play.bind("opening"), "GateButton": _play.bind("gate"),
 		"MarketButton": _play.bind("market"), "CheckFileButton": _on_check_file,
 		"ResetButton": _on_reset_answers,
@@ -242,6 +248,24 @@ func _on_mixed() -> void:
 		_target("toast").toast("You feel rested")
 	await box.say("Mira", "Much better." if rest else "Suit yourself.", MIRA, "right")
 	_add_log("mixed scene finished (rest = %s)" % rest)
+
+## the same box with portrait_style on STAGE: full size art on both sides, a quiet one standing
+## behind, someone walking off. the box goes back to portraits in the box after.
+func _on_stage() -> void:
+	var box: OmniDialogueBox = scene_box if use_scene else dialog.get_dialogue()
+	var was := box.portrait_style
+	box.portrait_style = OmniDialogueBox.PortraitStyle.STAGE
+	box.speaker_art = STAGE_ART
+	var none := PackedStringArray()
+	box.stage_enter("Scout", "left", 1)
+	await box.show_line("Gate Guard", "Halt! All of you, stay where you are.", null, "right")
+	await box.show_line("Mira", "Easy. We're only passing through.", null, "left")
+	await box.show_line("Scout", "Speak for yourself. I'm staying right here.", null, "", none, 0.0, null, 0)
+	box.stage_leave("Mira")
+	await box.show_line("Gate Guard", "...Fine. One of you goes, one of you stays.")
+	await box.close()
+	box.portrait_style = was
+	_add_log("stage scene finished (show_line with side / place, stage_enter, stage_leave)")
 
 #endregion
 
