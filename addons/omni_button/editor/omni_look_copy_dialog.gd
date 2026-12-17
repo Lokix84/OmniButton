@@ -1,7 +1,7 @@
 @tool
 extends ConfirmationDialog
 ## project > tools > OmniButton - Make Local Look: pick one of the prebuilt looks (bold, modern,
-## retro) and where to put it, and it saves your own copy of it and opens it in the inspector.
+## retro, minimal) and where to put it, and it saves your own copy of it and opens it in the inspector.
 
 const Copy := preload("res://addons/omni_button/editor/omni_scene_copy.gd")
 

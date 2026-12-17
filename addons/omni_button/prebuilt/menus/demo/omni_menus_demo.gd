@@ -27,6 +27,7 @@ const LOOKS := {
 	"modern": "res://addons/omni_button/prebuilt/style/looks/omni_dialog_modern.tres",
 	"retro": "res://addons/omni_button/prebuilt/style/looks/omni_dialog_retro.tres",
 	"bold": "res://addons/omni_button/prebuilt/style/looks/omni_dialog_bold.tres",
+	"minimal": "res://addons/omni_button/prebuilt/style/looks/omni_dialog_minimal.tres",
 }
 const TALK_KEY := KEY_T
 const TALK_BUTTON := JOY_BUTTON_Y
@@ -82,7 +83,7 @@ func _ready() -> void:
 	add_child(_save_slots)
 
 	# two settings just for the demo, they get a "Demo" tab on the options screen.
-	var looks := [["Modern", "modern"], ["Retro", "retro"], ["Bold", "bold"]]
+	var looks := [["Modern", "modern"], ["Retro", "retro"], ["Bold", "bold"], ["Minimal", "minimal"]]
 	if your_look != null:
 		looks.append(["Yours", "yours"])
 	OmniSettings.define("demo/look", "modern", {"page": "Demo", "label": "Look", "choices": looks, "apply": _apply_look})

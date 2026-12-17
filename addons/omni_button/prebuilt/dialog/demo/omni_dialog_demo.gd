@@ -32,6 +32,7 @@ const LOOKS := {
 	"Modern": "res://addons/omni_button/prebuilt/style/looks/omni_dialog_modern.tres",
 	"Retro": "res://addons/omni_button/prebuilt/style/looks/omni_dialog_retro.tres",
 	"Bold": "res://addons/omni_button/prebuilt/style/looks/omni_dialog_bold.tres",
+	"Minimal": "res://addons/omni_button/prebuilt/style/looks/omni_dialog_minimal.tres",
 }
 const SPEEDS := [["Normal", 1.0], ["Fast", 2.0], ["Instant", 0.0], ["Slow", 0.5]]
 const ANIMATIONS := ["None", "Fade", "Scale", "SlideUp", "SlideDown"]

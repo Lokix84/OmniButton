@@ -30,6 +30,7 @@ enum PauseLayout {
 #region Palette
 @export_group("Palette")
 ## behind the windows' panels and toasts (the stylized menus' background is a darker shade of it).
+## its alpha is how solid the panels are: lower it for see-through windows (the Minimal look).
 @export var background_color := Color(0.105, 0.115, 0.145):
 	set(v): background_color = v; _rebuild()
 ## the inside of buttons.
@@ -96,7 +97,8 @@ enum PauseLayout {
 ## how round button corners are, in pixels (panels get a little more, toasts more again). 0 is square.
 @export_range(0, 40, 1, "suffix:px") var corner_radius := 8:
 	set(v): corner_radius = v; _rebuild()
-## border thickness of buttons (panels and the focus outline get one more pixel).
+## border thickness of buttons (panels and the focus outline get one more pixel). 0 is borderless:
+## no lines on buttons or panels, and focus still gets a 2 pixel outline so you can see it.
 @export_range(0, 10, 1, "suffix:px") var border_width := 2:
 	set(v): border_width = v; _rebuild()
 ## how far buttons lean, like italics. 0 is upright, 0.2 is the Bold look's lean.
@@ -259,17 +261,19 @@ func _built() -> Dictionary:
 	var bw := border_width
 	c.normal = _piece(button_normal, _box(surface_color, border_color.lerp(surface_color, 0.35), bw, corner_radius))
 	c.hover = _piece(button_hover, _box(surface_color.lerp(accent_color, 0.22), border_color, bw, corner_radius))
-	c.focus = _piece(button_focus, _box(surface_color.lerp(accent_color, 0.12), accent_color.lightened(0.3), bw + 1, corner_radius))
+	# focus always gets a line you can see, even on a borderless look
+	c.focus = _piece(button_focus, _box(surface_color.lerp(accent_color, 0.12), accent_color.lightened(0.3), maxi(bw + 1, 2), corner_radius))
 	c.pressed = _piece(button_pressed, _box(accent_color.darkened(0.2), accent_color.lightened(0.3), bw, corner_radius))
 	c.disabled = _piece(button_disabled, _box(surface_color.darkened(0.25), muted_color, bw, corner_radius))
 	var panel_radius := corner_radius + 2 if corner_radius > 0 else 0
-	var panel := _box(Color(background_color, 0.96), border_color, bw + 1, panel_radius, 0.0)
+	# panels go borderless with the buttons, and follow the background's alpha (a touch under it)
+	var panel := _box(Color(background_color, background_color.a * 0.96), border_color, bw + 1 if bw > 0 else 0, panel_radius, 0.0)
 	_add_shadow(panel)
 	panel.set_content_margin(SIDE_LEFT, panel_padding.x)
 	panel.set_content_margin(SIDE_RIGHT, panel_padding.x)
 	panel.set_content_margin(SIDE_TOP, panel_padding.y)
 	panel.set_content_margin(SIDE_BOTTOM, panel_padding.y)
-	var toast := _box(Color(background_color, 0.94), border_color, bw, corner_radius * 2 + 2 if corner_radius > 0 else 0, slant * 0.75)
+	var toast := _box(Color(background_color, background_color.a * 0.94), border_color, bw, corner_radius * 2 + 2 if corner_radius > 0 else 0, slant * 0.75)
 	_add_shadow(toast)
 	toast.set_content_margin(SIDE_LEFT, roundf(panel_padding.x * 0.9))
 	toast.set_content_margin(SIDE_RIGHT, roundf(panel_padding.x * 0.9))

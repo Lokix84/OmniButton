@@ -7,6 +7,7 @@ const DialogScript := preload("res://addons/omni_button/prebuilt/dialog/core/omn
 const MODERN := preload("res://addons/omni_button/prebuilt/style/looks/omni_dialog_modern.tres")
 const RETRO := preload("res://addons/omni_button/prebuilt/style/looks/omni_dialog_retro.tres")
 const BOLD := preload("res://addons/omni_button/prebuilt/style/looks/omni_dialog_bold.tres")
+const MINIMAL := preload("res://addons/omni_button/prebuilt/style/looks/omni_dialog_minimal.tres")
 const PopupScene := preload("res://addons/omni_button/prebuilt/dialog/windows/popup/omni_popup.tscn")
 
 var _failures: Array[String] = []
@@ -16,15 +17,25 @@ func _initialize() -> void:
 	call_deferred("_run")
 
 func _run() -> void:
-	_check(MODERN is OmniDialogTheme and RETRO is OmniDialogTheme and BOLD is OmniDialogTheme, "the shipped looks load as OmniDialogTheme")
+	_check(MODERN is OmniDialogTheme and RETRO is OmniDialogTheme and BOLD is OmniDialogTheme and MINIMAL is OmniDialogTheme, "the shipped looks load as OmniDialogTheme")
 	_check(OmniDialogTheme.get_default() == MODERN, "the project default is the modern look")
-	for t: OmniDialogTheme in [MODERN, RETRO, BOLD]:
+	for t: OmniDialogTheme in [MODERN, RETRO, BOLD, MINIMAL]:
 		var th := t.theme
 		var complete := th != null and th.has_stylebox("panel", "PanelContainer") \
 			and th.has_stylebox("panel", "OmniDialogToast") and th.has_font_size("font_size", "OmniDialogTitle") \
 			and th.has_color("font_color", "OmniDialogName") and th.has_color("font_color", "OmniDialogIndicator") \
 			and t.option_normal != null and t.option_hover != null and t.option_pressed != null and t.option_focus != null
 		_check(complete, "%s defines panels, variations and option styles" % t.resource_path.get_file())
+
+	# minimal: borderless and see-through, focus still shows; solid looks stay solid
+	var m_panel := MINIMAL.theme.get_stylebox("panel", "PanelContainer") as StyleBoxFlat
+	var m_toast := MINIMAL.theme.get_stylebox("panel", "OmniDialogToast") as StyleBoxFlat
+	_check(m_panel.border_width_left == 0 and m_toast.border_width_left == 0 and (MINIMAL.option_normal as StyleBoxFlat).border_width_left == 0, "minimal: panels, toasts and buttons have no border")
+	_check(m_panel.bg_color.a < 0.7 and m_toast.bg_color.a < 0.7 and (MINIMAL.option_normal as StyleBoxFlat).bg_color.a < 0.2, "minimal: panels and buttons are see-through")
+	_check(m_panel.shadow_size == 0, "minimal: no shadow under panels")
+	_check((MINIMAL.option_focus as StyleBoxFlat).border_width_left == 2, "minimal: focus keeps a 2 pixel outline")
+	var solid := MODERN.theme.get_stylebox("panel", "PanelContainer") as StyleBoxFlat
+	_check(is_equal_approx(solid.bg_color.a, 0.96) and solid.border_width_left == MODERN.border_width + 1, "solid looks keep their panels as before")
 
 	var dlg = DialogScript.new()
 	root.add_child(dlg)

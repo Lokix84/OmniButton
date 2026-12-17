@@ -11,7 +11,7 @@ This page gets you from "just installed it" to a working title screen, level, pa
 | **Dialog windows** | Popups (alert, confirm, choice), toasts, an RPG dialogue box, full-screen narration, conversations written in JSON | `prebuilt/dialog/demo/omni_dialog_demo.tscn` | [dialog README](prebuilt/dialog/README.md) |
 | **Menus** | Title screen, pause menu and options screen with saved player settings, in a panel style and a full-screen stylized style | `prebuilt/menus/demo/omni_menus_demo.tscn` | [menus README](prebuilt/menus/README.md) |
 | **Controller cursor** | A ring on the joystick that clicks whatever is under it, for controller-first menus | `prebuilt/cursor/demo/omni_cursor_demo.tscn` | [cursor README](prebuilt/cursor/README.md) |
-| **Looks** | One file that styles every dialog window and menu: Modern, Retro and Bold ship | (any dialog or menu demo: the **Look** button / Demo tab) | [style README](prebuilt/style/README.md) |
+| **Looks** | One file that styles every dialog window and menu: Modern, Retro, Bold and Minimal ship | (any dialog or menu demo: the **Look** button / Demo tab) | [style README](prebuilt/style/README.md) |
 
 Every part is optional. Use only the buttons and the rest costs nothing.
 
@@ -27,7 +27,7 @@ Enabling the plugin adds:
 - an **omni_button** section in **Project Settings** (turn on **Advanced Settings** to see all of it);
 - **Project > Tools > OmniButton - Check Dialog Files**: pick a folder and check every dialog file in it;
 - **Project > Tools > OmniButton - Make Local Copies**: copies a prebuilt window or menu into your game so you can change it, and points the game at the copy. **Copy all files in this folder** copies every one at once.
-- **Project > Tools > OmniButton - Make Local Look**: copies the Bold, Modern or Retro look into your game so you can change its colors, shapes and fonts.
+- **Project > Tools > OmniButton - Make Local Look**: copies the Bold, Modern, Retro or Minimal look into your game so you can change its colors, shapes and fonts.
 - **Project > Tools > OmniButton - Apply Look**: sets one look on many windows and menus in your scenes at once.
 
 If the autoloads don't appear (for example after updating from an older version), untick the plugin and tick it again.
@@ -137,7 +137,7 @@ For a volume slider on the options screen with a sound that plays as you drag it
 
 ### Make it look like your game
 
-1. Use **Project > Tools > OmniButton - Make Local Look** to copy the Bold, Modern or Retro look into your project.
+1. Use **Project > Tools > OmniButton - Make Local Look** to copy the Bold, Modern, Retro or Minimal look into your project.
 2. Tick **Use it as the game's look** there, or point **Project Settings > omni_button/dialog/theme** at your copy yourself.
 3. Edit its **Palette** (a handful of colors), **Shape** (corners, borders, slant, shadow) and **Fonts**. Every dialog window and menu follows it.
 4. Want outlined or underlined buttons? Drop a shape from `prebuilt/style/pieces/` into one of the look's **Pieces** slots; the palette colors it.

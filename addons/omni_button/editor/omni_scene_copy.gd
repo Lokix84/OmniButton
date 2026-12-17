@@ -36,6 +36,7 @@ const LOOKS := {
 	"bold": ["Bold", "res://addons/omni_button/prebuilt/style/looks/omni_dialog_bold.tres"],
 	"modern": ["Modern", "res://addons/omni_button/prebuilt/style/looks/omni_dialog_modern.tres"],
 	"retro": ["Retro", "res://addons/omni_button/prebuilt/style/looks/omni_dialog_retro.tres"],
+	"minimal": ["Minimal", "res://addons/omni_button/prebuilt/style/looks/omni_dialog_minimal.tres"],
 }
 
 ## the file name a copy gets unless you pick one: popup -> my_popup.tscn.

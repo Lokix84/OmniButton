@@ -10,7 +10,7 @@ The demo shows every setting working:
 - **Volume:** it plays a soft music loop on a "Music" bus and a click on an "SFX" bus. It adds those buses while it runs, if your project has none, so the sliders are audible.
 - **Text speed:** T (or Y on a controller) shows a line of dialogue, typed at the speed you chose.
 - **Live readout:** a panel at the left edge lists the current settings and the bus levels they set.
-- **Style and look:** its options screen has a **Demo** tab (two settings of the demo's own) to switch between the panel menus and the full-screen stylized ones, and between the Modern, Retro and Bold looks.
+- **Style and look:** its options screen has a **Demo** tab (two settings of the demo's own) to switch between the panel menus and the full-screen stylized ones, and between the Modern, Retro, Bold and Minimal looks.
 - **Your own look:** drag a look `.tres` into the root node's **Your Look** slot and run the scene. It starts on your look (**Yours** in the Demo tab). Edit the `.tres` and save, then click back into the running demo and it reloads it. This is the place to try a look's stylized menu colors (`accent_color`, `menu_band_color` and the rest), which the dialog demo doesn't show.
 - **Window mode and VSync:** these only change a game running in its own window, not the editor's embedded game view. To try them, turn off **Embed Game on Next Play** in the Game tab.
 

@@ -10,13 +10,14 @@ style/
 ├── looks/                 the shipped looks
 │   ├── omni_dialog_modern.tres   the default: rounded, blue-grey
 │   ├── omni_dialog_retro.tres    pixel font, blue and gold RPG
-│   └── omni_dialog_bold.tres     red, black and white with slanted buttons, made for the stylized menus
+│   ├── omni_dialog_bold.tres     red, black and white with slanted buttons, made for the stylized menus
+│   └── omni_dialog_minimal.tres  borderless and see-through, the game shows through the windows
 └── pieces/                shapes you can drop into a look: outline, underline, solid, pill, slanted, card
 ```
 
 ## Making a new look
 
-1. **Copy a shipped look into your game.** Use **Project > Tools > OmniButton - Make Local Look**: pick Bold, Modern or Retro and a folder outside `addons/` (updating the plugin replaces the shipped files). Tick **Use it as the game's look** to point **Project Settings > omni_button/dialog/theme** at the copy. It opens the copy in the Inspector. From code: `OmniSceneCopy.make_look("bold", "res://ui/my_look.tres")`. Duplicating a file in `looks/` by hand works too.
+1. **Copy a shipped look into your game.** Use **Project > Tools > OmniButton - Make Local Look**: pick Bold, Modern, Retro or Minimal and a folder outside `addons/` (updating the plugin replaces the shipped files). Tick **Use it as the game's look** to point **Project Settings > omni_button/dialog/theme** at the copy. It opens the copy in the Inspector. From code: `OmniSceneCopy.make_look("bold", "res://ui/my_look.tres")`. Duplicating a file in `looks/` by hand works too.
 2. **Try it.** Open `../dialog/demo/omni_dialog_demo.tscn` (every dialog window) or `../menus/demo/omni_menus_demo.tscn` (the menus, panel and stylized) and drag your file into the root's **Your Look** slot. Run the scene (F6); it starts on your look.
 3. **Edit and watch.** Change values in the Inspector and save. Click back into the running demo and it reloads your look.
 4. **Use it.** See **Making it take hold** below.
@@ -27,7 +28,7 @@ style/
 
 | Color | Used for |
 |---|---|
-| `background_color` | Window panels and toasts. The stylized menus' background is a darker shade of it. |
+| `background_color` | Window panels and toasts. The stylized menus' background is a darker shade of it. Its alpha is how solid the panels are: lower it for see-through windows, like the Minimal look. |
 | `surface_color` | The inside of buttons. Hover and focus mix a little accent into it; disabled darkens it. |
 | `border_color` | Panel and toast borders, and button borders (a little faded on idle buttons). |
 | `accent_color` | Pressed buttons and the selected tab, focus outlines, the slider fill, speaker names, the continue marker; on the stylized menus, the selected item's shape and the thin stripes. |
@@ -54,7 +55,7 @@ style/
 | Value | Does |
 |---|---|
 | `corner_radius` | Button corners. Panels get 2 more, toasts double that (pill-like). 0 is square. |
-| `border_width` | Button borders. Panels and the focus outline get 1 more. |
+| `border_width` | Button borders. Panels and the focus outline get 1 more. 0 is borderless: no lines on buttons or panels, and the focus outline stays 2 pixels so focus still shows. |
 | `slant` | How far buttons lean (0.2 is the Bold look). Toasts lean a little less, panels stay upright. |
 | `shadow_offset`, `shadow_blur` | The shadow under panels and toasts. Blur 1 is a hard drop shadow. |
 | `panel_padding` | Space inside panels; toasts use a bit less. |
