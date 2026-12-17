@@ -110,6 +110,55 @@ func _run() -> void:
 	box.stage_front_at_center = false
 	box.stage_back_scale = 1.0
 
+	# nobody's art goes past the screen's edge, even with the outer place pushed off it
+	box.stage_front_x = 0.05
+	await line.call("Ann")
+	var edge_ok := true
+	for who in stage.names():
+		var r := stage.art_of(who)
+		if r.position.x < -0.5 or r.position.x + r.size.x > stage.size.x + 0.5:
+			edge_ok = false
+	_check(edge_ok, "art wider than its place's room is nudged in, never cut off by the screen's edge")
+	box.stage_front_x = 0.34
+
+	# a tall screen: the Tall Screen settings take over, and go back once it's wide again
+	var wide_size := root.size
+	var wide_art := stage.art_of("Ann").size.y / stage.size.y
+	var wide_text := int(box.body.get("fixed_font_size"))
+	var wide_name := box.name_label.get_theme_font_size(&"font_size")
+	box.tall_text_scale = 1.5
+	box.tall_box_height = 300.0
+	box.tall_side_margin = 8.0
+	var asking := func(): await box.show_line("Ann", "hi", ART_A, "left", PackedStringArray(["one", "two"]))
+	asking.call()
+	await process_frame
+	box.advance()
+	for i in 10: await process_frame
+	var wide_scale := root.content_scale_size
+	root.size = Vector2i(wide_size.y, wide_size.x)
+	if wide_scale != Vector2i.ZERO:
+		root.content_scale_size = Vector2i(wide_scale.y, wide_scale.x)
+	for i in 30: await process_frame
+	_check(box.is_tall(), "a screen taller than it's wide is tall")
+	_check(is_equal_approx(stage.art_of("Ann").size.y / stage.size.y, box.tall_stage_art_height), "tall_stage_art_height sizes the art on a tall screen")
+	_check(box.options_column.get_parent() == box.body.get_parent() and box.options_column.get_index() == box.body.get_index() + 1, "tall_answers_below puts the answers under the text")
+	_check(box.options_column.custom_minimum_size.y > 0.0 and box.options_column.custom_minimum_size.y <= box.get_room().y * box.tall_answers_max_height + 0.5, "the answers under the text get room, up to tall_answers_max_height")
+	_check(int(box.body.get("fixed_font_size")) == roundi(wide_text * 1.5) and box.name_label.get_theme_font_size(&"font_size") == roundi(wide_name * 1.5), "tall_text_scale grows the text and the name")
+	_check(is_equal_approx(box.panel.custom_minimum_size.y, 300.0) and is_equal_approx(box.panel.offset_left, 8.0) and is_equal_approx(box.panel.offset_right, -8.0), "tall_box_height and tall_side_margin shape the box")
+	root.size = wide_size
+	root.content_scale_size = wide_scale
+	for i in 30: await process_frame
+	_check(not box.is_tall() and is_equal_approx(stage.art_of("Ann").size.y / stage.size.y, wide_art), "turning wide again puts the stage back")
+	_check(box.options_column.get_parent() == box.body.get_parent().get_parent(), "and the answers back in their column")
+	_check(int(box.body.get("fixed_font_size")) == wide_text and box.name_label.get_theme_font_size(&"font_size") == wide_name, "and the text back to its size")
+	_check(is_equal_approx(box.panel.offset_left, 40.0) and is_equal_approx(box.panel.custom_minimum_size.y, 190.0), "and the box back to the scene's")
+	box.tall_text_scale = 1.0
+	box.tall_box_height = 0.0
+	box.tall_side_margin = -1.0
+	box._on_option_pressed(0)
+	for i in 5: await process_frame
+	await line.call("Ann")
+
 	# art: a line's own, then speaker_art, then the portrait
 	box.speaker_art = {"Fay": ART_B}
 	await line.call("Fay", "right")

@@ -78,6 +78,41 @@ enum PortraitStyle {
 ## the stage, while [member portrait_style] is STAGE (made when the box is ready, never saved).
 var stage: OmniCharacterStage
 
+@export_group("Tall Screen")
+## on a tall screen (a phone held upright), these take over from the settings above and the scene's
+## own layout. turning the screen switches between them while the box is open.
+## the speaker's name, the text and the answers times this. keep it a whole number for a pixel font,
+## or its pixels come out uneven sizes.
+@export_range(1.0, 3.0, 0.05) var tall_text_scale: float = 1.0:
+	set(v):
+		tall_text_scale = v
+		_reshape()
+## the answers go under the text, the box's full width, instead of in a column beside it.
+@export var tall_answers_below: bool = true:
+	set(v):
+		tall_answers_below = v
+		_reshape()
+## the most of the screen's height the answers take when they're under the text. past that they scroll.
+@export_range(0.1, 0.8, 0.01) var tall_answers_max_height: float = 0.4
+## the box's least height. 0 keeps the scene's.
+@export_range(0.0, 600.0, 1.0, "or_greater", "suffix:px") var tall_box_height: float = 0.0
+## the gap between the box and the screen's sides. -1 keeps the scene's.
+@export_range(-1.0, 100.0, 1.0, "suffix:px") var tall_side_margin: float = -1.0
+## [member stage_art_height] on a tall screen.
+@export_range(0.2, 1.5, 0.01) var tall_stage_art_height: float = 0.6
+## [member stage_front_x] on a tall screen.
+@export_range(0.0, 0.5, 0.005) var tall_stage_front_x: float = 0.34
+## [member stage_spacing] on a tall screen.
+@export_range(0.0, 0.3, 0.005) var tall_stage_spacing: float = 0.12
+
+## true while the screen is taller than it's wide.
+var _tall := false
+## the scene's own layout, put back on a wide screen: panel's least height, its side gaps, the text size.
+var _wide_box_height := 0.0
+var _wide_margins := Vector2.ZERO
+var _scene_body_size := -1
+var _wide_text_height := 0.0
+
 @export_group("Voices")
 ## speaker name -> their typing sound (an [AudioStream] or a resource path), so everyone can tick differently. anyone not in here uses [member OmniTextWindow.typing_sound]. a line's own voice still wins.
 @export var speaker_sounds: Dictionary = {}
@@ -85,9 +120,85 @@ var stage: OmniCharacterStage
 @export var speaker_pitches: Dictionary = {}
 
 func _ready() -> void:
+	_wide_box_height = panel.custom_minimum_size.y
+	_wide_text_height = body.custom_minimum_size.y
+	_wide_margins = Vector2(panel.offset_left, -panel.offset_right)
 	super()
 	_apply_portrait_style()
 	closed.connect(_on_closed_clear_stage)
+	if not Engine.is_editor_hint():
+		get_viewport().size_changed.connect(_apply_screen_shape)
+		_apply_screen_shape()
+
+## true while the screen is taller than it's wide, when the Tall Screen settings are in use.
+func is_tall() -> bool:
+	var room := get_room()
+	return room.y > room.x
+
+func _reshape() -> void:
+	if is_node_ready() and not Engine.is_editor_hint():
+		_apply_screen_shape()
+
+## switches between the wide and tall layouts: box size, where the answers go, text size and the stage.
+func _apply_screen_shape() -> void:
+	if not is_inside_tree():
+		return
+	_tall = is_tall()
+	panel.custom_minimum_size.y = tall_box_height if _tall and tall_box_height > 0.0 else _wide_box_height
+	var margin := tall_side_margin if _tall and tall_side_margin >= 0.0 else -1.0
+	panel.offset_left = margin if margin >= 0.0 else _wide_margins.x
+	panel.offset_right = -(margin if margin >= 0.0 else _wide_margins.y)
+	_place_answers(_tall and tall_answers_below)
+	_scale_text()
+	if not _option_nodes.is_empty():
+		_fit_options()
+	if stage != null:
+		_copy_stage_settings()
+		stage.relayout()
+
+## answers under the text ([param below]) or in their column beside it.
+func _place_answers(below: bool) -> void:
+	var text_column := body.get_parent()
+	var row := text_column.get_parent()
+	if below and options_column.get_parent() != text_column:
+		options_column.reparent(text_column, false)
+		text_column.move_child(options_column, body.get_index() + 1)
+	elif not below and options_column.get_parent() != row:
+		options_column.reparent(row, false)
+		row.move_child(options_column, text_column.get_index() + 1)
+		options_column.custom_minimum_size.y = 0.0
+
+## [member tall_text_scale] on a tall screen, 1 on a wide one.
+func _option_scale() -> float:
+	return tall_text_scale if _tall else 1.0
+
+func _on_dialog_theme(t: OmniDialogTheme) -> void:
+	if _scene_body_size < 0:
+		_scene_body_size = int(body.get("fixed_font_size"))
+	super(t)
+	_scale_text()
+
+## the text and the speaker's name at the look's size, times [method _option_scale]. the text's room
+## grows with it, so the same lines still fit.
+func _scale_text() -> void:
+	if _scene_body_size < 0 or name_label == null:
+		return
+	var t := get_dialog_theme()
+	var base := t.body_font_size if t != null and t.body_font_size > 0 else _scene_body_size
+	var s := _option_scale()
+	body.set("fixed_font_size", roundi(base * s))
+	body.custom_minimum_size.y = roundf(_wide_text_height * s)
+	name_label.remove_theme_font_size_override(&"font_size")
+	if s != 1.0:
+		name_label.add_theme_font_size_override(&"font_size", roundi(name_label.get_theme_font_size(&"font_size") * s))
+
+## under the text, the answers get the room they need, up to [member tall_answers_max_height] of the screen.
+func _fit_options() -> void:
+	await super()
+	if not is_instance_valid(options_column) or options_column.get_parent() == body.get_parent().get_parent():
+		return
+	var need := options_box.get_combined_minimum_size().y
+	options_column.custom_minimum_size.y = minf(need, get_room().y * tall_answers_max_height)
 
 ## shows one line, then closes unless another line comes right after (so a bunch of [method say] calls in a row reads as one conversation). [param portrait] is a [Texture2D] or a resource path, [param side] is [code]"left"[/code] or [code]"right"[/code] (empty is left, or where they already stand on the stage).
 func say(speaker: String, text: String, portrait: Variant = null, side: String = "") -> void:
@@ -151,9 +262,9 @@ func _apply_portrait_style() -> void:
 func _copy_stage_settings() -> void:
 	stage.front_at_center = stage_front_at_center
 	stage.speaker_to_front = stage_speaker_to_front
-	stage.art_height = stage_art_height
-	stage.front_x = stage_front_x
-	stage.spacing = stage_spacing
+	stage.art_height = tall_stage_art_height if _tall else stage_art_height
+	stage.front_x = tall_stage_front_x if _tall else stage_front_x
+	stage.spacing = tall_stage_spacing if _tall else stage_spacing
 	stage.back_scale = stage_back_scale
 	stage.depth_modulate = stage_depth_modulate
 	stage.listener_modulate = listener_modulate

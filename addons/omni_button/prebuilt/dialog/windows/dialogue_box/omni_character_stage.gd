@@ -209,7 +209,20 @@ func _target_rect(r: TextureRect, side: String, place: int) -> Rect2:
 	var tex_size := r.texture.get_size() if r.texture != null else Vector2(1, 2)
 	var w := h * tex_size.x / maxf(tex_size.y, 1.0)
 	var x := size.x * _place_x(side, place)
-	return Rect2(Vector2(x - w * 0.5, size.y - h), Vector2(w, h))
+	# never past the screen's edge: when the outermost place's art (drawn this wide) would stick out,
+	# the whole side moves in by that much, so the places keep their steps
+	var outer := 0 if not front_at_center else PLACES - 1
+	var outer_w := w * pow(back_scale, outer - place)
+	var outer_x := size.x * _place_x(side, outer)
+	var room := outer_x if side == "left" else size.x - outer_x
+	var nudge := maxf(outer_w * 0.5 - room, 0.0)
+	x += nudge if side == "left" else -nudge
+	var left := clampf(x - w * 0.5, 0.0, maxf(size.x - w, 0.0))
+	return Rect2(Vector2(left, size.y - h), Vector2(w, h))
+
+## puts everyone back in place straight away, after its settings change.
+func relayout() -> void:
+	_layout(true)
 
 func _tint(who: String, place: int) -> Color:
 	var c := Color.WHITE

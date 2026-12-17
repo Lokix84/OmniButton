@@ -301,9 +301,14 @@ func _fit_options() -> void:
 		return
 	var nodes := _option_nodes.duplicate()
 	options_box.modulate.a = 0.0
-	await t.fit_option_group(nodes)
+	await t.fit_option_group(nodes, _option_scale())
 	if is_instance_valid(options_box):
 		options_box.modulate.a = 1.0
+
+## how much bigger than the look's option text this window's options are (the dialogue box makes
+## them bigger on a tall screen).
+func _option_scale() -> float:
+	return 1.0
 
 func _clear_options() -> void:
 	for n in _option_nodes:

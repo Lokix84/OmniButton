@@ -78,6 +78,12 @@ The method names are the same either way.
   - **Art:** fill **Stage > Speaker Art** (speaker name to a texture or path), like Speaker Portraits. A line's own `art` wins (handy for a different pose), and anyone with no art stands in their portrait. Art drawn bigger than its own size (pixel art) keeps sharp pixels; turn off **Stage > Sharp Pixels** to smooth it.
   - **More than one name:** someone who speaks as both `"Dawn"` and `"Dawn Loftinsen"` would stand there twice. Fill **Stage > Speaker Ids** (each name to one id, like `"dawn"`) and both names are the same person on the stage.
   - **Walking on and off:** people slide in and out over **Move Time**. From code: `stage_enter(name, side, place, art)` puts someone up without them talking, `stage_leave(name)` takes them off, and `clear_portraits("left")` clears a side. In a story file, a `say` line's `"enter"` (a name, or `{ "name": "Miren", "side": "right", "slot": 1, "art": "..." }`, or a list of them) and `"leave"` (a name or a list) do the same before the line shows. Skipping still places everyone, so the stage is right when the skip stops.
+  - **Edges:** art is never cut off by the screen's edge. When the outermost place's art would stick out, that whole side moves in, keeping its steps.
+- **Tall screens (a phone held upright):** the dialogue box's **Tall Screen** settings take over while the screen is taller than it's wide, and turning the screen switches back and forth while the box is open.
+  - **Text Scale** makes the name, the text and the answers bigger. The text area grows with it, so the same number of lines fit.
+  - **Answers Below** (on by default) puts the answers under the text at the box's full width, instead of in the narrow column beside it. **Answers Max Height** is how much of the screen they can take before they scroll.
+  - **Box Height** and **Side Margin** change the box's size and its gap from the screen's sides (0 and -1 keep the scene's).
+  - **Stage Art Height**, **Stage Front X** and **Stage Spacing** replace the Stage settings of the same name, so the art can be smaller on a narrow screen.
 - Every call can be awaited and returns when the window is done. A call made while a window is busy waits for its turn.
 - **Autoload:** creates each window the first time it's needed and reuses it.
 - **Dropped-in window:** uses its own Inspector settings, such as slower text or a different animation. Dropped-in windows are hidden until shown. Click the eye icon in the Scene dock to preview one while you edit.
@@ -274,7 +280,7 @@ Each problem says which entry and line it's on, for example `gate, line 4`.
    Inside the windows, the look always wins over styles set in the `parts/` scenes.
 
    **To make a look** (full guide, including what a look must have: [`../style/README.md`](../style/README.md)):
-   1. Copy one with **Project > Tools > OmniButton - Make Local Look** (Bold, Modern or Retro), or duplicate a file in `../style/looks/`.
+   1. Copy one with **Project > Tools > OmniButton - Make Local Look** (Bold, Modern, Retro or Minimal), or duplicate a file in `../style/looks/`.
    2. Open `demo/omni_dialog_demo.tscn` and drag your file into its root's **Your Look**.
    3. Run the demo (F6) and press **Look** until it shows "Yours". Open any window to see it.
    4. Edit the `.tres` in the editor and save. Click back into the running demo: it reloads your look, so the next window you open shows the change.
