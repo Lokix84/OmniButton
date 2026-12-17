@@ -141,4 +141,18 @@ static func _write_back(key: String, value: Variant) -> void:
 			knob[parts[1]] = snappedf(float(value), 0.001)
 	var f := FileAccess.open(_path, FileAccess.WRITE)
 	if f != null:
-		f.store_string(JSON.stringify(data, "\t", false))
+		f.store_string(_file_text(data))
+
+## the file as it's written by hand: its keys a line each, and each knob on one line, so a tuned
+## value shows up in a diff as the one line it changed.
+static func _file_text(data: Dictionary) -> String:
+	var lines := PackedStringArray()
+	for key in data:
+		if key == "knobs":
+			var knobs := PackedStringArray()
+			for knob in data["knobs"]:
+				knobs.append("\t\t" + JSON.stringify(knob, "", false))
+			lines.append("\t\"knobs\": [\n%s\n\t]" % ",\n".join(knobs))
+		else:
+			lines.append("\t%s: %s" % [JSON.stringify(key), JSON.stringify(data[key], "", false)])
+	return "{\n%s\n}\n" % ",\n".join(lines)
