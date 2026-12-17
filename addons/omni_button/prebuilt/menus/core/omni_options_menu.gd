@@ -27,6 +27,10 @@ signal setting_changed(key: String, value: Variant)
 ## step smaller for each step where a choice or a tab wouldn't fit (a wide font), down to 1.
 ## keep it a whole number for a pixel font, or its pixels come out uneven sizes.
 @export_range(1.0, 3.0, 0.25) var tall_text_scale := 1.0
+## on a narrow screen the tabs turn into one "‹ page ›" button (its left side goes to the page
+## before, its right side to the next, so do left and right), so the rows get the screen's height
+## in place of a stack of tab rows. off puts the tabs in rows there too.
+@export var narrow_page_picker := true
 ## space kept free above and below the panel. a page with more rows than fit scrolls.
 @export var page_screen_margin: float = 12.0
 ## button scene used for tabs, choices and on / off rows (the look styles it).
@@ -42,6 +46,11 @@ signal setting_changed(key: String, value: Variant)
 @onready var back_button: OmniButton = %Back
 ## the button that puts the current page back to its defaults.
 @onready var reset_button: OmniButton = %Reset
+
+## the page picker on a narrow screen (see [member narrow_page_picker]), null when the tabs show.
+var _picker: OmniButton
+## which way the picker goes when it's pressed: -1 pressed on its left half, 1 on its right.
+var _picker_dir := 1
 
 ## room at the left of a page, for a font that draws a little past its label's edge.
 const FONT_ROOM := 4
@@ -112,6 +121,7 @@ func _ready() -> void:
 	reset_button.pressed.connect(_on_reset_pressed)
 	tabs.tab_changed.connect(func(_i: int):
 		_update_reset()
+		_show_picker()
 		_focus_first_row())
 	get_viewport().size_changed.connect(_fit_width)
 	_fit_width()
@@ -129,7 +139,7 @@ func _fit_width() -> void:
 	_narrow = _panel_width > room
 	panel.custom_minimum_size.x = room if _narrow else _panel_width
 	# the text size changes with it
-	if was != _narrow and tall_text_scale != 1.0 and is_open():
+	if was != _narrow and (tall_text_scale != 1.0 or narrow_page_picker) and is_open():
 		rebuild()
 	_lay_out_tabs.call_deferred()
 	_fit_pages.call_deferred()
@@ -211,10 +221,11 @@ func _lay_out_tabs() -> void:
 	_tab_room = _tab_room_now()
 	tabs.lay_out_rows(_tab_room, true)
 
-## how wide the tab rows can be: the panel's width less its own sides on a narrow screen, 0 (one
-## row) on a wide one.
+## how wide the tab rows can be: the panel's width less its own sides (too many tabs for one row
+## go in two), 0 (one row) when the panel has no width of its own.
 func _tab_room_now() -> float:
-	return panel.custom_minimum_size.x - _panel_sides() if _narrow else 0.0
+	var width := panel.custom_minimum_size.x
+	return width - _panel_sides() if width > 0.0 else 0.0
 
 ## what the panel takes off the sides before the tabs: its plate, and the margins of the containers
 ## between it and the tabs. worked out from their styles, not their sizes, which lag a frame or two
@@ -304,10 +315,47 @@ func rebuild() -> void:
 		t.fit_option_group([reset_button, back_button] as Array[Control], text_scale())
 	if text_scale() != 1.0:
 		_scale_labels(pages)
+	_build_picker(t)
 	# after any stylizer has set the title's size for the look
 	_scale_title.call_deferred()
 	_update_reset()
 	_fit_pages.call_deferred()
+
+## swaps the tabs for the page picker on a narrow screen (or back).
+func _build_picker(t: OmniDialogTheme) -> void:
+	if _picker != null and is_instance_valid(_picker):
+		_picker.get_parent().remove_child(_picker)
+		_picker.queue_free()
+	_picker = null
+	var use := narrow_page_picker and _narrow and _page_names.size() > 1
+	tabs.visible = not use
+	if not use:
+		return
+	_picker = _make_button("", t)
+	_picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tabs.get_parent().add_child(_picker)
+	tabs.get_parent().move_child(_picker, tabs.get_index() + 1)
+	_picker.gui_input.connect(_on_picker_input)
+	_picker.pressed.connect(func(): if is_top(): _step_page(_picker_dir))
+	_show_picker()
+
+func _on_picker_input(event: InputEvent) -> void:
+	if (event is InputEventMouseButton or event is InputEventScreenTouch) and event.pressed:
+		_picker_dir = -1 if event.position.x < _picker.size.x * 0.5 else 1
+	elif event.is_action_pressed(&"ui_left", true):
+		_step_page(-1)
+		_picker.accept_event()
+	elif event.is_action_pressed(&"ui_right", true):
+		_step_page(1)
+		_picker.accept_event()
+
+func _step_page(dir: int) -> void:
+	if _page_names.size() > 1:
+		tabs.current_tab = wrapi(tabs.current_tab + dir, 0, _page_names.size())
+
+func _show_picker() -> void:
+	if _picker != null and is_instance_valid(_picker) and tabs.current_tab >= 0 and tabs.current_tab < _page_names.size():
+		_picker.text = "‹  %s  ›" % _page_names[tabs.current_tab]
 
 ## each page is as tall as its rows, but no taller than fits on screen. past that it scrolls. on a
 ## narrow screen every page takes all that height, so the panel's tall like the screen.
@@ -344,6 +392,12 @@ func _make_custom_content(p: Dictionary) -> Control:
 	var c: Control = made
 	c.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	return c
+
+## switches to the page named [param page], if it's showing.
+func show_page(page: String) -> void:
+	var i := _page_names.find(page)
+	if i >= 0:
+		tabs.current_tab = i
 
 ## the page name of the tab that's showing.
 func get_current_page() -> String:

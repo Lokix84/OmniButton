@@ -22,12 +22,15 @@ var default_background: Texture2D
 @export var tall_side_margin := 24.0
 ## the text this many times the look's body text size (or the scene's, when the look doesn't set
 ## one). narration has the screen to itself, so it can go bigger than the dialogue box's.
+## [OmniLayout]'s narration_text takes over when it's loaded.
 @export_range(0.5, 4.0, 0.25) var body_scale := 1.0
 
 ## the scene's left and right offsets, for a wide screen.
 var _wide_sides := Vector2.ZERO
 ## the body's own text size from the scene, before any look or scale.
 var _scene_body_size := -1
+## the look's body text size (or the scene's), before the scale.
+var _base_body_size := -1
 
 func _ready() -> void:
 	super()
@@ -35,6 +38,8 @@ func _ready() -> void:
 		return
 	_wide_sides = Vector2(panel.offset_left, panel.offset_right)
 	get_viewport().size_changed.connect(_fit_sides)
+	get_viewport().size_changed.connect(_size_body)
+	OmniLayout.watch(_size_body)
 	_fit_sides()
 
 ## the tall screen's side room, or the scene's back on a wide one.
@@ -68,8 +73,13 @@ func _on_dialog_theme(t: OmniDialogTheme) -> void:
 	if _scene_body_size < 0:
 		_scene_body_size = int(body.get("fixed_font_size"))
 	super(t)
-	var size := t.body_font_size if t.body_font_size > 0 else _scene_body_size
-	body.set("fixed_font_size", roundi(size * body_scale))
+	_base_body_size = t.body_font_size if t.body_font_size > 0 else _scene_body_size
+	_size_body()
+
+## the body text at its size for this screen.
+func _size_body() -> void:
+	if _base_body_size > 0:
+		body.set("fixed_font_size", roundi(_base_body_size * OmniLayout.get_value("narration_text", body_scale)))
 
 func _on_close() -> void:
 	super()

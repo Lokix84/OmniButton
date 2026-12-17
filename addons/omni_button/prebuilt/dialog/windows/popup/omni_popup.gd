@@ -172,6 +172,27 @@ func _on_dialog_theme(t: OmniDialogTheme) -> void:
 	if not _button_nodes.is_empty():
 		_fit_buttons()
 
+## popups draw [OmniLayout]'s [code]popup_size[/code] times bigger (1 when no layout's loaded).
+func _layout_zoom() -> float:
+	return OmniLayout.get_value("popup_size", 1.0)
+
+## the room kept clear at the screen's sides when a big popup is squeezed onto a narrow screen.
+const SIDE_ROOM := 16.0
+## the message's width from the scene, the most it takes.
+var _scene_message_width := -1.0
+
+## drawn big on a narrow screen (a phone held upright), the message gets narrower than the scene's so
+## the popup still fits across, and its text wraps onto more lines instead.
+func _fit_to_screen() -> void:
+	super()
+	if Engine.is_editor_hint() or message_label == null:
+		return
+	if _scene_message_width < 0.0:
+		_scene_message_width = message_label.custom_minimum_size.x
+	var sides := panel.get_combined_minimum_size().x - message_label.custom_minimum_size.x
+	message_label.custom_minimum_size.x = maxf(0.0, minf(_scene_message_width, get_room().x - SIDE_ROOM * 2.0 - sides))
+	_fit_message()
+
 func _get_default_focus() -> Control:
 	if default_button >= 0 and default_button < _button_nodes.size():
 		return _button_nodes[default_button]

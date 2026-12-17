@@ -128,6 +128,7 @@ func _ready() -> void:
 	closed.connect(_on_closed_clear_stage)
 	if not Engine.is_editor_hint():
 		get_viewport().size_changed.connect(_apply_screen_shape)
+		OmniLayout.watch(_reshape)
 		_apply_screen_shape()
 
 ## true while the screen is taller than it's wide, when the Tall Screen settings are in use.
@@ -144,7 +145,12 @@ func _apply_screen_shape() -> void:
 	if not is_inside_tree():
 		return
 	_tall = is_tall()
-	panel.custom_minimum_size.y = tall_box_height if _tall and tall_box_height > 0.0 else _wide_box_height
+	# OmniLayout's dialogue_height (a share of the screen) over the scene's own heights
+	var share := OmniLayout.get_value("dialogue_height", 0.0)
+	if share > 0.0:
+		panel.custom_minimum_size.y = roundf(get_room().y * share)
+	else:
+		panel.custom_minimum_size.y = tall_box_height if _tall and tall_box_height > 0.0 else _wide_box_height
 	var margin := tall_side_margin if _tall and tall_side_margin >= 0.0 else -1.0
 	panel.offset_left = margin if margin >= 0.0 else _wide_margins.x
 	panel.offset_right = -(margin if margin >= 0.0 else _wide_margins.y)
@@ -168,9 +174,9 @@ func _place_answers(below: bool) -> void:
 		row.move_child(options_column, text_column.get_index() + 1)
 		options_column.custom_minimum_size.y = 0.0
 
-## [member tall_text_scale] on a tall screen, 1 on a wide one.
+## [member tall_text_scale] on a tall screen, 1 on a wide one, or [OmniLayout]'s dialogue_text when it's loaded.
 func _option_scale() -> float:
-	return tall_text_scale if _tall else 1.0
+	return OmniLayout.get_value("dialogue_text", tall_text_scale if _tall else 1.0)
 
 func _on_dialog_theme(t: OmniDialogTheme) -> void:
 	if _scene_body_size < 0:
@@ -262,7 +268,8 @@ func _apply_portrait_style() -> void:
 func _copy_stage_settings() -> void:
 	stage.front_at_center = stage_front_at_center
 	stage.speaker_to_front = stage_speaker_to_front
-	stage.art_height = tall_stage_art_height if _tall else stage_art_height
+	var art := OmniLayout.get_value("dialogue_art", 0.0)
+	stage.art_height = art if art > 0.0 else (tall_stage_art_height if _tall else stage_art_height)
 	stage.front_x = tall_stage_front_x if _tall else stage_front_x
 	stage.spacing = tall_stage_spacing if _tall else stage_spacing
 	stage.back_scale = stage_back_scale

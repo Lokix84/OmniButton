@@ -45,6 +45,8 @@ static var _values: Dictionary = {}
 static var _order := 0
 static var _loaded := false
 static var _watchers: Array[Callable] = []
+## page -> a Callable that says whether it shows right now (set_page_shown).
+static var _page_rules: Dictionary = {}
 ## everything read from the settings file, so settings defined after loading still get their saved value.
 static var _file_values: Dictionary = {}
 ## bus name -> the level it had before a volume slider first touched it (your bus layout), in dB.
@@ -72,7 +74,9 @@ static func _static_init() -> void:
 ## - [code]apply[/code]: a [Callable] that gets the value whenever it's set or loaded. if a node that
 ## can get freed defines the setting, give it one of that node's methods rather than a lambda: a
 ## freed node's method is skipped, a lambda from it errors.[br]
-## - [code]hidden[/code]: [code]true[/code] keeps it off the options screen (like on a platform that can't use it).[br]
+## - [code]hidden[/code]: [code]true[/code] keeps it off the options screen (like on a platform that can't use it).
+## a [Callable] that returns true while it should stay off works too: it's asked each time the
+## options screen builds its pages (a dev tools page that shows only while a dev mode is on).[br]
 ## - [code]preview[/code]: for SLIDER, a sound (an [AudioStream] or its path) that plays as the slider moves,
 ## so you hear the new level. it plays on the setting's bus ([code]bus:[/code] apply), or on
 ## [code]preview_bus[/code] if you give one.
@@ -277,17 +281,37 @@ static func set_choices(key: String, choices: Array) -> void:
 static func get_definitions(page: String) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for def: Dictionary in _defs.values():
-		if def.get("page", "") == page and not def.get("hidden", false):
+		if def.get("page", "") == page and not is_hidden(def) and is_page_shown(page):
 			out.append(def)
 	out.sort_custom(func(a, b): return a["order"] < b["order"])
 	return out
+
+## shows [param page] on the options screen only while [param shown] returns true, like a dev tools
+## page that's there only while a dev mode is on. it's asked each time the screen builds its pages
+## (call [method OmniOptionsMenu.rebuild] on an open one when the answer changes). an empty
+## [Callable] takes the rule away.
+static func set_page_shown(page: String, shown: Callable) -> void:
+	if shown.is_valid():
+		_page_rules[page] = shown
+	else:
+		_page_rules.erase(page)
+
+## false while [method set_page_shown]'s rule keeps [param page] off the options screen.
+static func is_page_shown(page: String) -> bool:
+	var rule: Callable = _page_rules.get(page, Callable())
+	return not rule.is_valid() or bool(rule.call())
+
+## true while [param def] stays off the options screen: its [code]hidden[/code], asked now when it's a [Callable].
+static func is_hidden(def: Dictionary) -> bool:
+	var hidden: Variant = def.get("hidden", false)
+	return bool(hidden.call()) if hidden is Callable else bool(hidden)
 
 ## the options screen pages, in [member page_order], then the order their first setting was defined.
 static func get_pages() -> PackedStringArray:
 	var firsts := {}
 	for def: Dictionary in _defs.values():
 		var page: String = def.get("page", "")
-		if page == "" or def.get("hidden", false):
+		if page == "" or is_hidden(def) or not is_page_shown(page):
 			continue
 		if not firsts.has(page) or def["order"] < firsts[page]:
 			firsts[page] = def["order"]

@@ -114,6 +114,35 @@ From then on, as each node joins the tree, any of the base set's pieces it holds
 - **UI your code builds:** read the pieces from `OmniStyles.current()`, and redo them when the style changes: `OmniStyles.watch(_on_style_changed)` (and `unwatch` when the node leaves the tree). The callback gets the new set.
 - **Tooltips** get the current set's dialog look on every switch (`OmniStyles.style_tooltips`, on by default).
 
+## Sizes per kind of screen
+
+`OmniLayout` holds sizes tuned separately for three kinds of screen: a computer (`desktop`), a phone held sideways (`mobile`) and a phone held upright or any tall window (`mobile_tall`). Each size is a knob with one value per kind of screen, loaded from a JSON file:
+
+```gdscript
+OmniLayout.load_file("res://data/layout.json")   # after OmniSettings has loaded
+```
+
+```json
+{"page": "Layout", "knobs": [
+	{"key": "popup_size", "label": "Popups", "min": 0.5, "max": 3, "step": 0.05, "format": "x%.2f",
+		"desktop": 1.6, "mobile": 1.75, "mobile_tall": 1.75}
+]}
+```
+
+Every knob becomes an `OmniSettings` setting named `layout/<screen>/<key>` on the file's page. By default the page shows in debug builds only, so you can tune the sizes while the game runs. To tie it to your own switch, such as a dev mode, set `OmniLayout.shown` to a function that returns true while the page should show. **Use phone sizes** on that page makes a computer use the phone values, and the screen orientation setting turns the window upright. When the game is run from the editor, each change is also written back into the file, so the values you tuned are the ones that ship.
+
+The prebuilt windows read these knobs:
+
+| Knob | What it sizes |
+| --- | --- |
+| `dialogue_text` | The dialogue box's text, times the look's text size. Replaces `tall_text_scale` when loaded. |
+| `dialogue_height` | The dialogue box's height as a share of the screen. 0 keeps the scene's height. |
+| `dialogue_art` | The stage art's height as a share of the screen. 0 keeps the scene's. |
+| `narration_text` | Narration text, times the look's text size. Replaces `body_scale` when loaded. |
+| `popup_size` | Whole popups: panel, text and buttons. On a narrow screen the message narrows to fit. |
+
+A window whose knob isn't loaded keeps its own settings. To read your own knobs, use `OmniLayout.get_value(key, fallback)`. To lay out again when a value changes, use `OmniLayout.watch(callback)`. An overlay of your own can return a knob from `_layout_zoom()` to be drawn that many times bigger, the way popups are.
+
 ## Looks made before the palette
 
 Older look files (a whole `theme` plus `option_normal` and friends) still load and keep their exact colors: their Theme goes into **Theme Override** and their button boxes into the **Pieces** slots, with recoloring off. To move one onto the palette, clear those slots and set the palette instead.

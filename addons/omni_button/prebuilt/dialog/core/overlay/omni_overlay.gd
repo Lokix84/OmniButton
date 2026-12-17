@@ -117,6 +117,7 @@ func _ready() -> void:
 	visible = false
 	backdrop.gui_input.connect(_on_backdrop_gui_input)
 	get_viewport().size_changed.connect(_fit_to_screen)
+	OmniLayout.watch(_fit_to_screen)
 	_fit_to_screen()
 	if start_open:
 		open.call_deferred()
@@ -317,7 +318,12 @@ func get_room() -> Vector2:
 	var reference := get_reference_size_for(screen)
 	if not fit_to_screen or reference.x <= 0.0 or reference.y <= 0.0 or screen.x <= 0.0 or screen.y <= 0.0:
 		return screen
-	return screen / minf(screen.x / reference.x, screen.y / reference.y)
+	return screen / (minf(screen.x / reference.x, screen.y / reference.y) * _layout_zoom())
+
+## how many times bigger than the reference size lays it out the whole window draws (fewer units
+## to lay out in, each one bigger). a window kind that [OmniLayout] can size returns its knob here.
+func _layout_zoom() -> float:
+	return 1.0
 
 ## scales the layer so a window laid out for the reference size takes up the same amount of screen,
 ## and sizes [member root_control] to cover the whole screen at that scale.
@@ -328,7 +334,7 @@ func _fit_to_screen() -> void:
 	var reference := get_reference_size_for(screen)
 	var s := 1.0
 	if fit_to_screen and reference.x > 0.0 and reference.y > 0.0 and screen.x > 0.0 and screen.y > 0.0:
-		s = minf(screen.x / reference.x, screen.y / reference.y)
+		s = minf(screen.x / reference.x, screen.y / reference.y) * _layout_zoom()
 	scale = Vector2(s, s)
 	if is_equal_approx(s, 1.0):
 		root_control.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
