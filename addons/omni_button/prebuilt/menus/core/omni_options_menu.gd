@@ -295,8 +295,16 @@ func rebuild() -> void:
 		box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		box.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		room.add_child(box)
+		var rows := {}
 		for def in OmniSettings.get_definitions(page):
-			box.add_child(_make_row(def, t))
+			# "beside": its control goes on that setting's row, after that one's control
+			var host: Control = rows.get(str(def.get("beside", "")))
+			if host != null:
+				_add_beside(host, def, t)
+				continue
+			var row := _make_row(def, t)
+			rows[def["key"]] = row
+			box.add_child(row)
 		for p in custom:
 			if p["page"] == page:
 				var content := _make_custom_content(p)
@@ -475,6 +483,38 @@ func _make_row(def: Dictionary, t: OmniDialogTheme) -> Control:
 	control.focus_exited.connect(func(): label.modulate = Color.WHITE)
 	return row
 
+## puts setting [param def]'s control on [param row] (another setting's), after that one's control
+## (under it on a stacked page). an on/off one is a checkbox with its name on it; anything else is
+## its usual control.
+func _add_beside(row: Control, def: Dictionary, t: OmniDialogTheme) -> void:
+	var key: String = def["key"]
+	var holder := HBoxContainer.new()
+	holder.add_theme_constant_override("separation", 10)
+	holder.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var control: Control
+	match def["kind"]:
+		OmniSettings.Kind.TOGGLE:
+			var box := CheckBox.new()
+			box.text = def["label"]
+			box.focus_mode = Control.FOCUS_ALL
+			box.button_pressed = bool(OmniSettings.get_value(key, def["default"]))
+			box.toggled.connect(func(on: bool):
+				OmniSettings.set_value(key, on)
+				setting_changed.emit(key, on))
+			holder.add_child(box)
+			control = box
+		OmniSettings.Kind.SLIDER:
+			var inner := HBoxContainer.new()
+			control = _make_slider(def, inner)
+			holder.add_child(inner)
+		_:
+			control = _make_stepper(key, def.get("choices", []), t)
+			holder.add_child(control)
+	# after the other setting's control; on a stacked page (a tall screen) under it, so that one
+	# keeps the page's width
+	row.add_child(holder)
+	_controls[key] = control
+
 func _make_slider(def: Dictionary, row: BoxContainer) -> HSlider:
 	var key: String = def["key"]
 	var lo: float = def.get("min", 0.0)
@@ -563,11 +603,12 @@ func _scale_option(b: OmniButton, t: OmniDialogTheme) -> void:
 	b.min_font_size = roundi(mini(t.option_min_font_size, t.option_max_font_size) * scale)
 	b.custom_minimum_size.y = roundf(t.option_height * scale)
 
-## every label on the pages (the rows' and any custom page's) times [method _text_scale]. the pages
+## every label on the pages (the rows' and any custom page's, and the checkboxes) times [method _text_scale]. the pages
 ## are made fresh each rebuild, so this only ever scales them once.
 func _scale_labels(node: Node) -> void:
 	for c in node.get_children():
-		if c is Label:
+		# a checkbox beside another setting (see _add_beside) reads like a label
+		if c is Label or c is CheckBox:
 			c.add_theme_font_size_override(&"font_size", roundi(c.get_theme_font_size(&"font_size") * text_scale()))
 		_scale_labels(c)
 

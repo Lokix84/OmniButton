@@ -117,7 +117,12 @@ static func define(key: String, default_value: Variant, options: Dictionary = {}
 ## [/codeblock]
 ## each setting takes the same options as [method define], plus:[br]
 ## - [code]type[/code]: [code]"int"[/code], [code]"float"[/code], [code]"bool"[/code] or [code]"string"[/code]. JSON numbers are all floats, so say [code]"int"[/code] for whole numbers.[br]
-## - [code]format[/code]: a format string for the slider text ([code]"x%.1f"[/code]), or [code]"percent"[/code] for the value times 100.[br]
+## - [code]format[/code]: a format string for the slider text ([code]"x%.1f"[/code]), [code]"percent"[/code] for the value times 100,
+## or [code]"signed"[/code] for a whole number with its sign ([code]-2[/code], [code]0[/code], [code]+3[/code]).[br]
+## - [code]beside[/code]: another setting's key: this one's control goes on that setting's row, after
+## its control, instead of a row of its own (an on/off one shows as a checkbox with its name). on a
+## tall screen, where rows stack, it goes under that control. that setting has to come first on the
+## same page.[br]
 ## - [code]apply[/code]: where the value goes. [code]"bus:Music"[/code] (a bus volume), [code]"engine:time_scale"[/code]
 ## (an [Engine] property), [code]"project:some/setting"[/code] (a project setting), [code]"styles:"[/code]
 ## (the UI style by name, [method OmniStyles.use]), or
@@ -195,6 +200,8 @@ static func _json_type(name: String) -> int:
 static func _json_format(format: String) -> Callable:
 	if format == "percent":
 		return func(v): return "%d%%" % roundi(float(v) * 100.0)
+	if format == "signed":
+		return func(v): return ("%+d" % roundi(float(v))) if roundi(float(v)) != 0 else "0"
 	return func(v): return format % v
 
 ## turns an "apply" target string into the function that applies the value.

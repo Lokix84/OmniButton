@@ -490,6 +490,8 @@ func _check_custom_pages() -> void:
 		return l)
 	OmniSettings.define("gameplay/test_multiplier", 1.0, {"page": "Gameplay", "min": 0.5, "max": 2.0, "step": 0.1,
 		"format": func(v: float): return "x%.1f" % v})
+	OmniSettings.define("gameplay/test_level", 0, {"page": "Gameplay", "min": -5, "max": 5, "step": 1, "format": OmniSettings._json_format("signed")})
+	OmniSettings.define("gameplay/test_box", true, {"page": "Gameplay", "label": "Test box", "beside": "gameplay/test_level"})
 	var opts: OmniOptionsMenu = load(M + "screens/omni_options_menu.tscn").instantiate()
 	opts.animation_duration = 0.0
 	root.add_child(opts)
@@ -501,6 +503,20 @@ func _check_custom_pages() -> void:
 	_check(mult_label.text == "x1.0", "slider format: the value shows through format")
 	mult.value = 100.0
 	_check(mult_label.text == "x2.0" and is_equal_approx(OmniSettings.get_value("gameplay/test_multiplier"), 2.0), "slider format: moving it updates the text and the value")
+	var level := opts.get_control("gameplay/test_level") as HSlider
+	var level_label := level.get_parent().get_child(1) as Label
+	_check(level_label.text == "0", "slider format signed: 0 shows as 0")
+	level.value = 80.0
+	_check(level_label.text == "+3", "slider format signed: up shows its sign (%s)" % level_label.text)
+	level.value = 0.0
+	_check(level_label.text == "-5", "slider format signed: down shows its sign (%s)" % level_label.text)
+	var box := opts.get_control("gameplay/test_box") as CheckBox
+	var level_row := level.get_parent().get_parent()
+	_check(box != null and box.text == "Test box" and box.button_pressed, "beside: an on/off setting shows as a checkbox with its name, ticked from its value")
+	_check(box != null and level_row.is_ancestor_of(box), "beside: it's on the other setting's row")
+	_check(not opts._page_box(2).get_children().any(func(r): return r != level_row and r.is_ancestor_of(box)), "beside: it has no row of its own")
+	box.button_pressed = false
+	_check(OmniSettings.get_value("gameplay/test_box") == false, "beside: unticking it sets the setting")
 	_check(opts.tabs.get_tabs().size() == 4 and opts._page_names[3] == "Credits", "custom pages: a defined page gets its own tab after the settings pages")
 	_check(not opts._page_names.has("Dev"), "custom pages: visible returning false leaves the page out")
 	var gameplay := opts._page_box(2)
