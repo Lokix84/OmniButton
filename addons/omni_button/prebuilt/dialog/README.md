@@ -46,6 +46,58 @@ dialog/
     └── text_window/             shared typing and answers logic for dialogue box and narration
 ```
 
+## How do I...?
+
+Find what you want to do, then the setting or field that does it. The **Inspector** settings are on the window: a dropped-in one, or its scene (`OmniDialog.get_dialogue()` and the like give you the autoload's, to set from code). Every setting is listed in [Every setting](#every-setting).
+
+**Conversations**
+
+| I want... | Do this |
+|---|---|
+| a conversation from code | `await OmniDialog.say(name, text)` for each line; a run of them reads as one conversation |
+| a conversation written in a file | a dialog JSON file, played with `OmniDialog.play(file, key)` ([Dialog from JSON files](#dialog-from-json-files)) |
+| a question with answers | `ask()`, or a `say` line with `choices`; the answer's stored by its `id` |
+| a line only if the player chose something earlier | `if` / `if_not` on the line or option |
+| a branch | an option's `next`, a confirm's `on_yes` / `on_no`, or a `goto` line |
+| something to happen in the game mid-conversation | an `event` line, or `event` on a line or option, with `OmniDialog.register_event(name, handler)` |
+| a pause between lines | a `wait` line |
+| players to skip a scene | nothing: the Hold to skip button shows by itself while a file's entry plays. `"skippable": false` on the entry turns it off |
+| the text to type slower or faster | **Text > Characters Per Second**, a line's `speed`, or `[speed=10]` in the text; players get `OmniDialog.text_speed_scale` |
+| lines to move on by themselves | **Text > Auto Advance Delay**, or the player setting `OmniDialog.auto_advance` |
+
+**Who's on screen**
+
+| I want... | Do this |
+|---|---|
+| a small portrait in the box | **Portraits > Portrait Style** on **In Box** (the default), and a `portrait` on the line or in **Speaker Portraits** |
+| two people facing each other in the box | **Portraits > Keep Portraits** on. Leave out `side` and the second speaker goes across from the first |
+| full size characters standing on screen (visual novel) | **Portraits > Portrait Style** on **Stage**, and their art in **Stage > Speaker Art** (or a line's `art`) |
+| a group scene, three or more people | the Stage. Leave out `side` and people even out across the two sides as they talk; give a `side` or `slot` to put someone in a particular place |
+| someone on stage who hasn't spoken yet | `"enter"` on a line (or `stage_enter()` from code) |
+| someone to walk off | `"leave"` on a line, or `stage_leave()`; `"clear_portraits": "left"` sends a whole side off |
+| a different pose for one line | the line's `art` |
+| the person talking brought to the front | **Stage > Speaker To Front** on |
+| someone who goes by two names to stand there once | **Stage > Speaker Ids** |
+| art drawn facing right to face the middle from both sides | **Portraits > Flip Right Portrait** on |
+| each speaker to sound different | **Voices > Speaker Sounds** and **Speaker Pitches**, or a line's `voice` |
+| a picture behind narration | a `narrate` line's `background`, or a third argument to `play()` (`OmniDialogRunner.SCREEN` shows the screen as it was) |
+
+**The window itself**
+
+| I want... | Do this |
+|---|---|
+| the game to stop while it's open | **Window > Pause Tree** on |
+| the pause menu to still open over it | **Window > Allows Pause Menu** on |
+| a click outside it to close it | **Backdrop > Close On Backdrop Click** on |
+| the game not dimmed behind it | **Backdrop > Show Backdrop** off, or a see-through **Backdrop Color** |
+| it to slide in instead of fading | **Animation > Open Animation** / **Close Animation** |
+| it over my HUD | **Project Settings > omni_button/dialog/layer_offset** |
+| a different look (colors, font, shape) | **Look**, or **Project Settings > omni_button/dialog/theme** for every window ([Customizing](#customizing-from-least-to-most-work)) |
+| its size and layout changed | a local copy of the scene: **Project > Tools > OmniButton - Make Local Copies** |
+| it to read well on a phone held upright | the **Tall Screen** settings on the dialogue box, and `tall_text_scale` on the others |
+| different sizes on PC, a phone held sideways and a phone held upright | `OmniLayout` (see below) |
+| a key to advance or skip | **Text > Advance Action** and **Skipping > Skip Action** |
+
 ## Two ways to show a window
 
 The method names are the same either way.
@@ -73,7 +125,7 @@ The method names are the same either way.
 - **Facing the middle:** turn on **Portraits > Flip Right Portrait** to mirror the right side's picture, so portraits drawn facing right look toward the middle from both sides.
 - **Visual novel stage:** set **Portraits > Portrait Style** to **Stage**. The portraits in the box hide, and full size art stands on the left and right of the screen behind the box instead.
   - **Places:** each side has 3 places, filled in the order people turn up. The first person stands at the outer edge, the next a step in toward the middle, the third another step in, each a little darker (**Depth Modulate**) and partly covered by the one before. Everyone is drawn the same size, so nobody's height is made up; **Back Scale** below 1 shrinks each later place if you want depth. **Stage > Front At Center** turns the order round (the first person nearest the middle). Up to 6 people fit on screen. **Art Height**, **Front X** (where the innermost place sits) and **Spacing** set how big they are and how much they overlap.
-  - **Who stands where:** someone who talks steps onto the stage, on their `side` and in the front-most free place, and stays there until they leave or the box closes. Talking again with no `side` keeps them where they are. A `slot` (0 to 2) puts them in that place; whoever stood there swaps with them. A full side sends its back person off for someone new. With **Speaker To Front** on, whoever talks swaps up to the front.
+  - **Who stands where:** someone who talks steps onto the stage, on their `side` and in the front-most free place, and stays there until they leave or the box closes. Talking again with no `side` keeps them where they are. Someone new with no `side` goes to the side with fewer people (left on a tie), so the first two face each other and a third joins one of them. Give a `side` to place them yourself. A `slot` (0 to 2) puts them in that place; whoever stood there swaps with them. A full side sends its back person off for someone new. With **Speaker To Front** on, whoever talks swaps up to the front.
   - **Who's talking:** the speaker is at full brightness and drawn in front of everyone, even from the third place, while keeping their place. Everyone else is dimmed with **Listener Modulate**. A line with no name dims everyone.
   - **Art:** fill **Stage > Speaker Art** (speaker name to a texture or path), like Speaker Portraits. A line's own `art` wins (handy for a different pose), and anyone with no art stands in their portrait. Art drawn bigger than its own size (pixel art) keeps sharp pixels; turn off **Stage > Sharp Pixels** to smooth it.
   - **More than one name:** someone who speaks as both `"Dawn"` and `"Dawn Loftinsen"` would stand there twice. Fill **Stage > Speaker Ids** (each name to one id, like `"dawn"`) and both names are the same person on the stage.
@@ -275,6 +327,8 @@ Each problem says which entry and line it's on, for example `gate, line 4`.
    - **Toast:** duration, how many show at once, click to dismiss, and `tall_text_scale` for bigger text on a phone held upright (the look's body text size times it; the toast widens as far as the screen goes and grows taller when its text wraps).
    - **Dialogue box and narration:** text speed, auto-advance, typing sound.
 
+   Every setting is listed in [Every setting](#every-setting).
+
 2. **A look** (`../style/looks/*.tres`, an `OmniDialogTheme`). Colors, fonts, panel and button styles for every window at once. A look is a **palette** (background, surface, border, accent, text, muted and a few more colors), a **shape** (corner radius, border width, slant, shadow, padding) and a **font**; it builds every button state, panel, toast, slider and text style from those. Drop a shape from `../style/pieces/` into one of its **Pieces** slots to change just that part.
 
    Inside the windows, the look always wins over styles set in the `parts/` scenes.
@@ -290,6 +344,147 @@ Each problem says which entry and line it's on, for example `gate, line 4`.
    - Edit a scene in `parts/` to change every button or toast, such as size or padding.
    - To rearrange one window, use **Project > Tools > OmniButton - Make Local Copies**. Pick the window, **Inherited** (saves only what you change and keeps up with plugin updates) or **Standalone** (a full copy you can change completely) and a folder outside `addons/`. It makes the scene, points **Project Settings > omni_button/dialog/popup_scene** (or `toast_scene`, `dialogue_scene`, `narration_scene`) at it and opens it. Keep the root's script and the nodes it looks for (title, message, buttons, body); hide the ones you don't want rather than deleting them. **Copy all files in this folder** copies every window and menu at once as `my_<name>.tscn`, skipping files already there; with **Use it in the game** ticked it points every setting at the copies (the options screen setting gets the stylized copy if the game uses a stylized one now). From code: `OmniSceneCopy.make_all("res://ui/")`.
    - To make a new kind of window (shop, inventory, pause screen), inherit `core/overlay/omni_overlay.tscn` and put your controls under `Root/Panel/Content`. `OverlayA` and `OverlayB` in the demo scene show how.
+
+## Every setting
+
+Each window's Inspector settings, by group. Hover one in the Inspector for the same help.
+
+### Every window
+
+| Group | Setting | What it does |
+|---|---|---|
+| Window | **Start Open** | opens as soon as the scene is ready |
+| | **Modal** | takes focus, reacts to cancel and can pause the game. Toasts are the only windows with it off |
+| | **Pause Tree** | pauses the game while it's open |
+| | **Allows Pause Menu** | the pause menu can still open over it, so the player can get to options or quit without finishing it. Closing the pause menu leaves the game paused under this window |
+| | **Fit To Screen** | scales the window to the game's resolution (from `reference_size`); off lays it out in the game's own pixels |
+| Look | **Dialog Theme** | this window's look; empty uses the project's |
+| Animation | **Open Animation** / **Close Animation** | None, Fade, Scale, Slide Up or Slide Down |
+| | **Animation Duration** | seconds; 0 shows and hides right away |
+| | **Slide Distance** | how far the panel moves for the slides, in pixels |
+| Backdrop | **Show Backdrop** | dims the game and blocks clicks to it while open |
+| | **Backdrop Color** | the dimming's color and strength |
+| | **Close On Backdrop Click** | a click outside the panel cancels |
+| Input | **Close On Cancel** | the cancel action closes it |
+| | **Cancel Action** | the InputMap action that cancels; empty turns it off |
+| | **Trap Focus** | keyboard and gamepad focus stay inside it while it's on top |
+
+### Dialogue box and narration
+
+| Group | Setting | What it does |
+|---|---|---|
+| Text | **Characters Per Second** | how fast the text types; a line's `speed` wins |
+| | **Auto Advance Delay** | moves on by itself this many seconds after the line's all showing; 0 waits for the player (or their `auto_advance` setting) |
+| | **Advance Action** | the InputMap action that finishes the typing and moves on |
+| Typing Sound | **Typing Sound** | plays as the text types; empty is silent |
+| | **Typing Sound Every** | plays it every this many characters |
+| | **Typing Pitch Variation** | a random pitch change each time (0.05 is 5%) |
+| | **Typing Sound Bus** | the audio bus it plays on |
+| Skipping | **Show Skip Button** | shows Hold to skip while a skippable file entry plays (top right of the screen) |
+| | **Skip Hold Time** | how long it's held to skip |
+| | **Skip Action** | an InputMap action that skips; empty turns it off |
+| Options | **Option Button Scene** | the scene each answer is made from |
+
+### Dialogue box
+
+| Group | Setting | What it does |
+|---|---|---|
+| Portraits | **Portrait Style** | **In Box**: a portrait in the box. **Stage**: full size art standing on screen instead |
+| | **Keep Portraits** | each side keeps its portrait until someone else speaks there, so two people show at once |
+| | **Listener Modulate** | how whoever isn't talking is dimmed (in the box and on the stage) |
+| | **Flip Right Portrait** | mirrors the right side's picture (and stage art) to face the middle |
+| | **Speaker Portraits** | speaker name to their portrait, for lines with none |
+| Stage | **Speaker Art** | speaker name to their full size art; anyone missing stands in their portrait |
+| | **Speaker Ids** | speaker name to one id, for someone who goes by more than one name |
+| | **Front At Center** | the first place on a side is nearest the middle instead of at the edge |
+| | **Speaker To Front** | whoever talks swaps up to the first place on their side |
+| | **Art Height** | how tall the art is, as a share of the screen's height |
+| | **Front X** | how far the innermost place sits from its side's edge, as a share of the screen's width |
+| | **Spacing** | how far apart the places are, as a share of the screen's width |
+| | **Back Scale** | below 1 shrinks each place further back |
+| | **Depth Modulate** | darkens each place further back |
+| | **Move Time** | seconds to walk on, off and between places |
+| | **Sharp Pixels** | pixel art drawn bigger keeps sharp pixels |
+| Tall Screen | **Text Scale** | name, text and answers this many times bigger on a phone held upright |
+| | **Answers Below** | the answers go under the text, full width |
+| | **Answers Max Height** | the most of the screen the answers take before they scroll |
+| | **Box Height** | the box's least height; 0 keeps the scene's |
+| | **Side Margin** | the gap at the screen's sides; -1 keeps the scene's |
+| | **Stage Art Height** / **Stage Front X** / **Stage Spacing** | the Stage settings on a tall screen |
+| Voices | **Speaker Sounds** | speaker name to their typing sound |
+| | **Speaker Pitches** | speaker name to the pitch it plays at (1 is normal) |
+
+### Narration
+
+| Setting | What it does |
+|---|---|
+| **Body Scale** | the text this many times the look's body text size |
+| **Tall Side Margin** | the room at the text's sides on a tall screen; below 0 keeps the scene's |
+
+### Popup
+
+| Group | Setting | What it does |
+|---|---|---|
+| Content | **Title** | above the message; empty hides it |
+| | **Message** | BBCode works; long messages wrap, then shrink to fit |
+| | **Buttons** | the button labels, in order |
+| | **Default Button** | which button has focus when it opens |
+| Message Typing | **Type Message** | types the message out; clicking it shows the rest |
+| | **Message Speed** | how fast it types |
+| Cancel | **Allow Cancel** | the cancel action and backdrop clicks answer it with **Cancel Index** |
+| | **Cancel Index** | what a cancel returns; -1 is none of the buttons |
+| Buttons | **Max Buttons In Row** | more buttons than this stack up instead of sitting side by side |
+| | **Option Button Scene** | the scene each button is made from |
+
+`show_configured()` opens a popup with these settings and returns the button picked.
+
+### Toast
+
+| Group | Setting | What it does |
+|---|---|---|
+| Toasts | **Default Duration** | seconds a toast stays up without a duration of its own |
+| | **Max Visible** | the oldest go when more than this show |
+| | **Fade Time** | seconds to fade in and out |
+| | **Opacity** | 1 is solid, lower lets the screen show through |
+| | **Dismiss On Click** | a click or tap gets rid of it; off lets clicks go through to the game |
+| | **Item Scene** | the scene each toast is made from |
+| | **Tall Text Scale** | bigger text on a phone held upright |
+| Desktop | **Send Desktop** | every toast is also a desktop notification (Windows only) |
+| | **Desktop Title** / **Desktop Image** | the notification's title (empty: the project's name) and picture |
+
+### Pick one per row
+
+| Group | Setting | What it does |
+|---|---|---|
+| Content | **Title** | above the rows; empty hides it |
+| | **Confirm Text** | the confirm button's text |
+| Layout | **Edge** | the room between the window and the screen's edges |
+| | **Image Size** / **Icon Size** | a row's picture, and a choice's icon |
+| | **Name Width** | how wide the name beside the picture is; longer names wrap |
+| | **Unpicked Alpha** | once a row has a pick, how faded its other choices are |
+| | **Tall Text Scale** | bigger text on a phone held upright |
+
+### Sizes per kind of screen (OmniLayout)
+
+With `OmniLayout` loaded (see [Sizes per kind of screen](../style/README.md#sizes-per-kind-of-screen)), these knobs set the windows' sizes separately for a PC, a phone held sideways and a phone held upright:
+
+| Knob | What it sets |
+|---|---|
+| `dialogue_text` | the dialogue box's text size, times this |
+| `dialogue_height` | the dialogue box's height as a share of the screen (0 keeps the scene's) |
+| `dialogue_art` | the stage art's height as a share of the screen |
+| `narration_text` | narration's text size, times this |
+| `popup_size` | popups drawn this many times bigger |
+
+### Project settings
+
+| Setting | What it does |
+|---|---|
+| **omni_button/dialog/enable_autoload** | adds the `OmniDialog` autoload; off removes it |
+| **omni_button/dialog/theme** | the look every window uses unless it has its own |
+| **omni_button/dialog/popup_scene**, **toast_scene**, **dialogue_scene**, **narration_scene** | the scene the autoload makes for each window (point them at your own copies) |
+| **omni_button/dialog/layer_offset** | added to every autoload window's canvas layer, to sit above your HUD |
+| **omni_button/dialog/reference_size** | the screen size the windows are laid out for; `(0, 0)` turns scaling off |
 
 ## How the windows behave
 

@@ -206,7 +206,7 @@ func _fit_options() -> void:
 	var need := options_box.get_combined_minimum_size().y
 	options_column.custom_minimum_size.y = minf(need, get_room().y * tall_answers_max_height)
 
-## shows one line, then closes unless another line comes right after (so a bunch of [method say] calls in a row reads as one conversation). [param portrait] is a [Texture2D] or a resource path, [param side] is [code]"left"[/code] or [code]"right"[/code] (empty is left, or where they already stand on the stage).
+## shows one line, then closes unless another line comes right after (so a bunch of [method say] calls in a row reads as one conversation). [param portrait] is a [Texture2D] or a resource path, [param side] is [code]"left"[/code] or [code]"right"[/code] (empty: where they already are, or someone new goes across from who's there, so two people face each other; on the stage, the side with fewer people).
 func say(speaker: String, text: String, portrait: Variant = null, side: String = "") -> void:
 	await show_line(speaker, text, portrait, side)
 	close_if_idle()
@@ -297,10 +297,17 @@ func clear_portraits(side: String = "both") -> void:
 	if side != "left":
 		portrait_right.texture = null
 		portrait_right.visible = false
+	if side == "both":
+		_portrait_sides.clear()
+		_last_side = ""
 
 func _on_close() -> void:
 	super()
 	clear_portraits()
+
+## which side each speaker's portrait went on in the box (not the stage), for a line with no side.
+var _portrait_sides := {}
+var _last_side := ""
 
 func _set_speaker(speaker: String, portrait: Variant, side: String, voice: Variant = null, place: int = -1, art: Variant = null) -> void:
 	var sound := to_sound(voice)
@@ -322,7 +329,14 @@ func _set_speaker(speaker: String, portrait: Variant, side: String, voice: Varia
 	if portrait == null or (portrait is String and portrait == ""):
 		portrait = speaker_portraits.get(speaker)
 	var tex := to_texture(portrait)
-	var right := side.to_lower() == "right"
+	side = side.to_lower()
+	if not side in ["left", "right"]:
+		# where they were, or across from whoever spoke last
+		side = _portrait_sides.get(speaker, "right" if _last_side == "left" else "left")
+	if speaker != "":
+		_portrait_sides[speaker] = side
+		_last_side = side
+	var right := side == "right"
 	portrait_right.flip_h = flip_right_portrait
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if right else HORIZONTAL_ALIGNMENT_LEFT
 	if not keep_portraits:

@@ -57,8 +57,9 @@ func _notification(what: int) -> void:
 #region Who's where
 
 ## puts [param who] on stage with [param art], or changes their art if they're already up.
-## [param side] ([code]"left"[/code] / [code]"right"[/code], empty keeps where they are, or left for
-## someone new) and [param place] (0 front to 2 back, -1 the front-most free one) move them. someone
+## [param side] ([code]"left"[/code] / [code]"right"[/code], empty keeps where they are, or for
+## someone new the side with fewer people on it, left on a tie: the first two face each other and a
+## third joins one of them) and [param place] (0 front to 2 back, -1 the front-most free one) move them. someone
 ## already in the place they want swaps over. a full side sends its back person off.
 func enter(who: String, art: Texture2D, side := "", place := -1, instant := false) -> void:
 	if who == "":
@@ -66,7 +67,7 @@ func enter(who: String, art: Texture2D, side := "", place := -1, instant := fals
 	side = side.to_lower()
 	var at := find(who)
 	if not side in SIDES:
-		side = at[0] if not at.is_empty() else "left"
+		side = at[0] if not at.is_empty() else ("right" if _count("right") < _count("left") else "left")
 	var entry: Dictionary
 	if at.is_empty():
 		if art == null:
@@ -181,6 +182,10 @@ func _put(side: String, place: int, entry: Dictionary, old: Array) -> void:
 		_places[side][free] = bumped
 	else:
 		_slide_out(bumped["rect"], side, false)
+
+## how many people are on [param side].
+func _count(side: String) -> int:
+	return _places[side].filter(func(e): return e != null).size()
 
 func _first_free(side: String) -> int:
 	for p in PLACES:

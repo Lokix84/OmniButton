@@ -189,6 +189,21 @@ func _run() -> void:
 	_check(not stage.has("fay"), "leaving works by either name")
 	box.speaker_ids = {}
 
+	# no side given: someone new goes to the side with fewer people, left on a tie
+	stage.clear("both", true)
+	await line.call("Gil")
+	await line.call("Hal")
+	_check(stage.find("Gil") == ["left", 0] and stage.find("Hal") == ["right", 0], "with no side, the first two people to talk face each other")
+	await line.call("Ivy")
+	_check(stage.find("Ivy") == ["left", 1], "a third joins the left, the side they tie on")
+	await line.call("Jo")
+	_check(stage.find("Jo") == ["right", 1], "a fourth evens it up on the right")
+	await line.call("Hal")
+	_check(stage.find("Hal") == ["right", 0], "someone already up stays where they are")
+	stage.clear("both", true)
+	# back as it was for the checks after
+	box.stage_enter("Ann", "left", 0, ART_A, true)
+
 	# entering quietly, leaving, clearing
 	box.stage_enter("Gus", "right", 2, ART_B)
 	_check(stage.find("Gus") == ["right", 2], "stage_enter puts someone up without them talking")

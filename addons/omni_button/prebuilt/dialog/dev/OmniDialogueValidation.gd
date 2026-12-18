@@ -99,6 +99,21 @@ func _run() -> void:
 	_check(done[0] and not box.is_open() and box.portrait_right.texture == null, "closing the box clears the portraits")
 	box.keep_portraits = false
 
+	# no side given in the box: someone new goes across from whoever spoke last
+	box.clear_portraits()
+	box.keep_portraits = true
+	for who in ["Ann", "Bo", "Ann"]:
+		var f := func(): await box.show_line(who, "hi", PORTRAIT)
+		f.call()
+		await process_frame
+		if who == "Bo":
+			_check(box.portrait_right.visible and box.name_label.horizontal_alignment == HORIZONTAL_ALIGNMENT_RIGHT, "with no side, a second speaker goes across from the first")
+		box.advance(); box.advance()
+		await process_frame
+	_check(box.name_label.horizontal_alignment == HORIZONTAL_ALIGNMENT_LEFT, "and the first stays on their side when they talk again")
+	box.keep_portraits = false
+	box.clear_portraits()
+
 	# --- ui_accept moves on while the body has focus
 	done[0] = false
 	say_one.call()
