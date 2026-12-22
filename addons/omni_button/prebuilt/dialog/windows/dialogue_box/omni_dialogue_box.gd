@@ -309,6 +309,10 @@ func _on_close() -> void:
 var _portrait_sides := {}
 var _last_side := ""
 
+## a line's [code]portrait[/code] is [code]false[/code]: just the name, whatever pictures they have.
+static func _no_picture(portrait: Variant) -> bool:
+	return portrait is bool and not portrait
+
 func _set_speaker(speaker: String, portrait: Variant, side: String, voice: Variant = null, place: int = -1, art: Variant = null) -> void:
 	var sound := to_sound(voice)
 	if sound == null:
@@ -319,7 +323,10 @@ func _set_speaker(speaker: String, portrait: Variant, side: String, voice: Varia
 	if stage != null:
 		_copy_stage_settings()
 		var id := stage_id(speaker)
-		stage.enter(id, _art_for(speaker, art, portrait), side, place)
+		if _no_picture(portrait):
+			stage.leave(id)
+		else:
+			stage.enter(id, _art_for(speaker, art, portrait), side, place)
 		stage.set_speaker(id)
 		# the name sits on the side they stand on
 		var at := stage.find(id)
@@ -328,7 +335,7 @@ func _set_speaker(speaker: String, portrait: Variant, side: String, voice: Varia
 		return
 	if portrait == null or (portrait is String and portrait == ""):
 		portrait = speaker_portraits.get(speaker)
-	var tex := to_texture(portrait)
+	var tex := to_texture(portrait) if not _no_picture(portrait) else null
 	side = side.to_lower()
 	if not side in ["left", "right"]:
 		# where they were, or across from whoever spoke last

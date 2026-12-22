@@ -310,15 +310,17 @@ static func get_reference_size_for(screen: Vector2) -> Vector2:
 func get_screen_scale() -> float:
 	return scale.x
 
-## the screen's size in the window's own units, the size it's laid out in before it's scaled to fit
+## the screen's size (less a phone's camera hole, [method OmniLayout.safe_margins]) in the window's own units, the size it's laid out in before it's scaled to fit
 ## ([member fit_to_screen]). a window that sizes itself to the screen (the whole width less a margin,
 ## say) uses this. works before the window first opens too.
 func get_room() -> Vector2:
 	var screen := get_viewport().get_visible_rect().size if is_inside_tree() else Vector2.ZERO
+	var safe := OmniLayout.safe_margins()
+	var room := screen - Vector2(safe.x + safe.z, safe.y + safe.w)
 	var reference := get_reference_size_for(screen)
 	if not fit_to_screen or reference.x <= 0.0 or reference.y <= 0.0 or screen.x <= 0.0 or screen.y <= 0.0:
-		return screen
-	return screen / (minf(screen.x / reference.x, screen.y / reference.y) * _layout_zoom())
+		return room
+	return room / (minf(screen.x / reference.x, screen.y / reference.y) * _layout_zoom())
 
 ## how many times bigger than the reference size lays it out the whole window draws (fewer units
 ## to lay out in, each one bigger). a window kind that [OmniLayout] can size returns its knob here.
@@ -326,7 +328,9 @@ func _layout_zoom() -> float:
 	return 1.0
 
 ## scales the layer so a window laid out for the reference size takes up the same amount of screen,
-## and sizes [member root_control] to cover the whole screen at that scale.
+## and sizes [member root_control] to cover the whole screen at that scale, less the edge a phone's
+## camera hole sits in ([method OmniLayout.safe_margins]). the backdrop and anything else that
+## fills the root (a background, a menu's bands) still reaches the screen's edges.
 func _fit_to_screen() -> void:
 	if Engine.is_editor_hint() or root_control == null or not is_inside_tree():
 		return
@@ -336,17 +340,42 @@ func _fit_to_screen() -> void:
 	if fit_to_screen and reference.x > 0.0 and reference.y > 0.0 and screen.x > 0.0 and screen.y > 0.0:
 		s = minf(screen.x / reference.x, screen.y / reference.y) * _layout_zoom()
 	scale = Vector2(s, s)
+	var safe := OmniLayout.safe_margins() / s
+	_reach_edges(safe)
 	if is_equal_approx(s, 1.0):
 		root_control.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		root_control.offset_left = safe.x
+		root_control.offset_top = safe.y
+		root_control.offset_right = -safe.z
+		root_control.offset_bottom = -safe.w
 		return
 	# set the edges themselves: setting size on a control that grows both ways keeps it centered
 	# (godot 4.8), which pushes it off the top left
 	var room := screen / s
 	root_control.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	root_control.offset_left = 0.0
-	root_control.offset_top = 0.0
-	root_control.offset_right = room.x
-	root_control.offset_bottom = room.y
+	root_control.offset_left = safe.x
+	root_control.offset_top = safe.y
+	root_control.offset_right = room.x - safe.z
+	root_control.offset_bottom = room.y - safe.w
+
+## the safe margins [method _reach_edges] last pushed the backgrounds out by.
+var _reached := Vector4.ZERO
+
+## pushes what fills the root (the backdrop, a background picture, bands) back out over [param safe],
+## to the screen's edges.
+func _reach_edges(safe: Vector4) -> void:
+	var by := safe - _reached
+	if by == Vector4.ZERO:
+		return
+	_reached = safe
+	for c in root_control.get_children():
+		if not (c is ColorRect or c is TextureRect or c is OmniMenuBands):
+			continue
+		if c.anchor_left == 0.0 and c.anchor_top == 0.0 and c.anchor_right == 1.0 and c.anchor_bottom == 1.0:
+			c.offset_left -= by.x
+			c.offset_top -= by.y
+			c.offset_right += by.z
+			c.offset_bottom += by.w
 
 #region Hooks for window scenes
 

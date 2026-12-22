@@ -9,6 +9,8 @@ extends OmniOverlay
 ## controls: the d-pad / arrows move between rows. on a slider left / right changes it, on a choice
 ## or an on / off row left / right steps through the values and confirm steps forward. the shoulder
 ## buttons switch tabs. cancel or [b]Back[/b] closes it.[br][br]
+## a control ([OmniControls]) has a button for its key and one for its controller button: press one,
+## then the new key or button. escape, start or a click backs out of picking.[br][br]
 ## tabs that aren't settings (credits, dev tools) come from [method define_page].
 
 ## a setting got changed on this screen.
@@ -22,6 +24,8 @@ signal setting_changed(key: String, value: Variant)
 			_apply_title()
 ## width of the control on the right side of each row (slider, choice, on / off).
 @export var control_width: float = 260.0
+## width of a control's two buttons together (its key and its controller button, [OmniControls]).
+@export var binding_width: float = 380.0
 ## the text and buttons times this on a narrow screen (a phone held upright), so they're easier to
 ## read and tap. each row's name then goes above its control, which takes the whole width. a whole
 ## step smaller for each step where a choice or a tab wouldn't fit (a wide font), down to 1.
@@ -59,6 +63,10 @@ const PAGE_SIDES := 64.0
 
 ## setting key -> the control showing it.
 var _controls := {}
+## the controls' key and controller buttons: each [button, action, slot], and which one's waiting for
+## a press ([method OmniControls.listen]).
+var _binding_buttons: Array = []
+var _listener: Node
 ## the panel's width from the scene, for a wide screen.
 var _panel_width := -1.0
 ## true on a screen narrower than the panel (portrait): see [method _fit_width].
@@ -247,6 +255,8 @@ func _panel_sides() -> float:
 ## rebuilds the tabs and rows from the current definitions and values.
 func rebuild() -> void:
 	OmniSettings.ensure_loaded()
+	_stop_listening()
+	_binding_buttons.clear()
 	var keep_tab := tabs.current_tab
 	for c in tabs.get_children():
 		tabs.remove_child(c)
@@ -291,7 +301,8 @@ func rebuild() -> void:
 		room.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		scroll.add_child(room)
 		var box := VBoxContainer.new()
-		box.add_theme_constant_override("separation", 8)
+		# names over their controls want more room between rows, so each reads with its own control
+		box.add_theme_constant_override("separation", 20 if _stacked() else 8)
 		box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		box.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		room.add_child(box)
@@ -302,6 +313,8 @@ func rebuild() -> void:
 			if host != null:
 				_add_beside(host, def, t)
 				continue
+			if def["kind"] == OmniSettings.Kind.BINDING and not box.has_node(^"BindingHeads") and OmniControls.slots().size() > 1:
+				box.add_child(_make_binding_heads())
 			var row := _make_row(def, t)
 			rows[def["key"]] = row
 			box.add_child(row)
@@ -420,6 +433,7 @@ func _on_open() -> void:
 	rebuild()
 
 func _on_close() -> void:
+	_stop_listening()
 	OmniSettings.save()
 
 func _get_default_focus() -> Control:
@@ -469,6 +483,8 @@ func _make_row(def: Dictionary, t: OmniDialogTheme) -> Control:
 		OmniSettings.Kind.TOGGLE:
 			control = _make_stepper(key, [["Off", false], ["On", true]], t)
 			row.add_child(control)
+		OmniSettings.Kind.BINDING:
+			control = _make_binding(def, row, label, t)
 		_:
 			control = _make_stepper(key, def.get("choices", []), t)
 			row.add_child(control)
@@ -548,6 +564,100 @@ func _make_slider(def: Dictionary, row: BoxContainer) -> HSlider:
 	holder.add_child(shown)
 	row.add_child(holder)
 	return slider
+
+const BINDING_GAP := 8
+
+## which column's which, over the first control on a page.
+func _make_binding_heads() -> Control:
+	var row := HBoxContainer.new()
+	row.name = "BindingHeads"
+	row.add_theme_constant_override("separation", 4 if _stacked() else 16)
+	if not _stacked():
+		var room := Control.new()
+		room.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(room)
+	var heads := HBoxContainer.new()
+	heads.custom_minimum_size.x = 0.0 if _stacked() else binding_width
+	heads.size_flags_horizontal = Control.SIZE_EXPAND_FILL if _stacked() else Control.SIZE_FILL
+	heads.add_theme_constant_override("separation", BINDING_GAP)
+	for text in ["Keyboard", "Controller"]:
+		var head := Label.new()
+		head.text = text
+		head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		# the columns stay the same width whatever their names are
+		head.clip_text = true
+		heads.add_child(head)
+	row.add_child(heads)
+	return row
+
+## a control's buttons, one for its key and one for its controller button (the ones that make sense
+## here, [method OmniControls.slots]). gives back the first.
+func _make_binding(def: Dictionary, row: BoxContainer, label: Label, t: OmniDialogTheme) -> OmniButton:
+	var holder := HBoxContainer.new()
+	holder.custom_minimum_size.x = binding_width
+	holder.add_theme_constant_override("separation", BINDING_GAP)
+	var first: OmniButton = null
+	var columns := OmniControls.slots()
+	for slot in columns:
+		var b := _make_button(OmniControls.shown_inputs(def["action"], slot), t)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		# the same width whatever's on it
+		b.custom_minimum_size.x = 0.0 if _stacked() else floorf((binding_width - BINDING_GAP * (columns.size() - 1)) / columns.size())
+		b.pressed.connect(func(): if is_top(): _listen(b, def, slot))
+		holder.add_child(b)
+		_binding_buttons.append([b, def["action"], slot])
+		_fit_binding(b, t)
+		if first == null:
+			first = b
+		else:
+			b.focus_entered.connect(func(): label.modulate = _focus_tint())
+			b.focus_exited.connect(func(): label.modulate = Color.WHITE)
+	row.add_child(holder)
+	return first
+
+## one line on [param b], smaller when it's too long for it ("Space / Enter").
+func _fit_binding(b: OmniButton, t: OmniDialogTheme) -> void:
+	b.label_autowrap = TextServer.AUTOWRAP_OFF
+	if t != null:
+		b.min_font_size = mini(t.option_min_font_size, t.option_max_font_size)
+
+## waits for the new key or button for [param def]'s control.
+func _listen(b: OmniButton, def: Dictionary, slot: String) -> void:
+	_stop_listening()
+	b.text = "Press a key" if slot == OmniControls.KEYS else "Press a button"
+	_listener = OmniControls.listen(slot, func(called: String):
+		_listener = null
+		if not called.is_empty():
+			var changed := OmniControls.rebind(def["action"], slot, called)
+			for action in changed:
+				var key := OmniControls.SETTING_PREFIX + action
+				setting_changed.emit(key, OmniSettings.get_value(key))
+			_tell_moved(changed.slice(1), slot)
+		_show_bindings(), bool(def.get("mouse", false)))
+
+func _stop_listening() -> void:
+	if _listener != null and is_instance_valid(_listener):
+		_listener.queue_free()
+		_listener = null
+		_show_bindings()
+
+func _show_bindings() -> void:
+	for entry in _binding_buttons:
+		if is_instance_valid(entry[0]):
+			entry[0].text = OmniControls.shown_inputs(entry[1], entry[2])
+
+## says which other controls ended up somewhere else, since their rows can be off screen (a toast,
+## when the OmniDialog autoload's there).
+func _tell_moved(actions: Array, slot: String) -> void:
+	var dialog := get_node_or_null(^"/root/OmniDialog")
+	if dialog == null:
+		return
+	for action in actions:
+		var called: String = OmniSettings.get_definition(OmniControls.SETTING_PREFIX + action)["label"]
+		var has_one := not OmniControls.get_inputs(action, slot).is_empty()
+		dialog.toast("%s is now %s" % [called, OmniControls.shown_inputs(action, slot)] if has_one
+				else "%s has no %s now" % [called, "key" if slot == OmniControls.KEYS else "button"], 3.0)
 
 ## a button that steps through [param choices] ([code][label, value][/code] pairs). confirm and
 ## right go forward, left goes back.
@@ -674,4 +784,11 @@ func _on_dialog_theme(t: OmniDialogTheme) -> void:
 		if is_instance_valid(c) and c is OmniButton:
 			t.style_option(c)
 			_scale_option(c, t)
+	for entry in _binding_buttons:
+		if is_instance_valid(entry[0]) and not _controls.values().has(entry[0]):
+			t.style_option(entry[0])
+			_scale_option(entry[0], t)
+	for entry in _binding_buttons:
+		if is_instance_valid(entry[0]):
+			_fit_binding(entry[0], t)
 	_scale_title.call_deferred()

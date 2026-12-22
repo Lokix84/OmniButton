@@ -217,6 +217,54 @@ Each setting takes the same options as `define`, plus:
 
 Settings are saved to `user://settings.cfg` (**Project Settings > omni_button/menus/settings_path**) and loaded and applied when the game starts by the `OmniMenus` autoload, or, without it, by the first menu that opens.
 
+## Controls the player can change
+
+Give your input actions their default keys and controller buttons with `OmniControls`, and the options screen gets a **Controls** tab where the player can change them. Do it once at startup, from code or a JSON file:
+
+```gdscript
+OmniControls.define("jump", ["Space"], ["a"], {"label": "Jump"})
+OmniControls.define_from_file("res://data/controls.json")
+```
+
+```json
+{
+	"actions": {
+		"jump": {"label": "Jump", "keys": ["Space"], "pad": ["a"]},
+		"move_left": {"label": "Move left", "keys": ["A", "Left"], "pad": ["left_stick_left"]},
+		"shoot": {"label": "Shoot", "keys": ["mouse_left"], "pad": ["rt"], "mouse": true}
+	}
+}
+```
+
+They go into the InputMap (an action that isn't there gets added, one that is loses the events it had), so `Input.is_action_pressed("jump")` and `event.is_action_pressed("jump")` work like always.
+
+**On the options screen** each control has a button for its key and one for its controller button. Press one, then the new key or button. Esc, Start, a click or a tap backs out. If another control already had that key, the two swap, and a toast says so (with the `OmniDialog` autoload on). The new key replaces everything that was in that column, so "A / Left" becomes just the one picked. **Reset to defaults** puts the page back. A phone only shows the controller column, and only while a controller is connected; without one the tab is hidden.
+
+**Names:**
+
+- Keys: Godot's own names (`"Q"`, `"Space"`, `"Shift"`, `"Up"`, `"Kp 1"`), by where they sit on the keyboard, so WASD stays in place on other layouts. The screen shows what's printed there.
+- Mouse, listed with the keys: `mouse_left`, `mouse_right`, `mouse_middle`, `mouse_4`, `mouse_5`. The player can only pick these for an action with `"mouse": true`, since a click backs out otherwise.
+- Controller: `a`, `b`, `x`, `y`, `lb`, `rb`, `lt`, `rt`, `l3`, `r3`, `back`, `start`, `up`, `down`, `left`, `right` (the D-pad), and `left_stick_up` or `right_stick_left` and so on.
+
+**Options** for each action: `label`, `page` (`"Controls"` if you leave it out), `hidden` and `mouse`, plus anything else `OmniSettings.define` takes.
+
+**Sharing a key.** Two actions with a key or button in common in their defaults may share any, and your game decides which one is meant (Space to revive when someone's down, to jump otherwise). All others swap.
+
+**Keys nobody can pick:** Escape and Start, so the player can always get to the menu. Change that with `OmniControls.reserved`, or `"reserved"` in the file.
+
+In your game:
+
+| Call | Gives |
+|---|---|
+| `OmniControls.hint("jump")` | the key to show in a prompt ("Space"), or the button ("A") while a controller is being used |
+| `OmniControls.hint_suffix("jump")` | the same in brackets for the end of a tooltip, `" (Space)"`, or `""` |
+| `OmniControls.pressed(event)` | the actions an event just pressed, once each, however many events a trigger sends |
+| `OmniControls.using_pad` | whether a controller was touched last |
+| `OmniControls.rebind("jump", "keys", "J")` | changes one from code, swaps included |
+| `OmniControls.listen("keys", callback)` | waits for a key, for a screen of your own |
+
+Each one is also a setting (`controls/jump`), so `OmniSettings.watch` hears the changes. Only the ones the player changed are saved, so the others follow your defaults when you change them.
+
 ## Sounds
 
 The menus use the project's button sounds (**Project Settings > omni_button/sound**): every menu button clicks, and **Back** on the options and catalog screens plays the cancel sound, as does backing out with Esc. A volume slider can play a sound while it moves so players hear the level (`"preview"`, see **Settings**), and the volume sliders scale your own bus levels instead of replacing them.
@@ -258,7 +306,7 @@ menus/
 ├── screens/   omni_title_menu.tscn, omni_pause_menu.tscn, omni_options_menu.tscn,
 │             each one's *_stylized.tscn version, omni_catalog_menu_stylized.tscn
 │             and omni_save_slots_menu.tscn
-├── core/      OmniMenu (base), the three menus' scripts, OmniCatalogMenu, OmniSaveSlotsMenu, OmniSettings, OmniMenus autoload,
+├── core/      OmniMenu (base), the three menus' scripts, OmniCatalogMenu, OmniSaveSlotsMenu, OmniSettings, OmniControls, OmniMenus autoload,
 │             OmniMenuStylizer, OmniMenuBands, OmniStaircaseContainer (the stylized versions)
 ├── demo/      omni_menus_demo.tscn
 └── dev/       automated tests (left out of downloads)

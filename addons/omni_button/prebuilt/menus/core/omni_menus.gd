@@ -35,10 +35,20 @@ var _options: OmniOptionsMenu
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	OmniSettings.ensure_loaded()
+	OmniLayout.forget_old_values()
 	OmniSettings.watch(_on_setting_changed)
 	get_tree().root.size_changed.connect(OmniSettings.sync_window_mode)
+	# the camera hole's side is only known a moment after the screen turns
+	get_tree().root.size_changed.connect(_check_margins_soon)
+	_check_margins_soon()
 	if OS.has_feature("mobile"):
 		get_tree().quit_on_go_back = false
+
+func _check_margins_soon() -> void:
+	if not OS.has_feature("mobile"):
+		return
+	for wait in [0.1, 0.6]:
+		get_tree().create_timer(wait, true, false, true).timeout.connect(OmniLayout.check_safe_margins)
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST and not get_tree().quit_on_go_back:

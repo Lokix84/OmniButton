@@ -126,7 +126,8 @@ func _process(delta: float) -> void:
 	cursor_position = _clamp(cursor_position + move * step)
 	# snap: pull toward the middle of whatever's hovered, letting up as the stick gets pushed.
 	if snap_strength > 0.0 and _hovered != null and is_instance_valid(_hovered):
-		var center := _hovered.get_global_rect().get_center()
+		# on screen, its canvas layer can be scaled (a menu shrunk to fit)
+		var center := _hovered.get_global_transform_with_canvas() * (_hovered.size * 0.5)
 		var pull := snap_strength * (1.0 - clampf(move.length(), 0.0, 1.0))
 		cursor_position = _clamp(cursor_position.lerp(center, 1.0 - exp(-pull * 12.0 * delta)))
 	if cursor_position.distance_squared_to(before) > 0.0001:

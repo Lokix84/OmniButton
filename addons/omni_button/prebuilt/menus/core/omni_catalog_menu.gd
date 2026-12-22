@@ -182,15 +182,11 @@ func _rescale() -> void:
 	if t == null:
 		return
 	_on_dialog_theme(t)
-	for bar: OmniTabBar in [tabs, sub_tabs]:
-		if bar != null:
-			_size_tabs(bar, t, text_scale())
 	if actions_box != null:
 		for b in actions_box.get_children():
 			if b is OmniButton:
 				b.custom_minimum_size.x = maxf(160.0, _longest_word_width(b.text, t))
 		_fit_group(actions_box.get_children())
-	_lay_out_tabs.call_deferred()
 
 ## moves the tab row to the top of the details' column ([member tabs_over_details]).
 func _move_tabs_to_details() -> void:
@@ -659,6 +655,9 @@ func _tab_width(text: String, t: OmniDialogTheme, scale := -1.0) -> float:
 		return maxf(150.0, ThemeDB.fallback_font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x * scale + 56.0)
 	return maxf(150.0, t.option_width(text, 0.0) * scale + 56.0)
 
+## how wide the tabs' room was when they were last laid out.
+var _tab_room := 0.0
+
 ## the tabs in [param bar] sized for their text at [param scale], and their text fitted to that.
 func _size_tabs(bar: OmniTabBar, t: OmniDialogTheme, scale: float) -> void:
 	_set_tab_widths(bar, t, scale)
@@ -694,6 +693,10 @@ func _on_tab_index(index: int) -> void:
 func _lay_out_tabs() -> void:
 	if not is_inside_tree():
 		return
+	var around: Control = _row_of(tabs).get_parent() as Control if tabs != null else null
+	if around != null and not around.resized.is_connected(_on_tab_room_resized):
+		around.resized.connect(_on_tab_room_resized)
+	_tab_room = around.size.x if around != null else 0.0
 	for bar: OmniTabBar in [tabs, sub_tabs]:
 		var row := _row_of(bar) if bar != null else null
 		if row != null and row.visible:
@@ -720,6 +723,11 @@ func _lay_out_tabs() -> void:
 				bar.lay_out_rows(0.0)
 				row.clip_contents = true
 				_show_current_tab(bar)
+
+## the tabs get laid out before the menu has its real width when it's just opening, so again after.
+func _on_tab_room_resized() -> void:
+	if not is_equal_approx((_row_of(tabs).get_parent() as Control).size.x, _tab_room):
+		_lay_out_tabs.call_deferred()
 
 ## the tab row [param bar], or the scroll area around it when there are more tabs than fit (the
 ## stylized scene).
@@ -917,5 +925,10 @@ func _on_dialog_theme(t: OmniDialogTheme) -> void:
 		if b is OmniButton:
 			t.style_option(b)
 			_scale_option(b, t)
+	# another look's text is another size
+	for bar: OmniTabBar in [tabs, sub_tabs]:
+		if bar != null:
+			_size_tabs(bar, t, text_scale())
+	_lay_out_tabs.call_deferred()
 	_scale_texts(true)
 	_fit_footer()

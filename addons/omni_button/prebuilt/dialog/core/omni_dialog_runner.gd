@@ -344,6 +344,10 @@ func _stage_line(line: Dictionary) -> void:
 		elif e is String:
 			box.stage_enter(_tr(e), "", -1, null, _skipping)
 	if _skipping and str(line.get("name", "")) != "":
+		# "portrait": false is just the name, nobody standing there
+		if line.get("portrait") is bool and not line["portrait"]:
+			box.stage_leave(_tr(str(line["name"])), true)
+			return
 		box.stage_enter(_tr(str(line["name"])), str(line.get("side", "")), int(line.get("slot", -1)), line.get("art") if line.get("art") != null else line.get("portrait"), true)
 
 ## the line's "choices" group, minus any options whose conditions fail.

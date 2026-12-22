@@ -29,6 +29,7 @@ func _run() -> void:
 	await _check_pause()
 	await _check_options()
 	await _check_custom_pages()
+	await _check_controls()
 	await _check_add_item()
 	await _check_autoload()
 	await _check_stylized()
@@ -472,6 +473,125 @@ func _check_options() -> void:
 	_check(not opts.is_open() and FileAccess.file_exists(TEST_SETTINGS), "options: Back closes the screen and saves the settings")
 	opts.queue_free()
 	await _frames(1)
+
+## the controls: defaults into the InputMap, picking a new key and button on the options screen, swaps,
+## sharing, backing out, saving only what changed, and Reset.
+func _check_controls() -> void:
+	OmniControls.define("t_jump", ["Space", "Enter"], ["a"], {"label": "Jump"})
+	OmniControls.define("t_climb", ["Space"], [], {"label": "Climb"})
+	OmniControls.define("t_shoot", ["Q"], ["rt"], {"label": "Shoot"})
+	OmniControls.define("t_dash", ["E"], ["x"], {"label": "Dash"})
+	_check(InputMap.action_get_events("t_jump").size() == 3, "controls: the defaults are in the InputMap")
+	_check(OmniControls.can_share("t_jump", "t_climb") and not OmniControls.can_share("t_jump", "t_dash"), "controls: only actions that share by default may share")
+	var opts: OmniOptionsMenu = load(M + "screens/omni_options_menu.tscn").instantiate()
+	opts.animation_duration = 0.0
+	root.add_child(opts)
+	opts.open()
+	await _frames(2)
+	opts.show_page("Controls")
+	await _frames(3)
+	var button := func(action: String, slot: String) -> OmniButton:
+		return opts._binding_buttons.filter(func(e): return e[1] == action and e[2] == slot)[0][0]
+	_check(button.call("t_jump", "keys").text == "Space / Enter" and button.call("t_climb", "pad").text == "–", "controls: a row shows its keys, a dash for none")
+	_check(root.gui_get_focus_owner() == button.call("t_jump", "keys"), "controls: the first control has focus")
+	# press Dash's key button, then Q, which is Shoot's
+	button.call("t_dash", "keys").pressed.emit()
+	_check(button.call("t_dash", "keys").text == "Press a key", "controls: a pressed one waits for a key")
+	_press_key(KEY_Q)
+	await _frames(3)
+	_check(OmniControls.get_inputs("t_dash", "keys") == ["Q"] and OmniControls.get_inputs("t_shoot", "keys") == ["E"], "controls: a taken key swaps the two")
+	_check(button.call("t_shoot", "keys").text == "E" and root.get_node_or_null("OmniControlListener") == null, "controls: both rows show it, and it's done waiting")
+	var q := InputEventKey.new()
+	q.physical_keycode = KEY_Q
+	q.pressed = true
+	_check(q.is_action("t_dash") and not q.is_action("t_shoot"), "controls: the InputMap has the new key")
+	# escape backs out and doesn't close the screen
+	button.call("t_dash", "keys").pressed.emit()
+	_press_key(KEY_ESCAPE)
+	await _frames(3)
+	_check(opts.is_open() and button.call("t_dash", "keys").text == "Q", "controls: escape backs out of picking, the screen stays")
+	# enter starts it with the button focused, and can be picked itself
+	button.call("t_climb", "keys").grab_focus()
+	_press_key(KEY_ENTER)
+	await _frames(2)
+	_check(button.call("t_climb", "keys").text == "Press a key", "controls: enter starts picking")
+	_press_key(KEY_ENTER)
+	await _frames(3)
+	_check(OmniControls.get_inputs("t_climb", "keys") == ["Enter"] and OmniControls.get_inputs("t_jump", "keys") == ["Space", "Enter"], "controls: actions that may share don't swap")
+	# a third action has the old key: the one that loses its key gets nothing
+	OmniControls.rebind("t_jump", "keys", "E")
+	_check(OmniControls.get_inputs("t_shoot", "keys") == ["Space"], "controls: the old key goes to the one that lost its own")
+	OmniControls.rebind("t_climb", "keys", "Space")
+	_check(OmniControls.get_inputs("t_shoot", "keys") == ["Enter"], "controls: and so on")
+	# a controller button and a trigger, with a wobble that isn't a press
+	button.call("t_dash", "pad").pressed.emit()
+	_stick(JOY_AXIS_TRIGGER_RIGHT, 0.2)
+	await _frames(2)
+	_check(button.call("t_dash", "pad").text == "Press a button", "controls: a trigger barely moved isn't a press")
+	_stick(JOY_AXIS_TRIGGER_RIGHT, 0.9)
+	_stick(JOY_AXIS_TRIGGER_RIGHT, 0.0)
+	await _frames(3)
+	_check(button.call("t_dash", "pad").text == "RT" and button.call("t_shoot", "pad").text == "X", "controls: triggers can be picked, and swap")
+	button.call("t_dash", "pad").pressed.emit()
+	_joy(JOY_BUTTON_LEFT_SHOULDER)
+	await _frames(3)
+	_check(button.call("t_dash", "pad").text == "LB" and opts.get_current_page() == "Controls", "controls: a shoulder button gets picked in place of switching tabs")
+	button.call("t_dash", "pad").pressed.emit()
+	_joy(JOY_BUTTON_START)
+	await _frames(3)
+	_check(button.call("t_dash", "pad").text == "LB", "controls: start can't be picked")
+	# a press counts once, however often a trigger sends it
+	var pull := InputEventJoypadMotion.new()
+	pull.axis = JOY_AXIS_TRIGGER_LEFT
+	pull.axis_value = 0.8
+	OmniControls.rebind("t_dash", "pad", "lt")
+	_check(OmniControls.pressed(pull) == ["t_dash"] and OmniControls.pressed(pull).is_empty(), "controls: a held trigger is one press")
+	_stick(JOY_AXIS_TRIGGER_LEFT, 0.0)
+	await _frames(2)
+	_check(OmniControls.pressed(pull) == ["t_dash"], "controls: and another once it's let go")
+	# only what changed gets saved, and comes back
+	OmniSettings.set_value("controls/t_climb", OmniSettings.get_definition("controls/t_climb")["default"])
+	OmniSettings.save()
+	var file := ConfigFile.new()
+	file.load(TEST_SETTINGS)
+	_check(file.has_section_key("controls", "t_dash") and not file.has_section_key("controls", "t_climb"), "controls: only the changed ones are saved")
+	OmniSettings.set_value("controls/t_dash", {"keys": ["E"], "pad": ["x"]})
+	OmniSettings.load_settings()
+	_check(OmniControls.get_inputs("t_dash", "keys") == ["Q"] and OmniControls.get_inputs("t_dash", "pad") == ["lt"], "controls: the saved ones come back")
+	opts.reset_button.pressed.emit()
+	await _frames(3)
+	_check(OmniControls.get_inputs("t_dash", "keys") == ["E"] and OmniControls.get_inputs("t_jump", "keys") == ["Space", "Enter"], "controls: Reset puts them back")
+	# turning the screen while it waits
+	button.call("t_dash", "keys").pressed.emit()
+	opts.rebuild()
+	await _frames(3)
+	_check(root.get_node_or_null("OmniControlListener") == null and button.call("t_dash", "keys").text == "E", "controls: rebuilding the screen stops the wait")
+	opts.close()
+	await _frames(2)
+	opts.queue_free()
+	_stick(JOY_AXIS_TRIGGER_LEFT, 0.0)
+	OmniControls._held.clear()
+	for action in ["t_jump", "t_climb", "t_shoot", "t_dash"]:
+		OmniSettings._defs.erase("controls/" + action)
+		OmniSettings._values.erase("controls/" + action)
+		OmniSettings._file_values.erase("controls/" + action)
+		OmniControls._defaults.erase(action)
+		InputMap.erase_action(action)
+	OmniSettings.save()
+
+func _press_key(code: Key) -> void:
+	for down in [true, false]:
+		var e := InputEventKey.new()
+		e.keycode = code
+		e.physical_keycode = code
+		e.pressed = down
+		Input.parse_input_event(e)
+
+func _stick(axis: JoyAxis, value: float) -> void:
+	var e := InputEventJoypadMotion.new()
+	e.axis = axis
+	e.axis_value = value
+	Input.parse_input_event(e)
 
 func _check_custom_pages() -> void:
 	var show_dev := [false]

@@ -95,6 +95,26 @@ func _run() -> void:
 	await line.call("Bo", "right", 1)
 	_check(stage.find("Bo") == ["right", 1] and stage.who_at("left", 1) == "", "a new side moves someone across")
 
+	# "portrait": false is just the name, even for someone with art of their own
+	box.speaker_art["Kit"] = ART_A
+	var bare := func(portrait: Variant):
+		var f := func(): await box.show_line("Kit", "hi", portrait, "", PackedStringArray(), 0.0, null, -1, null)
+		f.call()
+		await process_frame
+	await bare.call(false)
+	_check(not stage.has("Kit") and box.name_label.text == "Kit" and box.name_label.visible, "portrait false shows the name and nobody on the stage")
+	box.advance(); box.advance()
+	await process_frame
+	await bare.call(null)
+	_check(stage.has("Kit"), "the next line without it puts them back")
+	box.advance(); box.advance()
+	await process_frame
+	await bare.call(false)
+	_check(not stage.has("Kit"), "and it takes someone who's already up off")
+	box.advance(); box.advance()
+	await process_frame
+	box.speaker_art.erase("Kit")
+
 	# speaker to front
 	box.stage_speaker_to_front = true
 	await line.call("Ann")

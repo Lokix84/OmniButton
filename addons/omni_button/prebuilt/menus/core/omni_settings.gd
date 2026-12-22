@@ -23,6 +23,7 @@ enum Kind {
 	SLIDER, ## a 0-100 % slider (values 0 to 1, or [code]min[/code] to [code]max[/code]).
 	TOGGLE, ## on / off.
 	CHOICE, ## one out of a list (the [code]choices[/code] option).
+	BINDING, ## an input action's keys and controller buttons ([OmniControls] makes these).
 }
 
 ## project setting with the settings file path.
@@ -420,6 +421,10 @@ static func save(path: String = "") -> void:
 	var all := _file_values.duplicate()
 	all.merge(_values, true)
 	_file_values = all
+	# controls nobody changed stay out of the file, so they follow the game's defaults when those change
+	for key: String in _defs:
+		if _defs[key]["kind"] == Kind.BINDING and all.get(key) == _defs[key]["default"]:
+			all.erase(key)
 	for key: String in all:
 		var section := key.get_slice("/", 0)
 		file.set_value(section, key.trim_prefix(section + "/"), all[key])
@@ -432,6 +437,10 @@ static func save(path: String = "") -> void:
 static func ensure_loaded() -> void:
 	if not _loaded:
 		load_settings()
+
+## true once the settings file's been read (see [method ensure_loaded]).
+static func is_loaded() -> bool:
+	return _loaded
 
 ## applies every setting to the game (volumes, window, text speed, your own apply functions).
 static func apply_all() -> void:

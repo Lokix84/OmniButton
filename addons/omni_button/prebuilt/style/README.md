@@ -141,6 +141,12 @@ The prebuilt windows read these knobs:
 | `narration_text` | Narration text, times the look's text size. Replaces `body_scale` when loaded. |
 | `popup_size` | Whole popups: panel, text and buttons. On a narrow screen the message narrows to fit. |
 
+The settings file keeps a player's knob values, but only for the layout file they were saved with: when you ship a file with different sizes, every knob goes back to the new file's.
+
+On a phone, `OmniLayout.safe_margins()` gives how much room to leave at each side (left, top, right, bottom) for the camera hole and round corners. The prebuilt windows already stay inside it while their backdrops reach the edges; use it for a HUD of your own. It's zero on a computer, where `OmniLayout.preview_safe_margins` tries margins out.
+
+A font that draws bigger than the menus are made for can look oversized on a phone held upright: **Tall Title Scale** on the look brings the stylized menus' titles back down there.
+
 A window whose knob isn't loaded keeps its own settings. To read your own knobs, use `OmniLayout.get_value(key, fallback)`. To lay out again when a value changes, use `OmniLayout.watch(callback)`. An overlay of your own can return a knob from `_layout_zoom()` to be drawn that many times bigger, the way popups are.
 
 ## Looks made before the palette

@@ -292,12 +292,16 @@ func _item_px() -> Vector2:
 		return Vector2(item_size_px.x, height)
 	return Vector2(maxf(_room_across(), item_size_px.x), height)
 
-## [member title_size], times [member tall_text_scale] with bigger text on a tall screen, or as big
+## [member title_size], times [member tall_text_scale] (and the look's
+## [member OmniDialogTheme.tall_title_scale]) with bigger text on a tall screen, or as big
 ## as still fits across the screen.
 func _title_px() -> int:
 	if _font == null:
 		return title_size
-	var big := roundi(title_size * tall_text_scale) if _scaled else title_size
+	var big := title_size
+	if _scaled:
+		var look := _overlay.get_dialog_theme()
+		big = roundi(title_size * tall_text_scale * (look.tall_title_scale if look != null else 1.0))
 	var wide := _font.get_string_size(title_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x
 	if wide <= _room_across():
 		return big

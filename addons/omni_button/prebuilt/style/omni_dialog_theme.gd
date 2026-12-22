@@ -133,6 +133,9 @@ enum PauseLayout {
 	set(v): title_font_size = v; _rebuild()
 ## font for the stylized menus' title and items. empty uses [member font], made bold and slanted.
 @export var menu_font: Font
+## the stylized menus' title times this when a tall screen (a phone held upright) gives them bigger
+## text (OmniMenuStylizer.tall_text_scale), for a font that comes out bigger than they're made for.
+@export_range(0.3, 1.5, 0.05) var tall_title_scale := 1.0
 ## size of the dialog text: the dialogue box, narration and popup messages. 0 keeps the size set
 ## on each window.
 @export_range(0, 100, 1) var body_font_size := 0

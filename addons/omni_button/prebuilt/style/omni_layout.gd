@@ -71,11 +71,35 @@ static func load_file(path: String) -> int:
 			if knob.get("format") is String:
 				options["format"] = OmniSettings._json_format(knob["format"])
 			OmniSettings.define(_setting(screen, key), float(knob.get(screen, 1.0)), options)
+	_file_hash = str(data["knobs"]).hash()
+	forget_old_values()
 	if not _hooked:
 		_hooked = true
 		OmniSettings.watch(_on_setting)
 	_tell()
 	return _knobs.size()
+
+## the file the saved knob values were tuned on (its knobs' hash).
+const MADE_FROM_SETTING := "layout/made_from"
+static var _file_hash := 0
+
+## the settings file keeps every knob's value, tuned or not, so new sizes in the layout file would
+## never show on a device that had saved the old ones. when the file isn't the one they were saved
+## with, every knob goes back to the file's. [method load_file] runs it, and [OmniMenus] again once the
+## settings file's been read.
+static func forget_old_values() -> void:
+	if _path == "":
+		return
+	OmniSettings.define(MADE_FROM_SETTING, 0, {"hidden": true})
+	if not OmniSettings.is_loaded() or int(OmniSettings.get_value(MADE_FROM_SETTING, 0)) == _file_hash:
+		return
+	var path := _path
+	_path = "" # nothing here is a tuned value to write back
+	OmniSettings.set_value(MADE_FROM_SETTING, _file_hash)
+	for screen_kind: String in SCREENS:
+		for key: String in _knobs:
+			OmniSettings.set_value(_setting(screen_kind, key), float(_knobs[key].get(screen_kind, 1.0)))
+	_path = path
 
 ## the kind of screen this is: [code]desktop[/code], [code]mobile[/code] or [code]mobile_tall[/code].
 ## a tall window on a computer counts as a phone held upright.
@@ -97,7 +121,44 @@ static func get_value(key: String, fallback: float) -> float:
 static func has(key: String) -> bool:
 	return _knobs.has(key)
 
-## calls [param callback] (no arguments) whenever a knob's value changes. a window lays itself out
+## stands in for the phone's own margins ([method safe_margins]) on a computer, to see how things
+## sit round a camera hole: left, top, right, bottom in the game's own units.
+static var preview_safe_margins := Vector4.ZERO
+## what [method safe_margins] was when the watchers last heard, see [method check_safe_margins].
+static var _told_margins := Vector4.ZERO
+
+## how far to stay off the screen's edges so a phone's camera hole or notch doesn't cover anything:
+## left, top, right, bottom in the game's own units, all 0 on a computer. sideways both sides get
+## the same, so nothing jumps when the phone's flipped over. every [OmniOverlay] window keeps to
+## it by itself (its backdrop still fills the screen), your own HUD can ask here.
+static func safe_margins() -> Vector4:
+	if preview_safe_margins != Vector4.ZERO:
+		return preview_safe_margins
+	var tree := Engine.get_main_loop() as SceneTree
+	if not OS.has_feature("mobile") or tree == null or tree.root == null:
+		return Vector4.ZERO
+	var window := Vector2(DisplayServer.window_get_size())
+	var safe := Rect2(DisplayServer.get_display_safe_area())
+	var view := tree.root.get_visible_rect().size
+	if safe.size.x <= 0.0 or safe.size.y <= 0.0 or view.x <= 0.0 or view.y <= 0.0:
+		return Vector4.ZERO
+	# screen pixels per unit, and the bars left over when the stretch only goes up in whole steps
+	var k := maxf(0.001, minf(window.x / view.x, window.y / view.y))
+	var bars := (window - view * k) * 0.5
+	var near := ((safe.position - bars) / k).ceil().max(Vector2.ZERO)
+	var far := ((window - safe.end - bars) / k).ceil().max(Vector2.ZERO)
+	var side := maxf(near.x, far.x)
+	return Vector4(side, near.y, side, far.y)
+
+## tells the watchers when the margins changed. a phone only knows its new ones a moment after the
+## screen turns, so [OmniMenus] asks then.
+static func check_safe_margins() -> void:
+	var now := safe_margins()
+	if now != _told_margins:
+		_told_margins = now
+		_tell()
+
+## calls [param callback] (no arguments) whenever a knob's value (or [method safe_margins]) changes. a window lays itself out
 ## again from it. callbacks on freed objects drop off by themselves.
 static func watch(callback: Callable) -> void:
 	if not _watchers.has(callback):

@@ -91,6 +91,9 @@ func _ready() -> void:
 		OmniSettings.set_value("demo/look", "yours")
 	OmniSettings.define("demo/menu_style", "panel", {"page": "Demo", "label": "Menu style",
 		"choices": [["Panel", "panel"], ["Stylized", "stylized"]], "apply": _on_menu_style_setting})
+	# and two controls, they get a "Controls" tab where the player can change them
+	OmniControls.define("demo_jump", ["Space"], ["a"], {"label": "Jump"})
+	OmniControls.define("demo_dash", ["Shift"], ["x"], {"label": "Dash"})
 	_apply_look(str(OmniSettings.get_value("demo/look", "modern")))
 	OmniSettings.watch(_on_setting_changed)
 	_update_readout()

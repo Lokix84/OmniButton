@@ -126,23 +126,28 @@ func clear() -> void:
 ## space kept free at each side of a toast made wider by [member tall_text_scale].
 const TALL_MARGIN := 24.0
 
-## [param item]'s text and size times [member tall_text_scale] on a tall screen: as wide as the
-## screen leaves, and tall enough for its text once it wraps.
+## [param item] tall enough for its text once it wraps, and on a tall screen its text and size times
+## [member tall_text_scale]: as wide as the screen leaves.
 func _scale_item(item: Control, t: OmniDialogTheme) -> void:
 	var room := get_room()
-	if tall_text_scale == 1.0 or room.y <= room.x or not item is OmniButton:
+	if not item is OmniButton:
 		return
+	var bigger := tall_text_scale if room.y > room.x else 1.0
 	var b := item as OmniButton
-	if t != null and t.body_font_size > 0:
-		b.max_font_size = roundi(t.body_font_size * tall_text_scale)
+	if bigger != 1.0 and t != null and t.body_font_size > 0:
+		b.max_font_size = roundi(t.body_font_size * bigger)
 		b.min_font_size = mini(b.min_font_size, b.max_font_size)
 	else:
-		b.min_font_size = roundi(b.min_font_size * tall_text_scale)
-		b.max_font_size = roundi(b.max_font_size * tall_text_scale)
-	b.custom_minimum_size.x = maxf(b.custom_minimum_size.x, minf(b.custom_minimum_size.x * tall_text_scale, room.x - TALL_MARGIN * 2.0))
+		b.min_font_size = roundi(b.min_font_size * bigger)
+		b.max_font_size = roundi(b.max_font_size * bigger)
+	b.custom_minimum_size.x = maxf(b.custom_minimum_size.x, minf(b.custom_minimum_size.x * bigger, room.x - TALL_MARGIN * 2.0))
 	var font: Font = b.label_font if b.label_font != null else b.get_theme_default_font()
+	# too long for one line on a wide screen: down to the look's body size, before it wraps
+	if bigger == 1.0 and t != null and t.body_font_size > 0 and font.get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, b.max_font_size).x > b.custom_minimum_size.x - b.label_padding.x * 2.0:
+		b.max_font_size = mini(b.max_font_size, t.body_font_size)
+		b.min_font_size = mini(b.min_font_size, b.max_font_size)
 	var text := font.get_multiline_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, b.custom_minimum_size.x - b.label_padding.x * 2.0, b.max_font_size)
-	b.custom_minimum_size.y = maxf(b.custom_minimum_size.y * tall_text_scale, ceilf(text.y + b.label_padding.y * 2.0))
+	b.custom_minimum_size.y = maxf(b.custom_minimum_size.y * bigger, ceilf(text.y + b.label_padding.y * 2.0))
 
 func _on_dialog_theme(t: OmniDialogTheme) -> void:
 	for item in _items:
