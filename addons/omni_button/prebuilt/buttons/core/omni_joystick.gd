@@ -7,7 +7,7 @@ extends Control
 ## connect [signal axis_changed], or fill in the [code]action_*[/code] settings so the joystick holds
 ## down input map actions and [method Input.get_vector] works just like it does with a gamepad stick.[br][br]
 ## [b]fixed[/b] ([member floating] off): the ring stays where you put it, touch anywhere on it to
-## start.[br]
+## start. touches in the corners outside the round ring go to whatever's under it.[br]
 ## [b]floating[/b] ([member floating] on): this node is a touch zone (like the left half of the
 ## screen). the ring shows up wherever the finger lands and hides again when it lifts.
 
@@ -23,6 +23,13 @@ signal ended
 ## floating only: hides the ring while nobody's touching the zone. off keeps it showing at its
 ## spot in the scene, and it goes back there when the finger lifts.
 @export var hide_when_idle := true
+## how solid the joystick looks while nobody's touching it, 0 to 1. lower lets the game show through
+## until it's used.
+@export_range(0.0, 1.0, 0.05) var idle_opacity := 1.0:
+	set(value):
+		idle_opacity = value
+		if is_node_ready() and not is_active():
+			modulate.a = value
 
 @export_group("Input Actions")
 ## held down (as hard as the stick is pushed) while it points left. empty does nothing.
@@ -57,12 +64,19 @@ func _ready() -> void:
 	thumb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	thumb.joystick_axis.connect(_on_thumb_axis)
 	_rest_position = base.position
+	modulate.a = idle_opacity
 	if floating and hide_when_idle:
 		base.visible = false
 
 ## true while a finger (or the mouse) is on the stick.
 func is_active() -> bool:
 	return _pointer != _NONE
+
+## a fixed one only takes touches on the round ring itself.
+func _has_point(point: Vector2) -> bool:
+	if floating or base == null:
+		return Rect2(Vector2.ZERO, size).has_point(point)
+	return base.get_rect().get_center().distance_to(point) <= minf(base.size.x, base.size.y) * 0.5
 
 func _gui_input(event: InputEvent) -> void:
 	if _pointer != _NONE:
@@ -97,6 +111,7 @@ func _notification(what: int) -> void:
 
 func _begin(pointer: int, global_point: Vector2) -> void:
 	_pointer = pointer
+	modulate.a = 1.0
 	if floating:
 		# center the ring on the finger, but keep it inside this node.
 		var local := get_global_transform().affine_inverse() * global_point
@@ -111,6 +126,7 @@ func _begin(pointer: int, global_point: Vector2) -> void:
 
 func _end() -> void:
 	_pointer = _NONE
+	modulate.a = idle_opacity
 	thumb.stop_virtual_joystick()
 	thumb.position = (base.size - thumb.size) * 0.5
 	if axis != Vector2.ZERO:

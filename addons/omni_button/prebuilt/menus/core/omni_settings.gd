@@ -130,6 +130,7 @@ static func define(key: String, default_value: Variant, options: Dictionary = {}
 ## [code]"node:/root/Game:property"[/code] (a property on a node, or a method of that name, called with the value).[br]
 ## - [code]preview[/code]: a sound file path to play while the slider moves (see [method define]).[br]
 ## - [code]debug_only[/code]: [code]true[/code] keeps it off the options screen outside debug builds (a cheat or test switch).[br]
+## - [code]default_mobile[/code]: the default on a phone or tablet, in place of [code]default[/code] (lighter effects, say).[br]
 ## - [code]platform[/code]: a feature tag like [code]"mobile"[/code] or [code]"web"[/code]: it only shows on the options
 ## screen where [method OS.has_feature] has it, and in debug builds, so you can still try it from the
 ## editor. a page whose settings all hide this way hides too (a phone only tab).[br]
@@ -154,6 +155,8 @@ static func define_from_file(path: String) -> int:
 		var key := str(options["key"])
 		var type := _json_type(str(options.get("type", "")))
 		var default_value: Variant = options["default"]
+		if options.has("default_mobile") and OS.has_feature("mobile"):
+			default_value = options["default_mobile"]
 		if type != TYPE_NIL:
 			default_value = type_convert(default_value, type)
 			if options.has("choices"):
@@ -167,7 +170,7 @@ static func define_from_file(path: String) -> int:
 		if options.has("platform"):
 			var here := OS.has_feature(str(options["platform"])) or OS.is_debug_build()
 			options["hidden"] = bool(options.get("hidden", false)) or not here
-		for k in ["key", "default", "type", "debug_only", "platform"]:
+		for k in ["key", "default", "default_mobile", "type", "debug_only", "platform"]:
 			options.erase(k)
 		# one that's already defined (like a built-in) keeps what the entry doesn't give
 		if _defs.has(key):

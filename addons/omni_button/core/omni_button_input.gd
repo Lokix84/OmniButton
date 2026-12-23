@@ -226,8 +226,9 @@ static func _try_handle_mouse_wheel_scroll(_o: OmniButton, event: InputEvent) ->
 
 static func try_process_activation_action(_o: OmniButton, event: InputEvent) -> bool:
 	if _o._active_activation_action != &"" and event.is_action_released(_o._active_activation_action):
+		var on := _o.get_viewport()
 		release_activation_action(_o)
-		_o.get_viewport().set_input_as_handled()
+		on.set_input_as_handled()
 		return true
 	if _o.focus_mode == Control.FOCUS_NONE or not _o.has_focus() or not _o.is_visible_in_tree():
 		return false
@@ -248,6 +249,8 @@ static func try_process_activation_action(_o: OmniButton, event: InputEvent) -> 
 	if _o._is_pressed:
 		return false
 	_o._active_activation_action = action
+	# got now: what the press does can take the button out of the tree
+	var viewport := _o.get_viewport()
 	_begin_press_state(_o)
 	_emit_pressed(_o, "input action")
 	if _o.interaction_mode == _o.InteractionMode.TOGGLE_ON_PRESS or (_o.interaction_mode == _o.InteractionMode.MOMENTARY and _o._action_enabled(_o.ACT_TOGGLE)):
@@ -257,7 +260,7 @@ static func try_process_activation_action(_o: OmniButton, event: InputEvent) -> 
 	if _o._hold_duration > 0.0 and not _o._is_holding:
 		OmniButtonState.begin_hold_build_up(_o)
 	_finish_press_visuals(_o)
-	_o.get_viewport().set_input_as_handled()
+	viewport.set_input_as_handled()
 	return true
 
 static func release_activation_action(_o: OmniButton) -> void:

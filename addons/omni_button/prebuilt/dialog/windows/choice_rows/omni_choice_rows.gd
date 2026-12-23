@@ -15,6 +15,8 @@ class_name OmniChoiceRows
 ##     {"image": finren_face, "text": "Finren\nLv 3", "choices": ["+Damage", "+Speed"]}])
 ## # picks: the one picked in each row, like [1, 0]. empty if it got canceled.
 ## [/codeblock]
+## a choice with [code]"info"[/code] gets a small "i" in a circle: rest the mouse on it, tap it, or press I
+## (Y on a gamepad) on the choice, and a box tells you more without picking it. any tap or key closes it.[br]
 ## it can't be canceled unless you turn [member OmniOverlay.close_on_cancel] on.
 
 ## Confirm got pressed: the index picked in each row, in the rows' order.
@@ -23,6 +25,14 @@ signal _answered(picks: Array)
 
 ## room between a choice's icon and the button's edge, and its text, at 1x.
 const ICON_GAP := 8.0
+## the info mark's circle, a share of [member icon_size].
+const INFO_SHARE := 0.6
+## the info box's width: this share of the room, up to this much at 1x.
+const INFO_WIDTH_SHARE := 0.85
+const INFO_WIDTH := 420.0
+## what opens the info on the focused choice.
+const INFO_KEY := KEY_I
+const INFO_BUTTON := JOY_BUTTON_Y
 
 @export_group("Content")
 ## title above the rows. empty hides it.
@@ -52,13 +62,16 @@ var _confirm: OmniButton
 var _scroll: ScrollContainer
 var _waiting := false
 var _confirming := false
+## the box with a choice's info, and what catches the next tap to close it. null when it's closed.
+var _info_box: PanelContainer
+var _info_catcher: Control
 
 
 ## shows [param rows] under [param title_text] and returns the index picked in each row once it's
 ## confirmed (empty if it got canceled). each row is [code]{"image", "text", "choices"}[/code]:
 ## [code]image[/code] a texture or a path (optional), [code]text[/code] the name next to it, and
-## [code]choices[/code] a list of Strings or [code]{"title", "text", "icon"}[/code] (the title on top,
-## the text under it, and the icon, a texture or a path, on the left; each one optional).
+## [code]choices[/code] a list of Strings or [code]{"title", "text", "icon", "info"}[/code] (the title on top,
+## the text under it, and the icon, a texture or a path, on the left, and more about it for the info mark; each one optional).
 func choose_each(title_text: String, rows: Array) -> Array:
 	title = title_text
 	_build(rows)
@@ -96,6 +109,7 @@ func confirm() -> void:
 
 
 func _on_close() -> void:
+	hide_info()
 	# closed some other way (cancel): nothing picked
 	if _waiting and not _confirming:
 		_waiting = false
@@ -103,6 +117,7 @@ func _on_close() -> void:
 
 
 func _build(rows: Array) -> void:
+	hide_info()
 	var t := get_dialog_theme()
 	for c in content.get_children():
 		content.remove_child(c)
@@ -192,6 +207,7 @@ func _make_row(row: Dictionary, t: OmniDialogTheme, tall: bool) -> Control:
 		var b := _make_button(text, t)
 		if c is Dictionary:
 			_add_icon(b, c.get("icon"))
+			_add_info(b, str(c.get("title", "")), str(c.get("info", "")))
 		# the choices share what's left of the width and wrap their text to it
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.pressed.connect(pick.bind(index, i))
@@ -237,20 +253,153 @@ func _add_icon(b: OmniButton, icon: Variant) -> void:
 	b.custom_minimum_size.y = maxf(b.custom_minimum_size.y, side + gap)
 
 
-## [member tall_text_scale] on a tall screen, 1 on a wide one.
+## the "i" on [param b]'s right for [param info], nothing for no info.
+func _add_info(b: OmniButton, heading: String, info: String) -> void:
+	if info.is_empty():
+		return
+	var side := roundf(icon_size * INFO_SHARE * _text_scale())
+	var gap := roundf(ICON_GAP * _text_scale())
+	var mark := OmniInfoMark.new()
+	mark.name = "InfoMark"
+	mark.mark_size = side
+	# over the button's own fill, which a restyle puts on top of its children
+	mark.z_index = OmniButtonVisuals.Z_LABEL
+	# the whole end of the button takes the tap, the circle is just its middle
+	mark.anchor_left = 1.0
+	mark.anchor_right = 1.0
+	mark.anchor_bottom = 1.0
+	mark.offset_left = -(side + gap * 2.0)
+	b.add_child(mark)
+	b.label_additional_padding_right = side + gap
+	b.set_meta(&"info", [heading, info])
+	mark.asked.connect(show_info.bind(b, true))
+	mark.hovered.connect(func(on: bool):
+		if on:
+			show_info(b, false)
+		elif _info_catcher == null:
+			hide_info())
+
+
+## on a tall screen, where a choice's text has little width, the marks go up beside the titles so
+## the text gets all of it, when every title leaves them the room.
+func _tuck_marks() -> void:
+	var room := get_room()
+	if room.y <= room.x:
+		return
+	var gap := roundf(ICON_GAP * _text_scale() * 0.5)
+	var marked := _all_buttons().filter(func(b): return b.has_node(^"InfoMark"))
+	for b: OmniButton in marked:
+		var side := (b.get_node(^"InfoMark") as OmniInfoMark).mark_size
+		var font := b.label_font if b.label_font != null else b.get_theme_font(&"font", &"Label")
+		var words := font.get_string_size(str(b.get_meta(&"info")[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, b.max_font_size).x
+		if (b.size.x - b.label_additional_padding_left - words) * 0.5 < side + gap * 2.0:
+			return
+	for b: OmniButton in marked:
+		b.label_additional_padding_right = 0.0
+		(b.get_node(^"InfoMark") as OmniInfoMark).corner = gap
+
+
+## shows [param b]'s info in a box over it (under it with no room). [param stays]: until the next tap or
+## key, instead of until the mouse leaves its mark.
+func show_info(b: OmniButton, stays: bool) -> void:
+	hide_info()
+	if not b.has_meta(&"info"):
+		return
+	var info: Array = b.get_meta(&"info")
+	var scale := _text_scale()
+	var room := root_control.size
+	if stays:
+		_info_catcher = Control.new()
+		_info_catcher.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_info_catcher.z_index = 19
+		_info_catcher.gui_input.connect(func(event: InputEvent):
+			if (event is InputEventMouseButton or event is InputEventScreenTouch) and event.pressed:
+				hide_info.call_deferred())
+		root_control.add_child(_info_catcher)
+	var box := PanelContainer.new()
+	_info_box = box
+	box.name = "InfoBox"
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# over the choices, whose parts have z indexes of their own
+	box.z_index = 20
+	var lines := VBoxContainer.new()
+	lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(lines)
+	var width := minf(room.x * INFO_WIDTH_SHARE, INFO_WIDTH * scale)
+	for i in info.size():
+		if str(info[i]).is_empty():
+			continue
+		var label := Label.new()
+		label.text = info[i]
+		if i == 0:
+			label.theme_type_variation = &"OmniDialogTitle"
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		lines.add_child(label)
+	root_control.add_child(box)
+	# a see-through look would mix its text with the choices behind it
+	var fill := box.get_theme_stylebox(&"panel").duplicate() as StyleBox
+	if fill is StyleBoxFlat:
+		fill.bg_color.a = 1.0
+		box.add_theme_stylebox_override(&"panel", fill)
+	for label in lines.get_children():
+		label.custom_minimum_size.x = width - box.get_theme_stylebox(&"panel").get_minimum_size().x
+		if scale != 1.0:
+			label.add_theme_font_size_override(&"font_size", roundi(label.get_theme_font_size(&"font_size") * scale))
+	# the wrapped text knows its height a frame later
+	box.modulate.a = 0.0
+	await get_tree().process_frame
+	if box != _info_box or not is_instance_valid(b):
+		return
+	box.reset_size()
+	var over := root_control.get_global_transform().affine_inverse() * b.get_global_rect()
+	var at := Vector2(over.get_center().x - box.size.x * 0.5, over.position.y - box.size.y - ICON_GAP)
+	if at.y < 0.0:
+		at.y = over.end.y + ICON_GAP
+	box.position = at.clamp(Vector2.ZERO, (room - box.size).max(Vector2.ZERO)).round()
+	box.modulate.a = 1.0
+
+
+func hide_info() -> void:
+	for node: Control in [_info_box, _info_catcher]:
+		if is_instance_valid(node):
+			node.queue_free()
+	_info_box = null
+	_info_catcher = null
+
+
+## I (or Y) opens the focused choice's info, and any key closes it again.
+func _input(event: InputEvent) -> void:
+	if not is_top() or not (event is InputEventKey or event is InputEventJoypadButton) or not event.pressed or event.is_echo():
+		return
+	if _info_box != null:
+		hide_info()
+		get_viewport().set_input_as_handled()
+		return
+	if (event is InputEventKey and event.keycode == INFO_KEY) or (event is InputEventJoypadButton and event.button_index == INFO_BUTTON):
+		var b := get_viewport().gui_get_focus_owner() as OmniButton
+		if b != null and _all_buttons().has(b) and b.has_meta(&"info"):
+			show_info(b, true)
+			get_viewport().set_input_as_handled()
+
+
+## [member tall_text_scale] on a tall screen, the look's [method OmniDialogTheme.wide_text_scale] on a wide one.
 func _text_scale() -> float:
 	var room := get_room()
-	return tall_text_scale if room.y > room.x else 1.0
+	if room.y > room.x:
+		return tall_text_scale
+	var t := get_dialog_theme()
+	return t.wide_text_scale() if t != null else 1.0
 
 
 ## the look's option text sizes and height on [param b], times [method _text_scale].
 func _scale_option(b: OmniButton, t: OmniDialogTheme) -> void:
 	var scale := _text_scale()
+	b.custom_minimum_size.y = maxf(b.custom_minimum_size.y, touch_height())
 	if scale == 1.0:
 		return
 	b.max_font_size = roundi(t.option_max_font_size * scale)
 	b.min_font_size = roundi(mini(t.option_min_font_size, t.option_max_font_size) * scale)
-	b.custom_minimum_size.y = roundf(t.option_height * scale)
+	b.custom_minimum_size.y = maxf(roundf(t.option_height * scale), touch_height())
 
 
 ## whether [param node] is part of an OmniButton (its own text, which the look sizes).
@@ -287,6 +436,7 @@ func _fit_height() -> void:
 		# slanted choices stick out further the taller they are, so the side room goes in once they've
 		# grown, then they fit again, a little narrower
 		t.leave_lean_room(list, _tallest(choices))
+		_tuck_marks()
 		await t.fit_option_group(choices, _text_scale())
 		if scroll != _scroll or not is_instance_valid(scroll):
 			return
@@ -331,6 +481,9 @@ func _on_dialog_theme(t: OmniDialogTheme) -> void:
 	for b in _all_buttons():
 		t.style_option(b)
 		_scale_option(b, t)
+		var mark := b.get_node_or_null(^"InfoMark") as OmniInfoMark
+		if mark != null:
+			mark.color = t.option_text_color
 	if _confirm != null:
 		t.style_option(_confirm)
 		_scale_option(_confirm, t)

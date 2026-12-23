@@ -31,7 +31,11 @@ signal desktop_clicked(text: String)
 ## clicking or tapping a toast gets rid of it. off lets clicks go through toasts to the game.
 @export var dismiss_on_click: bool = true
 ## the scene each toast gets made from ([code]parts/omni_toast_item.tscn[/code]). edit it, or point this at your own, to restyle or resize toasts.
-@export var item_scene: PackedScene = preload("res://addons/omni_button/prebuilt/dialog/parts/omni_toast_item.tscn")
+@export var item_scene: PackedScene = preload("res://addons/omni_button/prebuilt/dialog/parts/omni_toast_item.tscn"):
+	set(v):
+		if v != item_scene:
+			_drop_spares()
+		item_scene = v
 ## on a tall screen (a phone held upright), each toast's text times this, for bigger text there: the
 ## look's body text size times this (the toast's own size times this when the look doesn't set one).
 ## the toast gets that much wider too, as far as the screen goes, and taller when its text wraps.
@@ -53,6 +57,8 @@ signal desktop_clicked(text: String)
 @onready var toast_list: VBoxContainer = %Toasts
 
 var _items: Array[Control] = []
+## gone toasts kept hidden for the next ones, since making a button takes a phone a good part of a frame.
+var _spares: Array[Control] = []
 
 ## same as [method toast].
 func show_toast(text: String, duration: float = -1.0, desktop: bool = false) -> void:
@@ -60,7 +66,9 @@ func show_toast(text: String, duration: float = -1.0, desktop: bool = false) -> 
 		return
 	if desktop or send_desktop:
 		desktop_toast(text)
-	var item: Control = item_scene.instantiate()
+	var item := _take_item()
+	var turn := int(item.get_meta(TURN, 0)) + 1
+	item.set_meta(TURN, turn)
 	item.set("text", text)
 	var t := get_dialog_theme()
 	if t != null:
@@ -68,10 +76,14 @@ func show_toast(text: String, duration: float = -1.0, desktop: bool = false) -> 
 	_scale_item(item, t)
 	# a screen reader reads new toasts out when they show up, without moving focus to them.
 	toast_list.accessibility_live = AccessibilityServer.LIVE_POLITE
-	toast_list.add_child(item)
-	if dismiss_on_click and item.has_signal("pressed"):
-		item.connect("pressed", _on_item_pressed.bind(item))
+	if item.get_parent() == null:
+		toast_list.add_child(item)
+		if item.has_signal("pressed"):
+			item.connect("pressed", _on_item_pressed.bind(item))
 	else:
+		toast_list.move_child(item, -1)
+		item.show()
+	if not dismiss_on_click or not item.has_signal("pressed"):
 		item.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_items.append(item)
 	while _items.size() > max_visible:
@@ -84,8 +96,37 @@ func show_toast(text: String, duration: float = -1.0, desktop: bool = false) -> 
 		create_tween().tween_property(item, "modulate:a", opacity, fade_time)
 	var wait := default_duration if duration < 0.0 else duration
 	await get_tree().create_timer(wait, true, false, true).timeout
-	if is_instance_valid(item) and _items.has(item):
+	# it might be showing another toast by now
+	if is_instance_valid(item) and _items.has(item) and int(item.get_meta(TURN, 0)) == turn:
 		await _remove(item, true)
+
+const TURN := &"toast_turn"
+const FRESH := &"toast_fresh"
+## what a toast changes on its item, put back before the next one uses it.
+const CHANGED := ["min_font_size", "max_font_size", "custom_minimum_size", "mouse_filter"]
+
+## a toast item: a spare one as it was when it was new, or a new one.
+func _take_item() -> Control:
+	while not _spares.is_empty():
+		var old: Control = _spares.pop_back()
+		if is_instance_valid(old):
+			var fresh: Dictionary = old.get_meta(FRESH, {})
+			for key in fresh:
+				old.set(key, fresh[key])
+			return old
+	var item: Control = item_scene.instantiate()
+	var now := {}
+	for key in CHANGED:
+		if key in item:
+			now[key] = item.get(key)
+	item.set_meta(FRESH, now)
+	return item
+
+func _drop_spares() -> void:
+	for item in _spares:
+		if is_instance_valid(item):
+			item.queue_free()
+	_spares.clear()
 
 ## shows [param text] for [param duration] seconds (negative uses [member default_duration]). only await it if you want to wait until it's gone. pausing and [member Engine.time_scale] don't affect it.
 ## [param desktop] also sends it as a desktop notification (always on with [member send_desktop]).
@@ -127,12 +168,12 @@ func clear() -> void:
 const TALL_MARGIN := 24.0
 
 ## [param item] tall enough for its text once it wraps, and on a tall screen its text and size times
-## [member tall_text_scale]: as wide as the screen leaves.
+## [member tall_text_scale] (the look's [method OmniDialogTheme.wide_text_scale] on a wide one): as wide as the screen leaves.
 func _scale_item(item: Control, t: OmniDialogTheme) -> void:
 	var room := get_room()
 	if not item is OmniButton:
 		return
-	var bigger := tall_text_scale if room.y > room.x else 1.0
+	var bigger := tall_text_scale if room.y > room.x else (t.wide_text_scale() if t != null else 1.0)
 	var b := item as OmniButton
 	if bigger != 1.0 and t != null and t.body_font_size > 0:
 		b.max_font_size = roundi(t.body_font_size * bigger)
@@ -166,6 +207,10 @@ func _remove(item: Control, fade: bool) -> void:
 		tw.tween_property(item, "modulate:a", 0.0, fade_time)
 		await tw.finished
 	if is_instance_valid(item):
-		item.queue_free()
+		if _spares.size() < max_visible:
+			item.hide()
+			_spares.append(item)
+		else:
+			item.queue_free()
 	if _items.is_empty() and is_open():
 		close()

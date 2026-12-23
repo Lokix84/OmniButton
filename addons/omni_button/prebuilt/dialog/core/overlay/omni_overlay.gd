@@ -322,6 +322,20 @@ func get_room() -> Vector2:
 		return room
 	return room / (minf(screen.x / reference.x, screen.y / reference.y) * _layout_zoom())
 
+## the least height of a button here, in this window's own units, so a thumb can hit it: the
+## [OmniLayout] knob "button_height", a share of the screen's short side (0.1 is about 7 mm on a
+## phone). 0 without the knob, the look's own heights.
+func touch_height() -> float:
+	var share := OmniLayout.get_value("button_height", 0.0)
+	if share <= 0.0 or Engine.is_editor_hint() or not is_inside_tree():
+		return 0.0
+	var screen := get_viewport().get_visible_rect().size
+	var s := 1.0
+	var reference := get_reference_size_for(screen)
+	if fit_to_screen and reference.x > 0.0 and reference.y > 0.0 and screen.x > 0.0 and screen.y > 0.0:
+		s = minf(screen.x / reference.x, screen.y / reference.y) * _layout_zoom()
+	return ceilf(minf(screen.x, screen.y) * share / s)
+
 ## how many times bigger than the reference size lays it out the whole window draws (fewer units
 ## to lay out in, each one bigger). a window kind that [OmniLayout] can size returns its knob here.
 func _layout_zoom() -> float:

@@ -185,6 +185,9 @@ static func update_cooldown_visual(_o: OmniButton) -> void:
 	var remaining: float = max(0.0, _o._cooldown_time_left)
 	var progress: float = 1.0 - (remaining / total)
 	var sz := _o.size
+	# whole pixels at a time, so a slow one isn't drawn again every frame for a sliver nobody sees
+	var steps := maxf(1.0, maxf(sz.x, sz.y))
+	progress = floorf(progress * steps) / steps
 	match _o.cooldown_fill_direction:
 		_o.CooldownDirection.BOTTOM_TO_TOP:
 			if _o.cooldown_start_filled:

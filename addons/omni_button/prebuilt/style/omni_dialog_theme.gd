@@ -58,6 +58,9 @@ enum PauseLayout {
 ## the shadow under panels and toasts (its alpha is how strong it is).
 @export var shadow_color := Color(0, 0, 0, 0.35):
 	set(v): shadow_color = v; _rebuild()
+## the dot on a button with something new ([OmniBadge]).
+@export var marker_color := Color(1.0, 0.8, 0.25):
+	set(v): marker_color = v; _rebuild()
 #endregion
 
 #region Stylized menus
@@ -136,6 +139,9 @@ enum PauseLayout {
 ## the stylized menus' title times this when a tall screen (a phone held upright) gives them bigger
 ## text (OmniMenuStylizer.tall_text_scale), for a font that comes out bigger than they're made for.
 @export_range(0.3, 1.5, 0.05) var tall_title_scale := 1.0
+## the menus' text times this on a phone held sideways ([OmniLayout]'s "mobile" screen), for a font
+## that's easy to read on a monitor but tiny on a phone. a computer keeps the look's own sizes.
+@export_range(1.0, 2.0, 0.25) var phone_text_scale := 1.0
 ## size of the dialog text: the dialogue box, narration and popup messages. 0 keeps the size set
 ## on each window.
 @export_range(0, 100, 1) var body_font_size := 0
@@ -359,6 +365,11 @@ static func _variation(t: Theme, name: String, base: String, color: Color, size:
 	t.set_font_size("font_size", name, size)
 #endregion
 
+## [member phone_text_scale] on a phone held sideways, 1 on any other wide screen. the menus ask
+## when the screen isn't a tall one (those have a tall_text_scale of their own).
+func wide_text_scale() -> float:
+	return phone_text_scale if not Engine.is_editor_hint() and OmniLayout.screen() == "mobile" else 1.0
+
 ## how wide an option button has to be for [param text] on one line at the biggest option font
 ## size, plus [param padding] for its sides. tabs use it so long names don't wrap.
 func option_width(text: String, padding: float = 56.0) -> float:
@@ -400,8 +411,14 @@ func style_option(button: Control) -> void:
 	button.set("label_autowrap", TextServer.AUTOWRAP_WORD_SMART if option_wrap else TextServer.AUTOWRAP_OFF)
 	button.set("fixed_font_size", 0)
 	button.set("label_padding", option_text_padding)
-	button.custom_minimum_size.y = option_height
+	button.custom_minimum_size.y = maxf(option_height, _touch_height(button))
 	_refresh(button)
+
+## the least height for [param button] in the window it's in ([method OmniOverlay.touch_height]).
+static func _touch_height(button: Node) -> float:
+	while button != null and not button.has_method(&"touch_height"):
+		button = button.get_parent()
+	return button.call(&"touch_height") if button != null else 0.0
 
 ## gives a group of options (one question's answers, or one popup's buttons) one font size: the biggest one where every option fits, but never below [member option_min_font_size]. an option that still doesn't fit gets taller. it waits a few frames for layout, so call it after the buttons are in the tree. [param scale] multiplies the sizes and [member option_height], for bigger buttons (like on a phone held upright).
 func fit_option_group(buttons: Array[Control], scale := 1.0) -> void:
@@ -423,7 +440,7 @@ func fit_option_group(buttons: Array[Control], scale := 1.0) -> void:
 	shared = maxi(shared, roundi(mini(option_min_font_size, option_max_font_size) * scale))
 	for b in live:
 		b.set("fixed_font_size", shared)
-		b.custom_minimum_size.y = roundf(option_height * scale)
+		b.custom_minimum_size.y = maxf(roundf(option_height * scale), _touch_height(b))
 		_refresh(b)
 	# let the labels lay out at the shared size, then grow any option whose text needs more room.
 	# growing can make every option narrower (a scrollbar shows up in a scrolling column), which
@@ -477,7 +494,7 @@ func style_dropdown(drop: OptionButton) -> void:
 	if option_font != null:
 		drop.add_theme_font_override("font", option_font)
 	drop.add_theme_font_size_override("font_size", font_size)
-	drop.custom_minimum_size.y = maxf(drop.custom_minimum_size.y, option_height)
+	drop.custom_minimum_size.y = maxf(drop.custom_minimum_size.y, maxf(option_height, _touch_height(drop)))
 	var list := drop.get_popup()
 	var panel := (theme.get_stylebox("panel", "PanelContainer") as StyleBox).duplicate()
 	if panel is StyleBoxFlat:

@@ -110,6 +110,10 @@ func set_item_visible(item: StringName, on: bool) -> void:
 		b.visible = on
 		_restyle_items()
 
+## puts a dot on an item that has something new behind it ([OmniBadge]), or takes it off.
+func mark_item(item: StringName, on: bool = true) -> void:
+	OmniBadge.mark(get_item(item), on, get_dialog_theme())
+
 func _on_item_pressed(item: StringName) -> void:
 	if not is_top():
 		return # something's open on top of this menu (a popup, the options screen).

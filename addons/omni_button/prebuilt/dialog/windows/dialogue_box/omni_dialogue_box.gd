@@ -4,7 +4,7 @@ extends OmniTextWindow
 class_name OmniDialogueBox
 ## rpg style dialogue box: speaker name, a portrait on either side, typing text and answers.
 ##
-## a wide panel along the bottom of the screen that stays the same size the whole time. every line sets its own name and portrait so the speaker can change line to line, and an empty name or no portrait hides that part. on a line with answers the question types out on the left and the answers show up in a column on the right. long answers wrap, share one font size, and scroll if there's a lot of them.
+## a wide panel along the bottom of the screen that stays the same size the whole time. every line sets its own name and portrait so the speaker can change line to line, and an empty name or no portrait hides that part. on a line with answers the question types out on the left and the answers show up in a column on the right. long answers wrap, share one font size, and scroll if there's a lot of them (or grow the box, see [member answers_max_height]).
 ## with [member portrait_style] on STAGE the portraits in the box hide, and full size art stands on the left and right of the screen instead, visual novel style: 3 places a side, the front one covering part of the ones behind (see [OmniCharacterStage]).
 ## use it through the autoload ([method OmniDialogAutoload.say]) or drop [code]omni_dialogue_box.tscn[/code] into a scene and call the same methods on it:
 ## [codeblock]
@@ -77,6 +77,10 @@ enum PortraitStyle {
 
 ## the stage, while [member portrait_style] is STAGE (made when the box is ready, never saved).
 var stage: OmniCharacterStage
+
+## lets answers beside the text make the box taller when they need it, up to this much of the
+## screen's height. past that they scroll. 0 keeps the box the same size.
+@export_range(0.0, 0.8, 0.01) var answers_max_height: float = 0.0
 
 @export_group("Tall Screen")
 ## on a tall screen (a phone held upright), these take over from the settings above and the scene's
@@ -198,13 +202,15 @@ func _scale_text() -> void:
 	if s != 1.0:
 		name_label.add_theme_font_size_override(&"font_size", roundi(name_label.get_theme_font_size(&"font_size") * s))
 
-## under the text, the answers get the room they need, up to [member tall_answers_max_height] of the screen.
+## the answers get the room they need: up to [member tall_answers_max_height] of the screen under
+## the text, [member answers_max_height] beside it.
 func _fit_options() -> void:
 	await super()
-	if not is_instance_valid(options_column) or options_column.get_parent() == body.get_parent().get_parent():
+	if not is_instance_valid(options_column):
 		return
+	var beside := options_column.get_parent() == body.get_parent().get_parent()
 	var need := options_box.get_combined_minimum_size().y
-	options_column.custom_minimum_size.y = minf(need, get_room().y * tall_answers_max_height)
+	options_column.custom_minimum_size.y = minf(need, get_room().y * (answers_max_height if beside else tall_answers_max_height))
 
 ## shows one line, then closes unless another line comes right after (so a bunch of [method say] calls in a row reads as one conversation). [param portrait] is a [Texture2D] or a resource path, [param side] is [code]"left"[/code] or [code]"right"[/code] (empty: where they already are, or someone new goes across from who's there, so two people face each other; on the stage, the side with fewer people).
 func say(speaker: String, text: String, portrait: Variant = null, side: String = "") -> void:

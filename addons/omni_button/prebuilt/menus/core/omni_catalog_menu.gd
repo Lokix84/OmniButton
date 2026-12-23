@@ -67,7 +67,20 @@ signal sub_tab_changed(tab: StringName)
 ## on a tall screen (portrait) the list goes over the details in place of beside them.
 @export var stack_when_tall := true
 ## stacked, the list's share of the height (the details get the rest).
-@export_range(0.1, 0.9, 0.05) var stacked_list_share := 0.35
+@export_range(0.1, 0.9, 0.05) var stacked_list_share := 0.35:
+	set(value):
+		stacked_list_share = value
+		if is_node_ready():
+			_fit_shape()
+## side by side, the list's share of the width. 0 keeps the width it has in the scene.
+@export_range(0.0, 0.9, 0.05) var wide_list_share := 0.0:
+	set(value):
+		wide_list_share = value
+		if is_node_ready():
+			_fit_shape()
+## on a phone held sideways, Back and the other footer buttons go up beside the title, so the list
+## and the details get that row's height.
+@export var phone_footer_on_top := false
 ## on a tall screen (a phone held upright), the tabs, the details, the actions and the footer
 ## buttons times this, for bigger text there. the list's items and the title go with the
 ## [OmniMenuStylizer]'s own tall_text_scale. keep it a whole number for a pixel font, or its pixels
@@ -107,6 +120,8 @@ var _tab_ids: Array[StringName] = []
 var _sub_tab_ids: Array[StringName] = []
 ## a trigger that's held down, so holding it steps once.
 var _trigger_held := false
+## focus is on Back because there was nothing else to put it on ([method _get_default_focus]).
+var _on_back_by_default := false
 var _selected := &""
 ## what [method set_list_content] put in the list's place.
 var _list_content: Control
@@ -152,6 +167,7 @@ func _fit_shape() -> void:
 	if header != null:
 		header.vertical = tall_screen
 		title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if tall_screen else TextServer.AUTOWRAP_OFF
+		_place_footer(header)
 	var list := _plate_of(items_box)
 	var details := _plate_of(details_box)
 	var body := list.get_parent() as BoxContainer if list != null else null
@@ -162,18 +178,46 @@ func _fit_shape() -> void:
 	list.custom_minimum_size = Vector2.ZERO if tall else _list_min
 	for plate in [list, details]:
 		plate.size_flags_vertical = Control.SIZE_EXPAND_FILL if tall else Control.SIZE_FILL
-		plate.size_flags_horizontal = Control.SIZE_EXPAND_FILL if tall or plate == details else Control.SIZE_FILL
-	list.size_flags_stretch_ratio = stacked_list_share if tall else 1.0
-	details.size_flags_stretch_ratio = 1.0 - stacked_list_share if tall else 1.0
+		plate.size_flags_horizontal = Control.SIZE_EXPAND_FILL if tall or plate == details or wide_list_share > 0.0 else Control.SIZE_FILL
+	var share := stacked_list_share if tall else wide_list_share
+	list.size_flags_stretch_ratio = share if share > 0.0 else 1.0
+	details.size_flags_stretch_ratio = 1.0 - share if share > 0.0 else 1.0
 	if text_scale() != _scaled_by:
 		_rescale()
 
-## [member tall_text_scale] on a tall screen, 1 on a wide one. the catalog scales the labels and
+## the footer at the end of the header row on a phone held sideways ([member phone_footer_on_top]),
+## or back at the bottom.
+func _place_footer(header: BoxContainer) -> void:
+	var footer := back_button.get_parent() as Control
+	if _footer_home == null:
+		_footer_home = footer.get_parent()
+		_footer_flags = footer.size_flags_horizontal
+	var up := phone_footer_on_top and OmniLayout.screen() == "mobile"
+	var home: Node = header if up else _footer_home
+	if footer.get_parent() != home:
+		# with its owner, or %Back couldn't be found any more
+		var keep := back_button.owner
+		footer.get_parent().remove_child(footer)
+		home.add_child(footer)
+		footer.owner = keep
+		back_button.owner = keep
+	# at the right end even with no info text to push it there
+	var alone := info_label == null or not info_label.visible
+	footer.size_flags_horizontal = Control.SIZE_EXPAND | Control.SIZE_SHRINK_END if up and alone else _footer_flags
+
+## where the footer is in the scene, and how it fills there.
+var _footer_home: Node
+var _footer_flags := Control.SIZE_FILL
+
+## [member tall_text_scale] on a tall screen, the look's [method OmniDialogTheme.wide_text_scale] on a wide one. the catalog scales the labels and
 ## drop-downs in your details content itself, any sizes of your own (a row's widths, a picture) go by this.
 func text_scale() -> float:
 	if root_control == null or Engine.is_editor_hint():
 		return 1.0
-	return tall_text_scale if root_control.size.y > root_control.size.x else 1.0
+	if root_control.size.y > root_control.size.x:
+		return tall_text_scale
+	var t := get_dialog_theme()
+	return t.wide_text_scale() if t != null else 1.0
 
 ## styles the buttons and labels again at the text scale the screen calls for now.
 func _rescale() -> void:
@@ -273,6 +317,8 @@ func _fill_tab_bar(bar: OmniTabBar, ids: Array[StringName], list: Array, current
 		b.custom_minimum_size.x = _tab_width(text, t)
 		b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		bar.add_child(b)
+		if entry is Dictionary and entry.get("new", false):
+			OmniBadge.mark(b, true, t)
 		ids.append(id)
 	_row_of(bar).visible = not ids.is_empty()
 	_quiet = true
@@ -320,6 +366,7 @@ func _on_sub_tab_index(index: int) -> void:
 	_show_current_tab(sub_tabs)
 	if _quiet or index >= _sub_tab_ids.size():
 		return
+	_leave_actions()
 	sub_tab_changed.emit(_sub_tab_ids[index])
 #endregion
 
@@ -346,13 +393,16 @@ func set_items(list: Array) -> void:
 			icon = load(icon)
 		if icon is Texture2D:
 			_add_marker(b, icon)
+		if d.get("new", false):
+			OmniBadge.mark(b, true, t)
 		b.set_meta(&"_catalog_item", id)
 		b.focus_entered.connect(_pick.bind(id))
-		b.pressed.connect(_on_item_pressed.bind(id))
+		b.pressed.connect(press_item.bind(id))
 		items_box.add_child(b)
 		item_added.emit(b)
 		ids.append(id)
 	_show_empty(ids.is_empty())
+	_keep_focus.call_deferred()
 	if ids.is_empty():
 		_selected = &""
 		clear_details()
@@ -379,7 +429,8 @@ func select_item(item: StringName, focus: bool = false) -> void:
 
 ## a [Control] of your own in the list's place (a skill tree, a map, a grid of pictures), filling
 ## the list's plate; [code]null[/code] puts the list back. it stays till you change it, over any
-## tab. pick things in it with [method pick_item], so the details' actions carry that id.
+## tab. pick things in it with [method pick_item], so the details' actions carry that id. a
+## [code]get_default_focus()[/code] on it says what keyboard / controller focus starts on.
 func set_list_content(content: Control) -> void:
 	if _list_content == content:
 		return
@@ -398,6 +449,7 @@ func set_list_content(content: Control) -> void:
 	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.get_parent().add_child(content)
 	scroll.get_parent().move_child(content, scroll.get_index())
+	_keep_focus.call_deferred()
 
 ## the control [method set_list_content] put in the list's place, or [code]null[/code].
 func get_list_content() -> Control:
@@ -422,11 +474,37 @@ func update_item(item: StringName, text: String, disabled: bool = false) -> void
 		b.text = text
 		b.disabled = disabled
 
+## puts a dot on a list item with something new, or takes it off ([OmniBadge]).
+func mark_item(item: StringName, on: bool = true) -> void:
+	OmniBadge.mark(get_item_button(item), on, get_dialog_theme())
+
+## the same for a tab.
+func mark_tab(tab: StringName, on: bool = true) -> void:
+	_mark_tab_in(tabs, _tab_ids, tab, on)
+
+## the same for a tab in the second row.
+func mark_sub_tab(tab: StringName, on: bool = true) -> void:
+	_mark_tab_in(sub_tabs, _sub_tab_ids, tab, on)
+
+func _mark_tab_in(bar: OmniTabBar, ids: Array[StringName], tab: StringName, on: bool) -> void:
+	var at := ids.find(tab)
+	if bar != null and at >= 0:
+		OmniBadge.mark(bar.get_tabs()[at], on, get_dialog_theme())
+
+## the tabs' ids, in order.
+func get_tab_ids() -> Array[StringName]:
+	return _tab_ids.duplicate()
+
+## the second row's.
+func get_sub_tab_ids() -> Array[StringName]:
+	return _sub_tab_ids.duplicate()
+
 ## the details on the right: [code]{"title", "text", "image", "stats", "content", "actions"}[/code],
 ## each optional. [code]content[/code] is a [Control] of your own that goes under the stats (pickers,
 ## a preview), freed when the details change. [code]text[/code] takes BBCode, [code]image[/code] is a texture or a path,
-## [code]stats[/code] is a list of [code][label, value][/code] pairs, [code]actions[/code] a list
-## of [code]{"id", "text", "disabled"}[/code] (pressing one sends [signal action_pressed]).
+## [code]stats[/code] is a list of [code][label, value][/code] pairs (a [Color] third colors the value, like green for
+## better), [code]actions[/code] a list
+## of [code]{"id", "text", "disabled", "new"}[/code] (pressing one sends [signal action_pressed]).
 func show_details(details: Dictionary) -> void:
 	if details_title != null:
 		details_title.text = str(details.get("title", ""))
@@ -454,6 +532,8 @@ func show_details(details: Dictionary) -> void:
 				value_label.text = str(pair[1])
 				value_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 				value_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				if pair.size() > 2 and pair[2] is Color:
+					value_label.add_theme_color_override(&"font_color", pair[2])
 				details_stats.add_child(name_label)
 				details_stats.add_child(value_label)
 		details_stats.visible = details_stats.get_child_count() > 0
@@ -479,6 +559,8 @@ func set_info(text: String) -> void:
 	if info_label != null:
 		info_label.text = text
 		info_label.visible = text != ""
+		if _footer_home != null:
+			_place_footer(title_label.get_parent() as BoxContainer)
 
 ## a small icon at the right end of a list button (done, new, locked...).
 func _add_marker(b: OmniButton, icon: Texture2D) -> void:
@@ -493,6 +575,8 @@ func _add_marker(b: OmniButton, icon: Texture2D) -> void:
 	marker.offset_right = -12
 	marker.offset_top = -14
 	marker.offset_bottom = 14
+	# over the button's own fill, which a restyle puts on top of its children
+	marker.z_index = 1
 	b.add_child(marker)
 
 ## the marker icon on [param item]'s list button, or [code]null[/code].
@@ -523,6 +607,7 @@ func set_footer_buttons(list: Array) -> void:
 		footer.add_child(b)
 		footer.move_child(b, back_button.get_index())
 	_fit_footer()
+	_keep_focus.call_deferred()
 
 ## the footer buttons' widths. on a tall screen they share the row and a long one wraps onto two
 ## lines, or at [member tall_text_scale] they'd push the screen wider than a phone.
@@ -530,7 +615,7 @@ func _fit_footer() -> void:
 	if back_button == null or Engine.is_editor_hint():
 		return
 	var t := get_dialog_theme()
-	var tall := text_scale() != 1.0
+	var tall := root_control != null and root_control.size.y > root_control.size.x and text_scale() != 1.0
 	# back keeps the scene's width, but never narrower than its word (a wide font would wrap it)
 	var back_min: float = back_button.get_meta(&"_scene_min_x", back_button.custom_minimum_size.x)
 	back_button.set_meta(&"_scene_min_x", back_min)
@@ -599,6 +684,8 @@ func _set_actions(list: Array) -> void:
 		b.disabled = bool(d.get("disabled", false))
 		b.pressed.connect(func(): if is_top(): action_pressed.emit(id, _selected))
 		actions_box.add_child(b)
+		if d.get("new", false):
+			OmniBadge.mark(b, true, t)
 	actions_box.visible = actions_box.get_child_count() > 0
 	_fit_group(actions_box.get_children())
 	if focused >= 0 and actions_box.get_child_count() > 0:
@@ -671,7 +758,9 @@ func _set_tab_widths(bar: OmniTabBar, t: OmniDialogTheme, scale: float) -> void:
 		b.remove_meta(&"_full_width")
 		b.custom_minimum_size.x = _tab_width(b.text, t, scale)
 
-func _on_item_pressed(item: StringName) -> void:
+## confirm on [param item], like pressing its list button (sends [signal item_pressed]): it's picked, and
+## focus goes over to its first action. for what's in [method set_list_content]'s control.
+func press_item(item: StringName) -> void:
 	if not is_top():
 		return
 	_pick(item)
@@ -686,6 +775,7 @@ func _on_tab_index(index: int) -> void:
 	_show_current_tab(tabs)
 	if _quiet or index >= _tab_ids.size():
 		return
+	_leave_actions()
 	tab_changed.emit(_tab_ids[index])
 
 ## more tabs than fit across go in rows (see [method OmniTabBar.lay_out_rows]) in place of running
@@ -774,13 +864,38 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 	super(event)
 
+## the focused button went away in a rebuild (a tab change from the shoulder buttons): focus goes
+## to the default one, or keyboard and controller would be left with nothing. same when it was only
+## on Back because the last tab was empty.
+func _keep_focus() -> void:
+	if not is_inside_tree() or not is_top():
+		return
+	var on := get_viewport().gui_get_focus_owner()
+	if on == null or (on == back_button and _on_back_by_default):
+		refresh_focus()
+
+## a tab change takes focus off the details' actions, so it doesn't land on the new tab's
+## ([method _keep_focus] puts it on the list).
+func _leave_actions() -> void:
+	var on := get_viewport().gui_get_focus_owner()
+	if on != null and actions_box.is_ancestor_of(on):
+		on.release_focus()
+		_keep_focus.call_deferred()
+
 func _get_default_focus() -> Control:
+	_on_back_by_default = false
+	var content := get_list_content()
+	if content != null and content.has_method(&"get_default_focus"):
+		var c: Control = content.call(&"get_default_focus")
+		if c != null:
+			return c
 	var b := get_item_button(_selected)
 	if b != null and not b.disabled:
 		return b
 	for c in get_stylized_items():
 		if not c.disabled:
 			return c
+	_on_back_by_default = true
 	return back_button
 
 func _has_items() -> bool:
@@ -813,11 +928,12 @@ func _make_button(text: String, t: OmniDialogTheme) -> OmniButton:
 ## the look's option text sizes and height on [param b], times [method text_scale].
 func _scale_option(b: OmniButton, t: OmniDialogTheme) -> void:
 	var scale := text_scale()
+	b.custom_minimum_size.y = maxf(b.custom_minimum_size.y, touch_height())
 	if scale == 1.0:
 		return
 	b.max_font_size = roundi(t.option_max_font_size * scale)
 	b.min_font_size = roundi(mini(t.option_min_font_size, t.option_max_font_size) * scale)
-	b.custom_minimum_size.y = roundf(t.option_height * scale)
+	b.custom_minimum_size.y = maxf(roundf(t.option_height * scale), touch_height())
 
 ## every label, rich text and plain button (a drop-down and its list, say) on the screen times
 ## [method text_scale] (not the option buttons, the look styles those, or the title, the stylizer sizes it). [param recapture]: the look changed, so the

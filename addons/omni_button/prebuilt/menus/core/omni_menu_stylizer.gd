@@ -79,6 +79,11 @@ enum TallLayout {
 	BOTTOM,
 }
 
+@export_group("Phone")
+## on a phone held sideways the items go in this many columns, the first one across all of them, so
+## a long list of thumb-sized buttons still fits its height. needs an [OmniStaircaseContainer].
+@export_range(1, 4) var phone_columns := 1
+
 @export_group("Motion")
 ## seconds for the bands to sweep in. the menu's animation_duration at 0 skips all the motion.
 @export_range(0.0, 2.0, 0.01) var sweep_time := 0.4
@@ -177,11 +182,14 @@ func _apply_look_now() -> void:
 	_scaled = tall and tall_text_scale != 1.0 and (tall_popup_too or not popup)
 	if _scaled:
 		_size = roundi(_size * tall_text_scale)
+	elif not tall and item_size_from_look and not (_overlay is OmniPauseMenu):
+		_size = roundi(_size * t.wide_text_scale())
 	var stacked := _tall != TallLayout.SAME
 	_use(bands, &"shape", layout == OmniDialogTheme.PauseLayout.FULL_SCREEN or _tall == TallLayout.FULL_WIDTH, OmniMenuBands.Shape.FULL)
 	var list := _overlay.get("items_box") as Control
 	if list is OmniStaircaseContainer:
-		_use(list, &"step", t.straight_menus or center_items or stacked, 0.0)
+		_use(list, &"step", t.straight_menus or center_items or stacked or _columns() > 1, 0.0)
+		(list as OmniStaircaseContainer).columns = _columns()
 	var centered := popup or (t.centered_menus and _overlay is OmniMenu) or stacked
 	_use(title_label, &"horizontal_alignment", centered, HORIZONTAL_ALIGNMENT_CENTER)
 	_use(list, &"size_flags_horizontal", centered or center_items, Control.SIZE_SHRINK_CENTER)
@@ -281,13 +289,17 @@ func _at_bottom(on: bool) -> void:
 	for side in SIDES:
 		_use(p, "offset_" + side, on, 0.0)
 
+## how many columns the items go in right now ([member phone_columns]).
+func _columns() -> int:
+	return phone_columns if not Engine.is_editor_hint() and not _in_popup and OmniLayout.screen() == "mobile" else 1
+
 ## how big each item is: [member item_size_px], taller with bigger text on a tall screen, and as wide
 ## as the screen leaves there unless it's a popup.
 func _item_px() -> Vector2:
 	var scale := 1.0
 	if _scaled:
 		scale = tall_item_scale if tall_item_scale > 0.0 else tall_text_scale
-	var height := roundf(item_size_px.y * scale)
+	var height := maxf(roundf(item_size_px.y * scale), _overlay.touch_height())
 	if _tall == TallLayout.SAME:
 		return Vector2(item_size_px.x, height)
 	return Vector2(maxf(_room_across(), item_size_px.x), height)
@@ -378,12 +390,14 @@ func _fit_items() -> void:
 		var needs := func(b: OmniButton) -> float:
 			return ceilf(_font.get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x) + b.label_padding.x * 2.0
 		var widest := _item_px().x
-		for b in items:
+		# the first one has the whole row when there are columns
+		var shown := items.filter(func(b): return b.visible)
+		for b in shown.slice(1) if _columns() > 1 else items:
 			widest = maxf(widest, needs.call(b))
 		widest = minf(widest, maxf(_room_across(), _item_px().x))
 		for b in items:
 			b.custom_minimum_size.x = widest
-			var long: bool = needs.call(b) > widest
+			var long: bool = needs.call(b) > (widest * _columns() if not shown.is_empty() and b == shown[0] else widest)
 			b.label_autowrap = TextServer.AUTOWRAP_WORD_SMART if long else TextServer.AUTOWRAP_OFF
 			var tall := _font.get_multiline_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, widest - b.label_padding.x * 2.0, size).y if long else 0.0
 			b.custom_minimum_size.y = maxf(_item_px().y, ceilf(tall) + 12.0)

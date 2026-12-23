@@ -31,6 +31,7 @@ style/
 | `background_color` | Window panels and toasts. The stylized menus' background is a darker shade of it. Its alpha is how solid the panels are: lower it for see-through windows, like the Minimal look. |
 | `surface_color` | The inside of buttons. Hover and focus mix a little accent into it; disabled darkens it. |
 | `border_color` | Panel and toast borders, and button borders (a little faded on idle buttons). |
+| `marker_color` | The dot on a button that has something new (`OmniBadge`). |
 | `accent_color` | Pressed buttons and the selected tab, focus outlines, the slider fill, speaker names, the continue marker; on the stylized menus, the selected item's shape and the thin stripes. |
 | `accent_text_color` | Text on top of the accent (the selected stylized menu item). |
 | `text_color` | All text. |
@@ -139,6 +140,7 @@ The prebuilt windows read these knobs:
 | `dialogue_height` | The dialogue box's height as a share of the screen. 0 keeps the scene's height. |
 | `dialogue_art` | The stage art's height as a share of the screen. 0 keeps the scene's. |
 | `narration_text` | Narration text, times the look's text size. Replaces `body_scale` when loaded. |
+| `button_height` | The least height of every button, list row, tab and slider in the menus and dialogs, as a share of the screen's short side, so a thumb can hit them. 0.1 is about 7 mm on a phone. 0 keeps the look's own heights. |
 | `popup_size` | Whole popups: panel, text and buttons. On a narrow screen the message narrows to fit. |
 
 The settings file keeps a player's knob values, but only for the layout file they were saved with: when you ship a file with different sizes, every knob goes back to the new file's.

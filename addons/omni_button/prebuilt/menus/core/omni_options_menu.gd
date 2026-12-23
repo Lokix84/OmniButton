@@ -35,6 +35,9 @@ signal setting_changed(key: String, value: Variant)
 ## before, its right side to the next, so do left and right), so the rows get the screen's height
 ## in place of a stack of tab rows. off puts the tabs in rows there too.
 @export var narrow_page_picker := true
+## the panel's width on a phone held sideways, as much of it as fits: wider means fewer rows of tabs,
+## so more of the settings show. 0 keeps the width it has in the scene.
+@export var phone_panel_width := 0.0
 ## space kept free above and below the panel. a page with more rows than fit scrolls.
 @export var page_screen_margin: float = 12.0
 ## button scene used for tabs, choices and on / off rows (the look styles it).
@@ -145,7 +148,8 @@ func _fit_width() -> void:
 	var room := root_control.size.x - page_screen_margin * 2.0
 	var was := _narrow
 	_narrow = _panel_width > room
-	panel.custom_minimum_size.x = room if _narrow else _panel_width
+	var phone := phone_panel_width > 0.0 and OmniLayout.screen() == "mobile"
+	panel.custom_minimum_size.x = room if _narrow else (minf(phone_panel_width, room) if phone else _panel_width)
 	# the text size changes with it
 	if was != _narrow and (tall_text_scale != 1.0 or narrow_page_picker) and is_open():
 		rebuild()
@@ -157,11 +161,13 @@ func _fit_width() -> void:
 func text_scale() -> float:
 	return _scale
 
-## [member tall_text_scale] on a narrow screen, 1 on a wide one. a quarter step smaller each time a
+## [member tall_text_scale] on a narrow screen, the look's [method OmniDialogTheme.wide_text_scale] on a wide one. a quarter step smaller each time a
 ## choice wouldn't fit across the page or two tabs across the panel (a wide font), down to 1. small
 ## steps, so a wide font still gets bigger text than the wide screen's.
 func _pick_text_scale(t: OmniDialogTheme) -> float:
-	var scale := tall_text_scale if _narrow else 1.0
+	if t != null and not _narrow:
+		return t.wide_text_scale()
+	var scale := tall_text_scale
 	if t == null or scale <= 1.0:
 		return 1.0
 	var f: Font = t.option_font if t.option_font != null else ThemeDB.fallback_font
@@ -200,7 +206,8 @@ func _scale_title() -> void:
 	# a size this set before isn't the one it was given
 	if now != _title_set:
 		_title_base = now
-	_title_set = roundi(_title_base * _scale)
+	# a wide phone has little height, the rows need it more than the title
+	_title_set = roundi(_title_base * (_scale if _narrow else 1.0))
 	title_label.add_theme_font_size_override(&"font_size", _title_set)
 
 ## puts the tabs in rows again (and fits the pages) at the end of the frame, once, when a tab's size
@@ -544,6 +551,8 @@ func _make_slider(def: Dictionary, row: BoxContainer) -> HSlider:
 	slider.step = def.get("step", 0.05) / maxf(hi - lo, 0.0001) * 100.0
 	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	# the whole height drags, not just the thin track
+	slider.custom_minimum_size.y = touch_height()
 	slider.focus_mode = Control.FOCUS_ALL
 	slider.value = inverse_lerp(lo, hi, float(OmniSettings.get_value(key, def["default"]))) * 100.0
 	var shown := Label.new()
@@ -707,11 +716,12 @@ func _make_button(text: String, t: OmniDialogTheme) -> OmniButton:
 ## the look's option text sizes and height on [param b], times [method _text_scale].
 func _scale_option(b: OmniButton, t: OmniDialogTheme) -> void:
 	var scale := text_scale()
+	b.custom_minimum_size.y = maxf(b.custom_minimum_size.y, touch_height())
 	if scale == 1.0:
 		return
 	b.max_font_size = roundi(t.option_max_font_size * scale)
 	b.min_font_size = roundi(mini(t.option_min_font_size, t.option_max_font_size) * scale)
-	b.custom_minimum_size.y = roundf(t.option_height * scale)
+	b.custom_minimum_size.y = maxf(roundf(t.option_height * scale), touch_height())
 
 ## every label on the pages (the rows' and any custom page's, and the checkboxes) times [method _text_scale]. the pages
 ## are made fresh each rebuild, so this only ever scales them once.
@@ -762,10 +772,20 @@ func _focus_first_row() -> void:
 	if c != null:
 		c.grab_focus.call_deferred()
 
-## tint for a row's label while its control has focus: the look's accent color, lightened.
+## how light [method _focus_tint] is at least (0 to 1).
+const TINT_LIGHT := 0.6
+
+## tint for a row's label while its control has focus: the look's accent color, lightened till it
+## reads well on a dark page (a deep blue needs more than a gold).
 func _focus_tint() -> Color:
 	var t := get_dialog_theme()
-	return t.accent_color.lightened(0.35) if t != null else Color(1, 0.84, 0.45)
+	if t == null:
+		return Color(1, 0.84, 0.45)
+	# solid, even when the look's accent is see-through
+	var tint := Color(t.accent_color.lightened(0.35), 1.0)
+	while tint.get_luminance() < TINT_LIGHT:
+		tint = tint.lightened(0.1)
+	return tint
 
 func _apply_title() -> void:
 	if title_label != null:

@@ -588,7 +588,10 @@ var _text: String = ""
 ## font for the text.
 @export var label_font: Font
 ## color of the text.
-@export var label_text_color: Color = Color.WHITE
+@export var label_text_color: Color = Color.WHITE:
+	set(value):
+		label_text_color = value
+		queue_refresh(false, false, false)
 ## extra color multiplied on top of the text.
 @export var text_modulate: Color = Color.WHITE
 ## left, center or right inside the label.

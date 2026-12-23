@@ -692,6 +692,12 @@ func _check_add_item() -> void:
 			_check(hub.panel_style_box is StyleBoxEmpty and (hub.panel_focus_style_box as StyleBoxFlat).bg_color == look.accent_color, tag + ": the stylizer styles the new item")
 		else:
 			_check(hub.fixed_font_size == pause.get_item(&"resume").fixed_font_size and hub.panel_style_box == pause.get_item(&"resume").panel_style_box, tag + ": styled like the others (same box and font size)")
+		pause.mark_item(&"go_to_hub")
+		pause.mark_item(&"go_to_hub")
+		await _frames(2)
+		_check(OmniBadge.is_marked(hub) and not OmniBadge.is_marked(pause.get_item(&"options")) and hub.find_children("*", "OmniBadge", true, false).size() <= 1, tag + ": mark_item puts one dot on that item")
+		pause.mark_item(&"go_to_hub", false)
+		_check(not OmniBadge.is_marked(hub), tag + ": and takes it off")
 		pause.resume()
 		await _frames(3)
 		pause.queue_free()
@@ -912,6 +918,11 @@ func _check_catalog() -> void:
 	_check(cat.get_current_sub_tab() == &"chapter_three" and subs == [&"chapter_three"], "catalog: C steps the second row and sends sub_tab_changed (%s)" % [subs])
 	cat.set_current_sub_tab(&"chapter_one")
 	_check(subs.back() == &"chapter_one", "catalog: set_current_sub_tab sends sub_tab_changed")
+	cat.mark_sub_tab(&"two")
+	var second := cat.sub_tabs.get_tabs()[1] as OmniButton
+	_check(OmniBadge.is_marked(second), "catalog: mark_sub_tab puts a dot on the tab")
+	cat.mark_sub_tab(&"two", false)
+	_check(not OmniBadge.is_marked(second), "catalog: and takes it off")
 	cat.set_sub_tabs([])
 	_check(not sub_row.visible and cat.get_current_sub_tab() == &"", "catalog: no sub tabs hides the second row")
 	var footer_hits: Array = []
