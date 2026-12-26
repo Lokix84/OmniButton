@@ -84,6 +84,7 @@ var _held := false
 var _hovered: Control
 var _saved_mouse_mode := Input.MOUSE_MODE_VISIBLE
 var _pulse: Tween
+var _ticked := 0
 
 func _ready() -> void:
 	_ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -107,7 +108,10 @@ func warp_to(point: Vector2) -> void:
 func get_hovered_control() -> Control:
 	return _hovered
 
-func _process(delta: float) -> void:
+func _process(_delta: float) -> void:
+	# real time, so it's the same speed in a sped up game
+	var delta := OmniButtonTiming.real_step(_ticked)
+	_ticked = Time.get_ticks_usec()
 	if not active:
 		return
 	var move := _stick_vector(stick)

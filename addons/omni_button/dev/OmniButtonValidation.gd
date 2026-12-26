@@ -213,6 +213,28 @@ func _run() -> void:
 	if is_instance_valid(button._icon):
 		_check(button._icon.material == null, "hold inversion clears when the button is released")
 
+	# a sped up game: a tap's still a tap, and a hold takes as long as it did.
+	button.hold_duration = 0.3
+	Engine.time_scale = 5.0
+	counts["held"] = 0
+	_send_mouse(button, true)
+	await create_timer(0.12, true, false, true).timeout
+	_check(not button.is_holding and counts["held"] == 0, "hold: a quick tap at x5 game speed isn't a hold")
+	_send_mouse(button, false)
+	await process_frame
+	_send_mouse(button, true)
+	await create_timer(0.45, true, false, true).timeout
+	_check(button.is_holding and counts["held"] == 1, "hold: a real hold at x5 game speed still is one")
+	_send_mouse(button, false)
+	Engine.time_scale = 0.05
+	_send_mouse(button, true)
+	await create_timer(0.45, true, false, true).timeout
+	_check(counts["held"] == 2, "hold: a slowed down game doesn't make it take longer")
+	_send_mouse(button, false)
+	Engine.time_scale = 1.0
+	button.hold_duration = 0.05
+	await process_frame
+
 	# screen readers: role, name and the press they can do.
 	var sr = OmniButtonScript.new()
 	sr.size = Vector2(120, 40)

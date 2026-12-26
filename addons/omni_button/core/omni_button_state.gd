@@ -97,6 +97,7 @@ static func reset_press_state(_o: OmniButton, clear_swipe_start:=true, emit_swip
 ## every way of pressing comes through here (mouse, touch, input action, code), and so do hold_duration changes.
 static func begin_hold_build_up(_o: OmniButton) -> void:
 	_o._hold_timer = 0.0
+	_o._hold_ticked = Time.get_ticks_usec()
 	OmniButtonVisuals.ensure_hold_fill_rect(_o)
 	OmniButtonTiming.update_hold_fill_visual(_o)
 	if is_instance_valid(_o._hold_fill):

@@ -859,6 +859,8 @@ var _active_activation_action: StringName = &""
 
 # hold and cooldown
 var _hold_timer := 0.0
+# when the hold last counted up (Time.get_ticks_usec), it runs on real time
+var _hold_ticked := 0
 # a build-up started from code (start_build_up)
 var _build_up_active := false
 var _build_up_duration := 0.0

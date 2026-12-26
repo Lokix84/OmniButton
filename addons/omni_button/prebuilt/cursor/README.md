@@ -27,6 +27,7 @@ func open_menu() -> void:
 - **Clicking.** The controller's A button clicks under the ring (`click_button`), and so do Enter / Space (`click_action`, `ui_accept`). Showing the ring releases keyboard / gamepad focus, so a click never also presses the focused button.
 - **Sticky buttons.** Over anything clickable the ring slows down (`hover_slowdown`) and is pulled toward its center (`snap_strength`, 0 = off). The pull eases off while the stick is pushed, so it never fights the player.
 - **The other stick scrolls** whatever is under the ring (`scroll_speed`, 0 = off).
+- **Same feel at any game speed.** The ring and its scrolling run on real time, so `Engine.time_scale` does not change them.
 - **Same feel at any resolution.** `speed` is in screen heights per second, and `ring_size` is a fraction of the screen height.
 
 Settings worth knowing: `active`, `stick`, `device` (-1 = any controller), `dead_zone`, `response_curve` (higher = finer control near the middle of the stick), `click_button`, `click_action`, `hide_mouse_pointer`.

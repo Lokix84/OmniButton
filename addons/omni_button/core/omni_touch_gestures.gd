@@ -65,6 +65,8 @@ var _last_time := 0
 var _velocity := Vector2.ZERO
 var _fling := Vector2.ZERO
 var _flinging := false
+## when the fling last moved (Time.get_ticks_usec), it runs on real time like the finger did.
+var _fling_ticked := 0
 
 
 ## puts the one helper under the root of [param from]'s tree if it isn't there yet.
@@ -191,6 +193,7 @@ func _input(event: InputEvent) -> void:
 				if Time.get_ticks_msec() - _last_time < 100 and _velocity.length() > MIN_FLING:
 					_fling = Vector2(_scroll.scroll_horizontal, _scroll.scroll_vertical)
 					_flinging = true
+					_fling_ticked = Time.get_ticks_usec()
 					set_process(true)
 				else:
 					_scroll = null
@@ -214,10 +217,12 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 
 
-func _process(delta: float) -> void:
+func _process(_delta: float) -> void:
 	if not _flinging or not is_instance_valid(_scroll):
 		_stop_fling()
 		return
+	var delta := OmniButtonTiming.real_step(_fling_ticked)
+	_fling_ticked = Time.get_ticks_usec()
 	_velocity *= exp(-FRICTION * delta)
 	_fling -= _velocity * delta
 	_set_scroll(_fling)

@@ -60,6 +60,14 @@ static func lerp_scale_to(_o: OmniButton, node: Control, target: Vector2, weight
 		node.scale = target
 	return changed
 
+## the longest one frame counts for in [method real_step], so a stutter can't turn a tap into a hold.
+const REAL_STEP_MAX := 0.1
+
+## the real seconds since [param last_usec] (a Time.get_ticks_usec), for what a finger does: a sped up
+## or slowed down game ([member Engine.time_scale]) doesn't make a hold or a flick any quicker or slower.
+static func real_step(last_usec: int) -> float:
+	return clampf((Time.get_ticks_usec() - last_usec) / 1000000.0, 0.0, REAL_STEP_MAX)
+
 static func process_runtime(_o: OmniButton, delta: float) -> void:
 	var hover_suspended := _o._tw_active and _o.suspend_hover_during_typewriter
 	var root := _hover_root(_o)
@@ -77,7 +85,8 @@ static func process_runtime(_o: OmniButton, delta: float) -> void:
 				OmniButtonTiming.update_hold_fill_visual(_o)
 		# hold
 		elif _o._is_pressed and _o._hold_duration > 0.0:
-			_o._hold_timer += delta
+			_o._hold_timer += real_step(_o._hold_ticked)
+			_o._hold_ticked = Time.get_ticks_usec()
 			if not _o._is_holding and _o._hold_timer >= _o._hold_duration:
 				_o.is_holding = true
 				if _o._action_enabled(_o.ACT_HOLD):

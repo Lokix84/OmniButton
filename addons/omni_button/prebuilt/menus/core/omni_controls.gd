@@ -334,6 +334,7 @@ class Listener extends Node:
 	## the stick ways already pushed when it started, till they're let go.
 	var _pushed := {}
 	var _give_up := 2.0
+	var _ticked := 0
 
 	func _init() -> void:
 		name = "OmniControlListener"
@@ -345,10 +346,10 @@ class Listener extends Node:
 				if Input.get_joy_axis(pad, PAD_AXES[called][0]) * PAD_AXES[called][1] > AXIS_PUSHED:
 					_pushed[called] = true
 
-	func _process(delta: float) -> void:
-		if _taken.is_empty():
-			return
-		_give_up -= delta
+	func _process(_delta: float) -> void:
+		if not _taken.is_empty():
+			_give_up -= OmniButtonTiming.real_step(_ticked)
+		_ticked = Time.get_ticks_usec()
 		if _give_up <= 0.0:
 			queue_free()
 
