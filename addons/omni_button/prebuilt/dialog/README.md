@@ -274,7 +274,7 @@ Don't bind a runner into one of its own handlers, as in `register_event("x", _f.
 
 ### Skipping
 
-While a story entry plays, the dialogue box and narration show a **Hold to skip ▶▶** button. It's an `OmniButton` using its hold build-up: holding it until the fill completes fast-forwards the rest of the entry.
+While a story entry plays, the dialogue box and narration show a **Hold to skip ▶▶** button. It's an `OmniButton` using its hold build-up: holding it until the fill completes fast-forwards the rest of the entry. It fills left to right in the color of the theme's pressed option, and a line on auto-advance waits while it's held.
 - **Lines still count:** skipped lines aren't shown, but their `set` values, conditions and jumps still apply, so the game ends up where it would have.
 - **Dropped:** `wait` lines and toasts.
 - **Questions stop the skip:** skipping ends at the next question, which shows normally. A question is never skipped: skipping on one only shows the rest of it.

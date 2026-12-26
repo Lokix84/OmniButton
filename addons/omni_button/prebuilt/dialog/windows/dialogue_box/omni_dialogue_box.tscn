@@ -151,4 +151,5 @@ offset_bottom = 60.0
 grow_horizontal = 0
 grow_vertical = 0
 focus_mode = 0
+hold_fill_direction = 2
 text = "Hold to skip ▶▶"

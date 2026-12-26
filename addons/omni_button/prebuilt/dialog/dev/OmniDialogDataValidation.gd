@@ -79,6 +79,10 @@ func _write_files() -> void:
 			{"type": "say", "text": "Question", "choices": {"id": "after_skip", "options": ["Yes", "No"]}},
 			{"type": "say", "text": "After the question"},
 		],
+		"moves_on": [
+			{"type": "say", "text": "A line."},
+			{"type": "narrate", "text": "The next one."},
+		],
 		"no_skip": {"skippable": false, "lines": [
 			{"type": "say", "text": "Must read"},
 			{"type": "say", "text": "Must read too"},
@@ -163,7 +167,7 @@ func _run() -> void:
 	dlg.register_event("flash", func(times, color): flashes.append([times, color]))
 
 	# --- loading
-	_check(OmniDialogFile.get_keys(FILE).has("intro") and OmniDialogFile.get_keys(FILE).size() == 12, "a dialog file loads with all its entries")
+	_check(OmniDialogFile.get_keys(FILE).has("intro") and OmniDialogFile.get_keys(FILE).size() == 13, "a dialog file loads with all its entries")
 	_check(OmniDialogFile.get_entry(FILE, "object_form").get("skippable") == false, "an entry can be an object with lines and options")
 	_check(OmniDialogFile.get_entry(FILE, "missing").is_empty(), "a missing key gives an empty entry")
 	_check(OmniDialogFile.load_file(BAD_FILE).is_empty(), "a broken JSON file reports an error and loads nothing")
@@ -292,6 +296,28 @@ func _run() -> void:
 		await process_frame
 	_check(skip_result[0] != null and skip_result[0].get("after_skip") == 0, "the entry finishes with the answer given after skipping")
 	_check(not box.skip_button.visible, "the skip button hides when the entry ends")
+
+	# --- a line that moves on by itself doesn't take the button away while it's held
+	dlg.auto_advance = true
+	var seconds_were: float = dlg.auto_advance_seconds
+	dlg.auto_advance_seconds = 0.1
+	var held_done := [false]
+	var run_held := func():
+		await dlg.play(FILE, "moves_on")
+		held_done[0] = true
+	run_held.call()
+	await process_frame
+	await process_frame
+	if box.state == OmniTextWindow.State.REVEALING:
+		box.advance()
+	box.skip_button.is_pressed = true
+	await create_timer(0.4).timeout
+	_check(box.skip_button.is_pressed and box.skip_button._hold_timer > 0.2 and box.state == OmniTextWindow.State.WAITING, "auto-advance waits while the skip button is held, so the hold keeps filling")
+	await create_timer(0.6).timeout
+	_check(held_done[0], "and the hold skips the rest once it's full")
+	_check(box.skip_button.panel_pressed_style_box == box.skip_button.panel_style_box, "holding the skip button only shows the fill, not a pressed look under it")
+	dlg.auto_advance = false
+	dlg.auto_advance_seconds = seconds_were
 
 	# --- skipping during a question just reveals it, a question never gets skipped
 	var q_result := [null]

@@ -176,6 +176,10 @@ func _update_skip_button() -> void:
 		# hidden on lines with answers, skipping never skips a question.
 		skip_button.visible = show_skip_button and _skip_available and state != State.CHOOSING and _options.is_empty()
 
+## the player's holding the skip button down and it's still filling.
+func _skip_held() -> bool:
+	return skip_button != null and bool(skip_button.get("is_pressed"))
+
 func _on_skip_held() -> void:
 	if _skip_available:
 		skip_requested.emit()
@@ -212,6 +216,9 @@ func _on_revealed() -> void:
 	if delay > 0.0:
 		var id := _line_id
 		await get_tree().create_timer(delay, true, false, true).timeout
+		# moving on would take the skip button away (and empty it) while it's being held
+		while id == _line_id and _skip_held() and is_inside_tree():
+			await get_tree().process_frame
 		if id == _line_id and state == State.WAITING:
 			_finish(-1)
 
@@ -264,7 +271,7 @@ func _on_dialog_theme(t: OmniDialogTheme) -> void:
 	if options_box != null and options_box.get_parent() is MarginContainer:
 		t.leave_lean_room(options_box.get_parent() as MarginContainer)
 	if skip_button != null:
-		t.style_option(skip_button)
+		t.style_hold(skip_button)
 	for b in _option_nodes:
 		if is_instance_valid(b):
 			t.style_option(b)

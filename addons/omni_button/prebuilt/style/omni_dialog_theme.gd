@@ -414,6 +414,18 @@ func style_option(button: Control) -> void:
 	button.custom_minimum_size.y = maxf(option_height, _touch_height(button))
 	_refresh(button)
 
+## [method style_option] for a button you hold until it fills up (Hold to skip). it keeps its normal
+## look while it's held and fills with the pressed look's color (see through: it goes over the words), so the fill is the only thing that
+## moves. a pressed look under it reads as already full.
+func style_hold(button: Control) -> void:
+	if button == null:
+		return
+	style_option(button)
+	button.set("panel_pressed_style_box", option_normal)
+	if option_pressed is StyleBoxFlat:
+		button.set("hold_fill_color", Color((option_pressed as StyleBoxFlat).bg_color, 0.6))
+	_refresh(button)
+
 ## the least height for [param button] in the window it's in ([method OmniOverlay.touch_height]).
 static func _touch_height(button: Node) -> float:
 	while button != null and not button.has_method(&"touch_height"):
