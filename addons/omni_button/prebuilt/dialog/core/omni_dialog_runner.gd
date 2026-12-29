@@ -71,6 +71,14 @@ var _current_is_question := false
 ## entry only ([member OmniNarration.default_background]): a [Texture2D], a resource path, or
 ## [constant SCREEN] for a picture of the screen as it is when the entry starts.
 func play(file: String, key: String, backdrop: Variant = null) -> Dictionary:
+	return await _play(file, key, OmniDialogFile.get_entry.bind(file, key), backdrop)
+
+## plays [param lines] made in code instead of a file's entry, the same line Dictionaries. they can't
+## jump to other entries, there's no file for those to be in.
+func play_lines(lines: Array, backdrop: Variant = null) -> Dictionary:
+	return await _play("", "", func() -> Dictionary: return {"lines": lines}, backdrop)
+
+func _play(file: String, key: String, get_entry: Callable, backdrop: Variant) -> Dictionary:
 	while _running:
 		await _released
 	_running = true
@@ -80,7 +88,7 @@ func play(file: String, key: String, backdrop: Variant = null) -> Dictionary:
 	_file = file
 	_key = key
 	started.emit(file, key)
-	var entry := OmniDialogFile.get_entry(file, key)
+	var entry: Dictionary = get_entry.call()
 	_skippable = bool(entry.get("skippable", true))
 	var lines: Array = entry.get("lines", [])
 	var index := 0

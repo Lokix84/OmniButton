@@ -237,6 +237,8 @@ func _run() -> void:
 	var loop_result: Dictionary = await dlg.play(FILE, "loop")
 	_check(loop_result.is_empty() and not dlg.is_playing(), "a goto loop is stopped by the line limit")
 	dlg.runner.max_lines_per_play = 10000
+	var made: Dictionary = await dlg.play_lines([{"type": "wait", "time": 0.0, "set": {"made_in_code": 3}}])
+	_check(dlg.runner.answers.get("made_in_code") == 3 and not dlg.runner.is_running(), "play_lines plays lines made in code")
 	var missing: Dictionary = await dlg.play(FILE, "missing")
 	_check(missing.is_empty() and not dlg.is_playing(), "a missing entry ends straight away")
 

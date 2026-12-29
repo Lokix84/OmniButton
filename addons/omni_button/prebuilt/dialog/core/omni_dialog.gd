@@ -127,6 +127,11 @@ func narrate(text: String, background: Variant = null) -> void:
 func play(file: String, key: String, backdrop: Variant = null) -> Dictionary:
 	return await runner.play(file, key, backdrop)
 
+## plays [param lines] made in code, the same line Dictionaries a file's entry has, and returns the
+## answers given during them. see [method OmniDialogRunner.play_lines].
+func play_lines(lines: Array, backdrop: Variant = null) -> Dictionary:
+	return await runner.play_lines(lines, backdrop)
+
 ## ends the entry that's playing. the line showing now ends and its windows close.
 func stop() -> void:
 	runner.stop()

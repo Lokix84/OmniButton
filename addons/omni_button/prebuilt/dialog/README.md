@@ -199,6 +199,12 @@ await OmniDialog.play(STORY, "intro", $Background.texture)
 await OmniDialog.play(STORY, "defeat", OmniDialogRunner.SCREEN)
 ```
 
+**Lines made in code.** `play_lines` plays a list of the same line objects without a file, for lines your game puts together or picks from its own data. They can't jump to other entries.
+
+```gdscript
+await OmniDialog.play_lines([{ "type": "say", "name": "Guard", "text": "Halt!" }])
+```
+
 ### File format
 
 A file is a JSON object of **entries** by key. An entry is a list of **lines**, played in order:
