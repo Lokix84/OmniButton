@@ -28,6 +28,7 @@ func _run() -> void:
 	await _check_title()
 	await _check_pause()
 	await _check_options()
+	await _check_groups()
 	await _check_custom_pages()
 	await _check_controls()
 	await _check_add_item()
@@ -403,6 +404,40 @@ func _check_pause() -> void:
 	pause.queue_free()
 	popup.queue_free()
 	await _frames(1)
+
+## settings under headings ("group"): folded at first, one inside another, still unfolded after a rebuild.
+func _check_groups() -> void:
+	OmniSettings.define("t_groups/plain", true, {"page": "TGroups"})
+	OmniSettings.define("t_groups/zoom", 0.5, {"page": "TGroups", "group": "Camera"})
+	OmniSettings.define("t_groups/hit", 0.5, {"page": "TGroups", "group": "Effects/Hit"})
+	var opts: OmniOptionsMenu = load(M + "screens/omni_options_menu.tscn").instantiate()
+	opts.animation_duration = 0.0
+	root.add_child(opts)
+	await _frames(2)
+	opts.open()
+	opts.show_page("TGroups")
+	await _frames(3)
+	var box := opts._page_box(opts.tabs.current_tab)
+	_check(opts.get_control("t_groups/plain").is_visible_in_tree() and not opts.get_control("t_groups/zoom").is_visible_in_tree(), "groups: headings start folded, rows without one show")
+	(box.get_child(1) as OmniButton).pressed.emit()
+	_check(opts.get_control("t_groups/zoom").is_visible_in_tree() and not opts.get_control("t_groups/hit").is_visible_in_tree(), "groups: pressing a heading unfolds only its own rows")
+	(box.get_child(3) as OmniButton).pressed.emit()
+	_check(not opts.get_control("t_groups/hit").is_visible_in_tree(), "groups: a heading inside another starts folded too")
+	(box.get_child(4).get_child(0) as OmniButton).pressed.emit()
+	_check(opts.get_control("t_groups/hit").is_visible_in_tree(), "groups: and unfolds by itself")
+	opts.rebuild()
+	await _frames(2)
+	_check(opts.get_control("t_groups/hit").is_visible_in_tree(), "groups: unfolded ones stay unfolded after a rebuild")
+	(opts._page_box(opts.tabs.current_tab).get_child(1) as OmniButton).pressed.emit()
+	_check(not opts.get_control("t_groups/zoom").is_visible_in_tree(), "groups: pressing it again folds it")
+	opts.close()
+	await _frames(2)
+	opts.queue_free()
+	OmniOptionsMenu._unfolded.clear()
+	for key in ["t_groups/plain", "t_groups/zoom", "t_groups/hit"]:
+		OmniSettings._defs.erase(key)
+		OmniSettings._values.erase(key)
+		OmniSettings._file_values.erase(key)
 
 func _check_options() -> void:
 	var opts: OmniOptionsMenu = load(M + "screens/omni_options_menu.tscn").instantiate()

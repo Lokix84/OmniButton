@@ -78,6 +78,8 @@ static func _static_init() -> void:
 ## - [code]hidden[/code]: [code]true[/code] keeps it off the options screen (like on a platform that can't use it).
 ## a [Callable] that returns true while it should stay off works too: it's asked each time the
 ## options screen builds its pages (a dev tools page that shows only while a dev mode is on).[br]
+## - [code]group[/code]: a heading on its page to go under, with the others that name it. headings start folded, so a
+## page with a lot on it opens as a short list. rows without one go straight on the page. [code]"Combat/Hit"[/code] is a heading inside another.[br]
 ## - [code]preview[/code]: for SLIDER, a sound (an [AudioStream] or its path) that plays as the slider moves,
 ## so you hear the new level. it plays on the setting's bus ([code]bus:[/code] apply), or on
 ## [code]preview_bus[/code] if you give one.

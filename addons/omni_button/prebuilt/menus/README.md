@@ -197,6 +197,8 @@ A bool becomes an On / Off row, a `choices` list a choice row, anything else a 0
 }
 ```
 
+A page with many settings can put them under headings: give each one a `"group"` name (`{"page": "Display", "group": "Camera", ...}`). A heading can sit inside another: `"Combat/Hit"`. Headings start folded, so the page opens as a short list, and pressing one shows its settings. Ones you unfold stay unfolded until the game closes. Settings without a `group` go straight on the page. This works in `define` and in the JSON files for settings and controls.
+
 `page_order` sets the order of the tabs. Tabs you leave out come after the listed ones, in the order their first setting was defined (the built-in Audio, Display and Gameplay are defined first). From code, set `OmniSettings.page_order`.
 
 Each setting takes the same options as `define`, plus:

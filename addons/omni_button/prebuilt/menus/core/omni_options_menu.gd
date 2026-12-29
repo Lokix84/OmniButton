@@ -11,6 +11,8 @@ extends OmniOverlay
 ## buttons switch tabs. cancel or [b]Back[/b] closes it.[br][br]
 ## a control ([OmniControls]) has a button for its key and one for its controller button: press one,
 ## then the new key or button. escape, start or a click backs out of picking.[br][br]
+## a page with a lot on it can put its rows under headings ([code]group[/code], see [method
+## OmniSettings.define]): press one to unfold it, press it again to fold it.[br][br]
 ## tabs that aren't settings (credits, dev tools) come from [method define_page].
 
 ## a setting got changed on this screen.
@@ -259,6 +261,9 @@ func _panel_sides() -> float:
 		node = node.get_parent()
 	return sides
 
+## the headings that are unfolded ("page/group"), so they still are the next time the screen opens.
+static var _unfolded := {}
+
 ## rebuilds the tabs and rows from the current definitions and values.
 func rebuild() -> void:
 	OmniSettings.ensure_loaded()
@@ -314,17 +319,22 @@ func rebuild() -> void:
 		box.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		room.add_child(box)
 		var rows := {}
+		var groups := {}
 		for def in OmniSettings.get_definitions(page):
 			# "beside": its control goes on that setting's row, after that one's control
 			var host: Control = rows.get(str(def.get("beside", "")))
 			if host != null:
 				_add_beside(host, def, t)
 				continue
-			if def["kind"] == OmniSettings.Kind.BINDING and not box.has_node(^"BindingHeads") and OmniControls.slots().size() > 1:
-				box.add_child(_make_binding_heads())
+			var into := box
+			var group := str(def.get("group", ""))
+			if group != "":
+				into = _group_box(page, group, box, groups, t)
+			if def["kind"] == OmniSettings.Kind.BINDING and not into.has_node(^"BindingHeads") and OmniControls.slots().size() > 1:
+				into.add_child(_make_binding_heads())
 			var row := _make_row(def, t)
 			rows[def["key"]] = row
-			box.add_child(row)
+			into.add_child(row)
 		for p in custom:
 			if p["page"] == page:
 				var content := _make_custom_content(p)
@@ -470,6 +480,38 @@ func _on_reset_pressed() -> void:
 	_focus_first_row()
 
 #region Rows
+
+## the box for the rows of [param group], its heading (and the ones it's under, "Combat/Hit") made the
+## first time it's asked for.
+func _group_box(page: String, group: String, box: VBoxContainer, groups: Dictionary, t: OmniDialogTheme) -> VBoxContainer:
+	if not groups.has(group):
+		var cut := group.rfind("/")
+		var under := box if cut < 0 else _group_box(page, group.left(cut), box, groups, t)
+		groups[group] = _make_group(page, group, under, t)
+	return groups[group]
+
+## puts a heading on [param box] that folds and unfolds the rows under it, and gives back the box for
+## those rows.
+func _make_group(page: String, group: String, box: VBoxContainer, t: OmniDialogTheme) -> VBoxContainer:
+	var id := page + "/" + group
+	var head := _make_button("", t)
+	head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var inside := VBoxContainer.new()
+	inside.add_theme_constant_override("separation", box.get_theme_constant(&"separation"))
+	var show_it := func():
+		inside.visible = _unfolded.has(id)
+		head.text = ("-  %s  -" if inside.visible else "+  %s  +") % group.get_slice("/", group.get_slice_count("/") - 1)
+	head.pressed.connect(func():
+		if not is_top():
+			return
+		if not _unfolded.erase(id):
+			_unfolded[id] = true
+		show_it.call()
+		_fit_pages.call_deferred())
+	show_it.call()
+	box.add_child(head)
+	box.add_child(inside)
+	return inside
 
 func _make_row(def: Dictionary, t: OmniDialogTheme) -> Control:
 	# stacked: the name above, the control across the whole page under it

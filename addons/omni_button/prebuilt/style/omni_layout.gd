@@ -63,7 +63,7 @@ static func load_file(path: String) -> int:
 				continue
 			_knobs[key] = knob
 			var options := {"page": page, "hidden": off,
-				"label": "%s: %s" % [SCREEN_NAMES[screen], knob.get("label", key.capitalize())]}
+				"group": SCREEN_NAMES[screen], "label": str(knob.get("label", key.capitalize()))}
 			for k in ["min", "max", "step"]:
 				if knob.has(k):
 					options[k] = knob[k]
