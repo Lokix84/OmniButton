@@ -96,7 +96,10 @@ func _check_when_tall() -> void:
 	_check(title_px == bottom.title_size * 2, "when_tall: and the title (%d)" % title_px)
 	bottom.title_size = 200
 	bottom.apply_look()
-	_check(bottom.title_label.get_theme_font_size(&"font_size") == 200, "when_tall: a title too wide for the screen that big keeps its size")
+	var fitted: int = bottom.title_label.get_theme_font_size(&"font_size")
+	var title_wide := func(px: int) -> float: return bottom._font.get_string_size(bottom.title_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	# (a few sizes up, since letters round to whole pixels)
+	_check(fitted < 200 and title_wide.call(fitted) <= bottom._room_across() and title_wide.call(fitted + 3) > bottom._room_across(), "when_tall: a title too wide for the screen shrinks till it just fits (%d)" % fitted)
 	bottom.title_size = 32
 	bottom.apply_look()
 	_check(big.custom_minimum_size.y == roundf(bottom.item_size_px.y * 1.25), "when_tall: tall_item_scale sets the items' height apart from the text (%s)" % big.custom_minimum_size)
