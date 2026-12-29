@@ -2,7 +2,7 @@
 class_name OmniBadge
 extends Control
 ## the small dot that says there's something new on a button. it sits just before the text (in the
-## corner when there's no room), sized to the font, in the look's [member OmniDialogTheme.marker_color].
+## corner when there's no room or an icon's there), sized to the font, in the look's [member OmniDialogTheme.marker_color].
 ## [code]OmniBadge.mark(button)[/code] puts one on any [OmniButton], [code]OmniBadge.mark(button, false)[/code]
 ## takes it off. [method OmniMenu.mark_item] and the catalog's [code]"new"[/code] do it by id.
 
@@ -61,6 +61,12 @@ func _spot() -> Vector3:
 		return Vector3.ZERO
 	var font_size := OmniButtonText.fitted_font_size(b)
 	var r := clampf(font_size * 0.17, 2.5, 7.0)
+	if b.text.is_empty():
+		# only a picture: its top right corner
+		r = clampf(size.y * 0.1, 3.5, 7.0)
+		return Vector3(size.x - r - 8.0, r + 4.0, r)
+	if b.icon_texture != null and b.icon_placement == OmniButton.IconPlacement.LEFT:
+		return Vector3(r + 3.0, r + 3.0, r)
 	var pad := OmniButtonText.label_insets(b)
 	var left := pad.x
 	var room := maxf(0.0, size.x - pad.x - pad.z)

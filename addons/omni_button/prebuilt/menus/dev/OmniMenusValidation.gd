@@ -933,6 +933,32 @@ func _check_catalog() -> void:
 	_check(footer_btn.text == "Training Ground" and footer_hits == [&"training_ground"], "catalog: footer buttons go before Back and send their id")
 	cat.set_items([{"id": "a", "text": "A", "icon": cat.background}])
 	_check(cat.get_item_icon(&"a") == cat.background and cat.get_item_button(&"a").icon_texture == null, "catalog: items can have a marker icon at the right end")
+	# icons in place of words
+	var pic := cat.background
+	cat.set_items([{"id": "a", "text": "A", "picture": pic, "tooltip": "what a is"}])
+	_check(cat.get_item_button(&"a").icon_texture == pic and cat.get_item_icon(&"a") == null and cat.get_item_button(&"a").tooltip_text == "what a is", "catalog: items can have a picture before the text, and a tooltip")
+	cat.update_item(&"a", {"text": "B", "icon": pic})
+	_check(cat.get_item_button(&"a").text == "B" and cat.get_item_button(&"a").icon_texture == null and cat.get_item_icon(&"a") == pic, "catalog: update_item takes a whole entry too")
+	cat.set_tabs([{"id": "one", "text": "", "icon": pic, "tooltip": "One"}, {"id": "two", "text": "Two"}])
+	await _frames(3)
+	var icon_tab := cat.tabs.get_tabs()[0] as OmniButton
+	_check(icon_tab.has_node(^"Picture") and icon_tab.tooltip_text == "One" and icon_tab.custom_minimum_size.x < cat.tabs.get_tabs()[1].custom_minimum_size.x, "catalog: a tab can be only an icon, and is narrower")
+	cat.show_details({"title": "A", "stats": [[{"icon": pic, "tooltip": "Price"}, [pic, pic]]], "actions": [{"id": "x", "text": "", "icon": pic, "on": true}, {"id": "y", "text": "", "icon": pic}]})
+	await _frames(1)
+	_check(cat.details_stats.get_child_count() == 2 and cat.details_stats.get_child(1).get_child_count() == 2, "catalog: a stat's label and value can be icons")
+	_check((cat.actions_box.get_child(0) as OmniButton).panel_style_box == cat.get_dialog_theme().option_pressed and (cat.actions_box.get_child(1) as OmniButton).panel_style_box != cat.get_dialog_theme().option_pressed, "catalog: an action that's on is pressed in")
+	cat.set_info("10", pic)
+	_check(cat.info_label.text == "10" and (cat.info_label.get_node(^"Icon") as TextureRect).texture == pic, "catalog: the info line can have an icon")
+	cat.set_info("10")
+	_check(not (cat.info_label.get_node(^"Icon") as TextureRect).visible, "catalog: and lose it")
+	# short items as tiles, side by side
+	cat.item_columns = 2
+	cat.set_items([{"id": "a", "text": "1"}, {"id": "b", "text": "2"}, {"id": "c", "text": "3"}])
+	await _frames(3)
+	var tiles := [&"a", &"b", &"c"].map(func(id): return cat.get_item_button(id))
+	_check(tiles[1].position.x > tiles[0].position.x and is_equal_approx(tiles[1].position.y, tiles[0].position.y) and tiles[2].position.y > tiles[0].position.y, "catalog: item_columns puts the items side by side")
+	_check(cat.get_selected_item() == &"a" and is_equal_approx(tiles[0].size.x, tiles[1].size.x), "catalog: the tiles are even and one's picked")
+	cat.set_tabs([])
 	var extra := Label.new()
 	cat.show_details({"title": "A", "content": extra})
 	_check(extra.get_parent() == cat.details_box, "catalog: details can hold a control of your own")

@@ -300,6 +300,9 @@ func _item_px() -> Vector2:
 	if _scaled:
 		scale = tall_item_scale if tall_item_scale > 0.0 else tall_text_scale
 	var height := maxf(roundf(item_size_px.y * scale), _overlay.touch_height())
+	# tiles in a grid share its width
+	if _overlay.get("items_box") is GridContainer:
+		return Vector2(0.0, height)
 	if _tall == TallLayout.SAME:
 		return Vector2(item_size_px.x, height)
 	return Vector2(maxf(_room_across(), item_size_px.x), height)
@@ -378,6 +381,10 @@ func _popup(on: bool) -> void:
 		p.set_anchor(SIDE_TOP, (1.0 - below) * 0.5, true)
 		p.set_anchor(SIDE_BOTTOM, (1.0 - below) * 0.5, true)
 
+## what an icon beside [param b]'s text takes of its width.
+static func _icon_room(b: OmniButton) -> float:
+	return b.icon_size + b.icon_spacing if b.icon_texture != null and b.icon_placement in [OmniButton.IconPlacement.LEFT, OmniButton.IconPlacement.RIGHT] else 0.0
+
 ## one text size for the whole list: [member item_size], or half when any item is too wide for it.
 func _fit_items() -> void:
 	var items := _items()
@@ -388,7 +395,7 @@ func _fit_items() -> void:
 		# as wide as the widest text, padding on both sides, but no wider than the screen: past
 		# that a long one wraps onto more lines and gets taller
 		var needs := func(b: OmniButton) -> float:
-			return ceilf(_font.get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x) + b.label_padding.x * 2.0
+			return ceilf(_font.get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x) + b.label_padding.x * 2.0 + _icon_room(b)
 		var widest := _item_px().x
 		# the first one has the whole row when there are columns
 		var shown := items.filter(func(b): return b.visible)
@@ -399,19 +406,27 @@ func _fit_items() -> void:
 			b.custom_minimum_size.x = widest
 			var long: bool = needs.call(b) > (widest * _columns() if not shown.is_empty() and b == shown[0] else widest)
 			b.label_autowrap = TextServer.AUTOWRAP_WORD_SMART if long else TextServer.AUTOWRAP_OFF
-			var tall := _font.get_multiline_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, widest - b.label_padding.x * 2.0, size).y if long else 0.0
+			var tall := _font.get_multiline_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, widest - b.label_padding.x * 2.0 - _icon_room(b), size).y if long else 0.0
 			b.custom_minimum_size.y = maxf(_item_px().y, ceilf(tall) + 12.0)
 	elif wrap_to_fit:
 		# a long one goes onto more lines and gets taller, the rest stay as they are
 		for b in items:
-			var room := maxf(b.size.x, _item_px().x) - b.label_padding.x * 2.0
+			# a new one isn't as wide as the list yet
+			var list := b.get_parent_control()
+			var wide := maxf(b.size.x, list.size.x if list is VBoxContainer else 0.0)
+			if list is GridContainer:
+				wide = list.size.x / list.columns - list.get_theme_constant(&"h_separation")
+				# not laid out yet
+				if wide <= 0.0:
+					continue
+			var room := maxf(wide, _item_px().x) - b.label_padding.x * 2.0 - _icon_room(b)
 			var long := _font.get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > room
 			b.label_autowrap = TextServer.AUTOWRAP_WORD_SMART if long else TextServer.AUTOWRAP_OFF
 			var tall := _font.get_multiline_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, room, size).y if long else 0.0
 			b.custom_minimum_size.y = maxf(_item_px().y, ceilf(tall) + 12.0)
 	else:
 		for b in items:
-			var room := maxf(b.size.x, _item_px().x) - b.label_padding.x
+			var room := maxf(b.size.x, _item_px().x) - b.label_padding.x - _icon_room(b)
 			if _font.get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > room:
 				size = maxi(1, size / 2)
 				break
@@ -447,7 +462,7 @@ func _style_item(b: OmniButton, t: OmniDialogTheme) -> void:
 		b.set_meta(&"_omni_text_selected", t.menu_text_color)
 		_set_item_text(b, b.has_focus())
 		return
-	b.label_horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if center_items or center_text or _tall != TallLayout.SAME else HORIZONTAL_ALIGNMENT_LEFT
+	b.label_horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if center_items or center_text or _tall != TallLayout.SAME or _overlay.get("items_box") is GridContainer else HORIZONTAL_ALIGNMENT_LEFT
 	b.panel_style_box = StyleBoxEmpty.new()
 	var highlight := StyleBoxFlat.new()
 	highlight.bg_color = t.accent_color

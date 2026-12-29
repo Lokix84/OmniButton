@@ -93,6 +93,18 @@ signal sub_tab_changed(tab: StringName)
 ## on a tall screen (not under the wide screen's size), then stays one row you scroll sideways in
 ## place of (only where the tabs sit in a scroll area, like the stylized scene). 0 for no limit.
 @export_range(0, 10) var max_tab_rows := 3
+## how big the icons on the tabs and actions are, times [method text_scale]. ones with no text get a
+## button that fits the icon. the ones on list items and in the stats are 3/4 of it.
+@export_range(8.0, 128.0, 1.0) var icon_size := 32.0
+## the same for actions that are only an icon, for a grid of big ones to pick from. 0 uses [member icon_size].
+@export_range(0.0, 256.0, 1.0) var action_icon_size := 0.0
+## how many list items sit side by side: more than 1 lays them out as a grid of even tiles, for short
+## ones (a level number, a picture) that would leave a row mostly empty.
+@export_range(1, 8) var item_columns := 1:
+	set(value):
+		item_columns = value
+		if is_node_ready():
+			_fit_columns()
 ## button scene for the tabs, list items and actions (the look styles it).
 @export var option_button_scene: PackedScene = preload("res://addons/omni_button/prebuilt/dialog/parts/omni_option_button.tscn")
 
@@ -146,6 +158,7 @@ func _ready() -> void:
 	var list := _plate_of(items_box)
 	if list != null:
 		_list_min = list.custom_minimum_size
+	_fit_columns()
 	if tabs_over_details:
 		_move_tabs_to_details()
 	get_viewport().size_changed.connect(_fit_shape)
@@ -229,7 +242,7 @@ func _rescale() -> void:
 	if actions_box != null:
 		for b in actions_box.get_children():
 			if b is OmniButton:
-				b.custom_minimum_size.x = maxf(160.0, _longest_word_width(b.text, t))
+				b.custom_minimum_size.x = _action_width(b, t)
 		_fit_group(actions_box.get_children())
 
 ## moves the tab row to the top of the details' column ([member tabs_over_details]).
@@ -245,6 +258,26 @@ func _move_tabs_to_details() -> void:
 	var row := _row_of(tabs)
 	row.reparent(column, false)
 	column.move_child(row, 0)
+
+## the list as a grid of [member item_columns]. the scene's own list goes the first time it's more than one.
+func _fit_columns() -> void:
+	if item_columns > 1 and not items_box is GridContainer:
+		var grid := GridContainer.new()
+		grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		grid.size_flags_vertical = items_box.size_flags_vertical
+		for gap in [&"h_separation", &"v_separation"]:
+			grid.add_theme_constant_override(gap, 10)
+		var old := items_box
+		old.add_sibling(grid)
+		for b in old.get_children():
+			b.reparent(grid, false)
+			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		items_box = grid
+		old.get_parent().remove_child(old)
+		grid.name = old.name
+		old.queue_free()
+	if items_box is GridContainer:
+		items_box.columns = item_columns
 
 ## the PanelContainer (plate) [param node] sits in, or null.
 static func _plate_of(node: Node) -> PanelContainer:
@@ -282,7 +315,8 @@ func configure_from_file(path: String) -> bool:
 	return true
 
 ## the tab row. each tab is a String (its id is the text in snake case) or
-## [code]{"id", "text"}[/code]. no tabs hides the row. keeps the current tab if it's still there.
+## [code]{"id", "text", "icon", "tooltip", "new"}[/code]. [code]icon[/code] (a texture or a path) goes
+## before the text, or in the middle with an empty text: give those a [code]tooltip[/code] with the name. no tabs hides the row. keeps the current tab if it's still there.
 func set_tabs(list: Array) -> void:
 	var keep := get_current_tab()
 	for c in tabs.get_children():
@@ -314,7 +348,8 @@ func _fill_tab_bar(bar: OmniTabBar, ids: Array[StringName], list: Array, current
 		var text := str(entry.get("text", entry.get("id", ""))) if entry is Dictionary else str(entry)
 		var id := StringName(str(entry.get("id", text.to_snake_case())) if entry is Dictionary else text.to_snake_case())
 		var b := _make_button(text, t)
-		b.custom_minimum_size.x = _tab_width(text, t)
+		_dress(b, entry)
+		b.custom_minimum_size.x = _button_width(b, t, text_scale())
 		b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		bar.add_child(b)
 		if entry is Dictionary and entry.get("new", false):
@@ -371,7 +406,8 @@ func _on_sub_tab_index(index: int) -> void:
 #endregion
 
 ## the list. each item is [code]{"id", "text", "disabled", "icon"}[/code] ([code]icon[/code] is a
-## small marker at the right end, a texture or a path) (a String works too, its id is
+## small marker at the right end, a texture or a path; a wide one, like a row of faces, gets the width it
+## needs), [code]"picture"[/code] is an icon in front of the text and [code]"tooltip"[/code] a tooltip (a String works too, its id is
 ## the text in snake case). disabled items are greyed out but can still be picked, so you can show
 ## why (too expensive, not unlocked yet). keeps the picked item if it's still there, otherwise picks the first
 ## one (sending [signal item_selected]). no items shows [member empty_text] and clears the details.
@@ -386,13 +422,9 @@ func set_items(list: Array) -> void:
 		var text := str(d.get("text", d.get("id", "")))
 		var id := StringName(str(d.get("id", text.to_snake_case())))
 		var b := _make_button(text, t if not _stylized() else null)
-		b.size_flags_horizontal = Control.SIZE_FILL
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL if items_box is GridContainer else Control.SIZE_FILL
 		b.disabled = bool(d.get("disabled", false))
-		var icon = d.get("icon")
-		if icon is String and icon != "":
-			icon = load(icon)
-		if icon is Texture2D:
-			_add_marker(b, icon)
+		_dress_item(b, d)
 		if d.get("new", false):
 			OmniBadge.mark(b, true, t)
 		b.set_meta(&"_catalog_item", id)
@@ -467,12 +499,38 @@ func get_item_button(item: StringName) -> OmniButton:
 			return c
 	return null
 
-## changes one item's text or disabled state without rebuilding the list.
-func update_item(item: StringName, text: String, disabled: bool = false) -> void:
+## changes one item without rebuilding the list: just its text, or an entry like in [method set_items]
+## for its picture and marker too. its dot stays as it is ([method mark_item]).
+func update_item(item: StringName, text: Variant, disabled: bool = false) -> void:
 	var b := get_item_button(item)
-	if b != null:
-		b.text = text
+	if b == null:
+		return
+	if text is Dictionary:
+		b.text = str(text.get("text", ""))
+		b.disabled = bool(text.get("disabled", disabled))
+		_dress_item(b, text)
+	else:
+		b.text = str(text)
 		b.disabled = disabled
+
+## a list item's picture, marker and tooltip from its entry in [method set_items].
+func _dress_item(b: OmniButton, d: Dictionary) -> void:
+	var old := b.get_node_or_null(^"Marker")
+	if old != null:
+		b.remove_child(old)
+		old.queue_free()
+	var marker := _texture(d.get("icon"))
+	if marker != null:
+		_add_marker(b, marker)
+	b.tooltip_text = str(d.get("tooltip", ""))
+	var picture := _texture(d.get("picture"))
+	if picture != null:
+		b.icon_placement = OmniButton.IconPlacement.LEFT
+		b.icon_size = small_icon_px()
+		b.icon_expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		b.icon_spacing = roundf(8.0 * text_scale())
+		b.icon_stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	b.icon_texture = picture
 
 ## puts a dot on a list item with something new, or takes it off ([OmniBadge]).
 func mark_item(item: StringName, on: bool = true) -> void:
@@ -503,8 +561,10 @@ func get_sub_tab_ids() -> Array[StringName]:
 ## each optional. [code]content[/code] is a [Control] of your own that goes under the stats (pickers,
 ## a preview), freed when the details change. [code]text[/code] takes BBCode, [code]image[/code] is a texture or a path,
 ## [code]stats[/code] is a list of [code][label, value][/code] pairs (a [Color] third colors the value, like green for
-## better), [code]actions[/code] a list
-## of [code]{"id", "text", "disabled", "new"}[/code] (pressing one sends [signal action_pressed]).
+## better). a label or a value can also be an icon, [code]{"icon", "tooltip"}[/code], and a value a list of
+## them. [code]actions[/code] is a list of [code]{"id", "text", "disabled", "new", "icon", "tooltip", "on"}[/code]
+## (pressing one sends [signal action_pressed]): the icon works like a tab's ([method set_tabs]), and
+## [code]on[/code] shows it pressed in, for the picked one of a few.
 func show_details(details: Dictionary) -> void:
 	if details_title != null:
 		details_title.text = str(details.get("title", ""))
@@ -524,17 +584,23 @@ func show_details(details: Dictionary) -> void:
 			c.queue_free()
 		for pair in details.get("stats", []):
 			if pair is Array and pair.size() >= 2:
-				var name_label := Label.new()
-				name_label.text = str(pair[0])
-				name_label.modulate.a = 0.7
-				name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				if pair[0] is Dictionary:
+					details_stats.add_child(_icon_row([pair[0]]))
+				else:
+					var name_label := Label.new()
+					name_label.text = str(pair[0])
+					name_label.modulate.a = 0.7
+					name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+					details_stats.add_child(name_label)
+				if pair[1] is Dictionary or pair[1] is Array:
+					details_stats.add_child(_icon_row(pair[1] if pair[1] is Array else [pair[1]]))
+					continue
 				var value_label := Label.new()
 				value_label.text = str(pair[1])
 				value_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 				value_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 				if pair.size() > 2 and pair[2] is Color:
 					value_label.add_theme_color_override(&"font_color", pair[2])
-				details_stats.add_child(name_label)
 				details_stats.add_child(value_label)
 		details_stats.visible = details_stats.get_child_count() > 0
 	if details_box != null:
@@ -554,13 +620,131 @@ func show_details(details: Dictionary) -> void:
 func clear_details() -> void:
 	show_details({})
 
-## the small text at the top right (money, materials). empty hides it.
-func set_info(text: String) -> void:
+## the small text at the top right (money, materials), with [param icon] in front of it. empty hides it.
+func set_info(text: String, icon: Texture2D = null) -> void:
 	if info_label != null:
+		_show_info_icon(icon)
 		info_label.text = text
 		info_label.visible = text != ""
 		if _footer_home != null:
 			_place_footer(title_label.get_parent() as BoxContainer)
+
+## the icon in front of the info text, kept right before it.
+func _show_info_icon(icon: Texture2D) -> void:
+	var mark := info_label.get_node_or_null(^"Icon") as TextureRect
+	if mark == null:
+		if icon == null:
+			return
+		mark = TextureRect.new()
+		mark.name = "Icon"
+		mark.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		mark.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		info_label.add_child(mark)
+		info_label.draw.connect(func():
+			var font: Font = info_label.get_theme_font(&"font")
+			var side := font.get_height(info_label.get_theme_font_size(&"font_size"))
+			var line := info_label.text.get_slice("\n", 0)
+			var wide := font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, info_label.get_theme_font_size(&"font_size")).x
+			mark.size = Vector2.ONE * side
+			mark.position = Vector2(info_label.size.x - wide - side * 1.3 if info_label.horizontal_alignment == HORIZONTAL_ALIGNMENT_RIGHT else -side * 1.3, 0.0))
+	mark.texture = _trimmed(icon)
+	mark.visible = icon != null
+	info_label.queue_redraw()
+
+## [param what] as a texture: one already, or a path to one. null for anything else.
+static func _texture(what: Variant) -> Texture2D:
+	if what is String:
+		return _trimmed(load(what) as Texture2D) if what != "" else null
+	return _trimmed(what as Texture2D)
+
+static var _trims := {}
+
+## an icon from a file without the see-through edge around it, so every one is drawn as big as the
+## next. pictures made in code come back as they are.
+static func _trimmed(texture: Texture2D) -> Texture2D:
+	if texture == null or texture.resource_path.is_empty():
+		return texture
+	if not _trims.has(texture.resource_path):
+		var picture := texture.get_image()
+		var used := Rect2i()
+		if picture != null:
+			if picture.is_compressed():
+				picture.decompress()
+			used = picture.get_used_rect()
+		var out := texture
+		if used.has_area() and used.size != Vector2i(texture.get_size()):
+			out = AtlasTexture.new()
+			out.atlas = texture
+			out.region = used
+		_trims[texture.resource_path] = out
+	return _trims[texture.resource_path]
+
+## how big an icon on a tab or an action is on this screen, for making a picture that size.
+func icon_px() -> float:
+	return roundf(icon_size * text_scale())
+
+## the same for an action that's only an icon.
+func action_icon_px() -> float:
+	return roundf(action_icon_size * text_scale()) if action_icon_size > 0.0 else icon_px()
+
+## the same for one on a list item or in the stats.
+func small_icon_px() -> float:
+	return roundf(icon_size * 0.75 * text_scale())
+
+## [param entry]'s icon and tooltip on the tab or action [param b].
+func _dress(b: OmniButton, entry: Variant) -> void:
+	if not entry is Dictionary:
+		return
+	b.tooltip_text = str(entry.get("tooltip", ""))
+	var icon := _texture(entry.get("icon"))
+	if icon == null:
+		return
+	b.set_meta(&"_catalog_icon", true)
+	if b.text != "":
+		b.icon_placement = OmniButton.IconPlacement.LEFT
+		b.icon_expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		b.icon_stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		b.icon_texture = icon
+	else:
+		var picture := _icon_rect(icon, 0.0)
+		picture.name = "Picture"
+		picture.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 4)
+		# over the button's own fill, like the marker
+		picture.z_index = 1
+		b.add_child(picture)
+	_size_icon(b)
+
+## the size of [param b]'s icon for this screen, and the height that goes with it.
+func _size_icon(b: OmniButton) -> void:
+	if b.icon_texture != null:
+		b.icon_size = small_icon_px()
+	elif b.has_node(^"Picture"):
+		b.custom_minimum_size.y = maxf((action_icon_px() if b.get_parent() == actions_box else icon_px()) + 8.0, touch_height())
+
+static func _icon_rect(icon: Texture2D, side: float) -> TextureRect:
+	var rect := TextureRect.new()
+	rect.texture = icon
+	rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	rect.custom_minimum_size = Vector2.ONE * side
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return rect
+
+## a row of icons for the stats, wrapping when there are many.
+func _icon_row(entries: Array) -> Control:
+	var row := HFlowContainer.new()
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL if entries.size() > 1 else Control.SIZE_FILL
+	for entry in entries:
+		var icon := _texture(entry.get("icon") if entry is Dictionary else entry)
+		if icon == null:
+			continue
+		var rect := _icon_rect(icon, small_icon_px())
+		if entry is Dictionary:
+			rect.tooltip_text = str(entry.get("tooltip", ""))
+			rect.mouse_filter = Control.MOUSE_FILTER_PASS
+		row.add_child(rect)
+	return row
 
 ## a small icon at the right end of a list button (done, new, locked...).
 func _add_marker(b: OmniButton, icon: Texture2D) -> void:
@@ -571,10 +755,11 @@ func _add_marker(b: OmniButton, icon: Texture2D) -> void:
 	marker.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	marker.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	marker.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
-	marker.offset_left = -40
+	var side := maxf(28.0, small_icon_px())
+	marker.offset_left = -12.0 - side * maxf(1.0, icon.get_width() / maxf(1.0, icon.get_height()))
 	marker.offset_right = -12
-	marker.offset_top = -14
-	marker.offset_bottom = 14
+	marker.offset_top = -side / 2.0
+	marker.offset_bottom = side / 2.0
 	# over the button's own fill, which a restyle puts on top of its children
 	marker.z_index = 1
 	b.add_child(marker)
@@ -679,9 +864,16 @@ func _set_actions(list: Array) -> void:
 		var text := str(d.get("text", d.get("id", "")))
 		var id := StringName(str(d.get("id", text.to_snake_case())))
 		var b := _make_button(text, t)
-		# wide enough for its longest word, so wrapping never splits a word
-		b.custom_minimum_size.x = maxf(160.0, _longest_word_width(text, t))
+		_dress(b, d)
+		b.custom_minimum_size.x = _action_width(b, t)
+		if d.get("on", false) and t != null:
+			b.panel_style_box = t.option_pressed
+			b.set_meta(&"_catalog_on", true)
 		b.disabled = bool(d.get("disabled", false))
+		if b.has_node(^"Picture"):
+			# squares in a grid, not stretched over the row
+			b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+			b.get_node(^"Picture").modulate.a = 0.35 if b.disabled else 1.0
 		b.pressed.connect(func(): if is_top(): action_pressed.emit(id, _selected))
 		actions_box.add_child(b)
 		if d.get("new", false):
@@ -742,6 +934,27 @@ func _tab_width(text: String, t: OmniDialogTheme, scale := -1.0) -> float:
 		return maxf(150.0, ThemeDB.fallback_font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x * scale + 56.0)
 	return maxf(150.0, t.option_width(text, 0.0) * scale + 56.0)
 
+## how wide tab [param b] is at [param scale]: its text and icon, or just the icon.
+func _button_width(b: OmniButton, t: OmniDialogTheme, scale: float) -> float:
+	if not b.has_meta(&"_catalog_icon"):
+		return _tab_width(b.text, t, scale)
+	if b.text == "":
+		return _picture_width(b, icon_px()) + 16.0
+	return _tab_width(b.text, t, scale) + small_icon_px()
+
+## how wide [param b]'s picture is at [param side] high: a wide one (a row of faces) keeps its shape.
+static func _picture_width(b: OmniButton, side: float) -> float:
+	var picture := b.get_node_or_null(^"Picture") as TextureRect
+	if picture == null or picture.texture == null:
+		return side
+	return side * maxf(1.0, picture.texture.get_width() / maxf(1.0, picture.texture.get_height()))
+
+## how wide an action is: its longest word, so wrapping never splits one, or just its icon.
+func _action_width(b: OmniButton, t: OmniDialogTheme) -> float:
+	if b.text == "" and b.has_meta(&"_catalog_icon"):
+		return _picture_width(b, action_icon_px()) + 16.0
+	return maxf(160.0, _longest_word_width(b.text, t) + (small_icon_px() if b.has_meta(&"_catalog_icon") else 0.0))
+
 ## how wide the tabs' room was when they were last laid out.
 var _tab_room := 0.0
 
@@ -756,7 +969,7 @@ func _set_tab_widths(bar: OmniTabBar, t: OmniDialogTheme, scale: float) -> void:
 	for b in bar.get_tabs():
 		# lay_out_rows keeps the width from before it wrapped a tab, which would undo this one
 		b.remove_meta(&"_full_width")
-		b.custom_minimum_size.x = _tab_width(b.text, t, scale)
+		b.custom_minimum_size.x = _button_width(b, t, scale)
 
 ## confirm on [param item], like pressing its list button (sends [signal item_pressed]): it's picked, and
 ## focus goes over to its first action. for what's in [method set_list_content]'s control.
@@ -1011,6 +1224,11 @@ func _fit_group(nodes: Array, scale := -1.0) -> void:
 		return
 	var group: Array[Control] = []
 	for n in nodes:
+		if n is OmniButton and n.has_meta(&"_catalog_icon"):
+			_size_icon(n)
+			# nothing to fit on one that's only an icon
+			if n.text == "":
+				continue
 		if n is Control and not n.is_queued_for_deletion():
 			group.append(n)
 	if not group.is_empty():
@@ -1041,6 +1259,8 @@ func _on_dialog_theme(t: OmniDialogTheme) -> void:
 		if b is OmniButton:
 			t.style_option(b)
 			_scale_option(b, t)
+			if b.has_meta(&"_catalog_on"):
+				b.panel_style_box = t.option_pressed
 	# another look's text is another size
 	for bar: OmniTabBar in [tabs, sub_tabs]:
 		if bar != null:
