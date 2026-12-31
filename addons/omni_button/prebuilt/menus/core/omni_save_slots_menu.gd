@@ -143,7 +143,7 @@ func _listed_slots() -> Array[int]:
 
 ## what slot [param slot] is called.
 func _slot_name(slot: int) -> String:
-	return "Slot %d" % (slot + 1)
+	return tr("Slot %d") % (slot + 1)
 
 
 ## reads a save file: a Dictionary, or anything else when it can't be read (the slot shows as
@@ -173,7 +173,7 @@ func _set_up_tabs() -> void:
 
 
 func _list_text(s: Dictionary) -> String:
-	return "%s  -  %s" % [_slot_name(s["slot"]), _describe(s).get("list", "")]
+	return "%s  -  %s" % [_slot_name(s["slot"]), tr(str(_describe(s).get("list", "")))]
 
 
 func _selected_slot() -> Dictionary:
@@ -206,8 +206,8 @@ func _show_selected() -> void:
 		text = {"empty": "Nothing saved here yet.", "broken": "This save couldn't be read."}.get(s["state"], "")
 		actions = [{"id": "load", "text": "Load", "disabled": s["state"] != "saved"}]
 	show_details({
-		"title": _slot_name(s["slot"]) + ("  (current)" if current and mode == Mode.SAVE_LOAD else ""),
-		"text": (str(d.get("text", "")) + " " + text).strip_edges(),
+		"title": _slot_name(s["slot"]) + (tr("  (current)") if current and mode == Mode.SAVE_LOAD else ""),
+		"text": (str(d.get("text", "")) + " " + tr(text)).strip_edges(),
 		"stats": d.get("stats", []),
 		"actions": actions,
 	})

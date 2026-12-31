@@ -393,7 +393,7 @@ func _step_page(dir: int) -> void:
 
 func _show_picker() -> void:
 	if _picker != null and is_instance_valid(_picker) and tabs.current_tab >= 0 and tabs.current_tab < _page_names.size():
-		_picker.text = "‹  %s  ›" % _page_names[tabs.current_tab]
+		_picker.text = "‹  %s  ›" % tr(_page_names[tabs.current_tab])
 
 ## each page is as tall as its rows, but no taller than fits on screen. past that it scrolls. on a
 ## narrow screen every page takes all that height, so the panel's tall like the screen.
@@ -496,7 +496,7 @@ func _make_group(page: String, group: String, box: VBoxContainer, t: OmniDialogT
 	inside.add_theme_constant_override("separation", box.get_theme_constant(&"separation"))
 	var show_it := func():
 		inside.visible = _unfolded.has(id)
-		head.text = ("-  %s  -" if inside.visible else "+  %s  +") % group.get_slice("/", group.get_slice_count("/") - 1)
+		head.text = ("-  %s  -" if inside.visible else "+  %s  +") % tr(group.get_slice("/", group.get_slice_count("/") - 1))
 	head.pressed.connect(func():
 		if not is_top():
 			return
@@ -703,8 +703,8 @@ func _tell_moved(actions: Array, slot: String) -> void:
 	for action in actions:
 		var called: String = OmniSettings.get_definition(OmniControls.SETTING_PREFIX + action)["label"]
 		var has_one := not OmniControls.get_inputs(action, slot).is_empty()
-		dialog.toast("%s is now %s" % [called, OmniControls.shown_inputs(action, slot)] if has_one
-				else "%s has no %s now" % [called, "key" if slot == OmniControls.KEYS else "button"], 3.0)
+		dialog.toast(tr("%s is now %s") % [tr(called), OmniControls.shown_inputs(action, slot)] if has_one
+				else tr("%s has no %s now") % [tr(called), tr("key") if slot == OmniControls.KEYS else tr("button")], 3.0)
 
 ## a button that steps through [param choices] ([code][label, value][/code] pairs). confirm and
 ## right go forward, left goes back.
@@ -714,7 +714,7 @@ func _make_stepper(key: String, choices: Array, t: OmniDialogTheme) -> OmniButto
 	var show_current := func():
 		var value = OmniSettings.get_value(key)
 		var index := _choice_index(choices, value)
-		b.text = "‹  %s  ›" % (str(choices[index][0]) if index >= 0 else str(value))
+		b.text = "‹  %s  ›" % (tr(str(choices[index][0])) if index >= 0 else str(value))
 	var step := func(dir: int):
 		if choices.is_empty() or not is_top():
 			return
