@@ -130,8 +130,6 @@ var sub_tabs: OmniTabBar
 
 var _tab_ids: Array[StringName] = []
 var _sub_tab_ids: Array[StringName] = []
-## a trigger that's held down, so holding it steps once.
-var _trigger_held := false
 ## focus is on Back because there was nothing else to put it on ([method _get_default_focus]).
 var _on_back_by_default := false
 var _selected := &""
@@ -315,7 +313,8 @@ func configure_from_file(path: String) -> bool:
 	return true
 
 ## the tab row. each tab is a String (its id is the text in snake case) or
-## [code]{"id", "text", "icon", "tooltip", "new"}[/code]. [code]icon[/code] (a texture or a path) goes
+## [code]{"id", "text", "icon", "tooltip", "new", "disabled"}[/code]. a disabled one is
+## greyed out, can't be picked, and the buttons that step through the tabs go past it. [code]icon[/code] (a texture or a path) goes
 ## before the text, or in the middle with an empty text: give those a [code]tooltip[/code] with the name. no tabs hides the row. keeps the current tab if it's still there.
 func set_tabs(list: Array) -> void:
 	var keep := get_current_tab()
@@ -351,6 +350,9 @@ func _fill_tab_bar(bar: OmniTabBar, ids: Array[StringName], list: Array, current
 		_dress(b, entry)
 		b.custom_minimum_size.x = _button_width(b, t, text_scale())
 		b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		if entry is Dictionary and entry.get("disabled", false):
+			b.disabled = true
+			b.focus_mode = Control.FOCUS_NONE
 		bar.add_child(b)
 		if entry is Dictionary and entry.get("new", false):
 			OmniBadge.mark(b, true, t)
@@ -1049,30 +1051,23 @@ func _show_current_tab(bar: OmniTabBar) -> void:
 	if row != null and bar.current_tab < list.size():
 		row.ensure_control_visible(list[bar.current_tab])
 
-func _unhandled_input(event: InputEvent) -> void:
-	if is_top() and _sub_tab_ids.size() > 1:
-		var sub_step := 0
-		if event is InputEventKey and event.pressed and not event.echo:
-			sub_step = -1 if event.keycode == KEY_Z else (1 if event.keycode == KEY_C else 0)
-		elif event is InputEventJoypadMotion and event.axis in [JOY_AXIS_TRIGGER_LEFT, JOY_AXIS_TRIGGER_RIGHT]:
-			if event.axis_value < 0.3:
-				_trigger_held = false
-			elif event.axis_value > 0.6 and not _trigger_held:
-				_trigger_held = true
-				sub_step = -1 if event.axis == JOY_AXIS_TRIGGER_LEFT else 1
-		if sub_step != 0:
+## the next tab of [param bar] that isn't disabled, round the ends.
+static func _step_tab(bar: OmniTabBar, by: int) -> void:
+	var list := bar.get_tabs()
+	for i in range(1, list.size()):
+		var at := wrapi(bar.current_tab + by * i, 0, list.size())
+		if not list[at].disabled:
 			# through the setter, so it's like a click
-			sub_tabs.current_tab = wrapi(sub_tabs.current_tab + sub_step, 0, _sub_tab_ids.size())
-			get_viewport().set_input_as_handled()
+			bar.current_tab = at
 			return
-	if is_top() and _tab_ids.size() > 1 and event.is_pressed() and not event.is_echo():
-		var step := 0
-		if event is InputEventJoypadButton:
-			step = -1 if event.button_index == JOY_BUTTON_LEFT_SHOULDER else (1 if event.button_index == JOY_BUTTON_RIGHT_SHOULDER else 0)
-		elif event is InputEventKey:
-			step = -1 if event.keycode == KEY_Q else (1 if event.keycode == KEY_E else 0)
+
+func _unhandled_input(event: InputEvent) -> void:
+	for row: Array in [[sub_tabs, _sub_tab_ids, &"menu_last_page", &"menu_next_page"], [tabs, _tab_ids, &"menu_last_tab", &"menu_next_tab"]]:
+		if not is_top() or row[1].size() < 2:
+			continue
+		var step := OmniControls.step(event, row[2], row[3])
 		if step != 0:
-			tabs.current_tab = wrapi(tabs.current_tab + step, 0, _tab_ids.size())
+			_step_tab(row[0], step)
 			get_viewport().set_input_as_handled()
 			return
 	super(event)

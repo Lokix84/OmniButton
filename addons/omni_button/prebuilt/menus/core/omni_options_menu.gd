@@ -458,12 +458,8 @@ func _get_default_focus() -> Control:
 	return first if first != null else back_button
 
 func _unhandled_input(event: InputEvent) -> void:
-	if is_top() and event is InputEventJoypadButton and event.pressed and _page_names.size() > 1:
-		var step := 0
-		if event.button_index == JOY_BUTTON_LEFT_SHOULDER:
-			step = -1
-		elif event.button_index == JOY_BUTTON_RIGHT_SHOULDER:
-			step = 1
+	if is_top() and _page_names.size() > 1:
+		var step := OmniControls.step(event, &"menu_last_tab", &"menu_next_tab")
 		if step != 0:
 			tabs.current_tab = wrapi(tabs.current_tab + step, 0, _page_names.size())
 			get_viewport().set_input_as_handled()
@@ -685,7 +681,7 @@ func _listen(b: OmniButton, def: Dictionary, slot: String) -> void:
 				var key := OmniControls.SETTING_PREFIX + action
 				setting_changed.emit(key, OmniSettings.get_value(key))
 			_tell_moved(changed.slice(1), slot)
-		_show_bindings(), bool(def.get("mouse", false)))
+		_show_bindings(), bool(def.get("mouse", false)), str(def["action"]))
 
 func _stop_listening() -> void:
 	if _listener != null and is_instance_valid(_listener):

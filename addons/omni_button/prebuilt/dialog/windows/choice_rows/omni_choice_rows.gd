@@ -30,7 +30,8 @@ const INFO_SHARE := 0.6
 ## the info box's width: this share of the room, up to this much at 1x.
 const INFO_WIDTH_SHARE := 0.85
 const INFO_WIDTH := 420.0
-## what opens the info on the focused choice.
+## what opens the info on the focused choice: this input action when the game has it, or these.
+const INFO_ACTION := &"menu_info"
 const INFO_KEY := KEY_I
 const INFO_BUTTON := JOY_BUTTON_Y
 
@@ -375,7 +376,7 @@ func _input(event: InputEvent) -> void:
 		hide_info()
 		get_viewport().set_input_as_handled()
 		return
-	if (event is InputEventKey and event.keycode == INFO_KEY) or (event is InputEventJoypadButton and event.button_index == INFO_BUTTON):
+	if event.is_action_pressed(INFO_ACTION) if InputMap.has_action(INFO_ACTION) else (event is InputEventKey and event.keycode == INFO_KEY) or (event is InputEventJoypadButton and event.button_index == INFO_BUTTON):
 		var b := get_viewport().gui_get_focus_owner() as OmniButton
 		if b != null and _all_buttons().has(b) and b.has_meta(&"info"):
 			show_info(b, true)

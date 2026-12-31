@@ -18,7 +18,9 @@ extends RefCounted
 ## [code]"right_stick_up"[/code]).[br][br]
 ## [b]sharing:[/b] two actions that share a key in their defaults may share any (the game knows which
 ## one's meant). otherwise a key only does one thing: giving it to an action takes it from the one
-## that had it, which gets the old one in return ([method rebind]).
+## that had it, which gets the old one in return ([method rebind]). one that's only used where the others
+## aren't (going back in a menu, not in play) says so with [code]"where"[/code] in its options: two that are
+## never used in the same place can be on the same key.
 
 ## what a binding is made of: a list of names for each of these.
 const KEYS := "keys"
@@ -60,12 +62,23 @@ const AXIS_PUSHED := 0.6
 
 ## the keys and buttons a player can't pick. escape and start back out of picking instead.
 static var reserved := PackedStringArray(["Escape", "start"])
+## place -> the names that can't be picked for an action used there (Enter and the arrows in the menus,
+## which get you around them).
+static var kept_in := {}
+## what the plugin's own menus listen for: [code]tab[/code] is the options' pages and the first row of
+## tabs, [code]page[/code] the second. define one like any other action and the player can change it.
+const MENU_ACTIONS := {
+	&"menu_last_tab": {"keys": ["Q"], "pad": ["lb"]}, &"menu_next_tab": {"keys": ["E"], "pad": ["rb"]},
+	&"menu_last_page": {"keys": ["Z"], "pad": ["lt"]}, &"menu_next_page": {"keys": ["C"], "pad": ["rt"]},
+}
 ## true while a controller's what was touched last, so the game can name its buttons and not the keys.
 static var using_pad := false
 
 ## action -> its default [code]{"keys": [...], "pad": [...]}[/code].
 static var _defaults := {}
-## the actions held down right now, see [method pressed].
+## action -> the places it's used in, see [method define].
+static var _where := {}
+## the actions held down right now, and the event that pressed them, see [method pressed].
 static var _held := {}
 
 #region Defining
@@ -73,11 +86,13 @@ static var _held := {}
 ## gives input action [param action] its default [param keys] and [param pad] buttons (names, see the
 ## top), and makes it a setting. an action that's not in the InputMap gets added. [param options] are
 ## [method OmniSettings.define]'s ([code]page[/code], [code]label[/code], [code]hidden[/code]...), plus
-## [code]mouse[/code]: [code]true[/code] lets the player pick a mouse button for it.
+## [code]mouse[/code]: [code]true[/code] lets the player pick a mouse button for it, and [code]where[/code]:
+## a list of places it's used in ([code]["menus"][/code], your own names), everywhere when it's left out.
 static func define(action: String, keys: Array, pad: Array, options: Dictionary = {}) -> void:
 	_follow_input()
 	var binding := {KEYS: _known(action, KEYS, keys), PAD: _known(action, PAD, pad)}
 	_defaults[action] = binding
+	_where[action] = options.get("where", [])
 	# there from the start, the player's own come in when the settings load
 	_bind(binding, action)
 	var def := options.duplicate()
@@ -112,6 +127,8 @@ static func define_from_file(path: String) -> int:
 		return 0
 	if data.get("reserved") is Array:
 		reserved = PackedStringArray(data["reserved"])
+	if data.get("kept_in") is Dictionary:
+		kept_in = data["kept_in"]
 	for action: String in data["actions"]:
 		var options: Dictionary = data["actions"][action].duplicate()
 		var keys: Array = options.get(KEYS, [])
@@ -169,13 +186,25 @@ static func rebind(action: String, slot: String, called: String) -> Array[String
 		changed.append(other)
 	return changed
 
-## true when two actions may be on the same key: they are in their defaults.
+## true when two actions may be on the same key: they are in their defaults, or they're
+## never used in the same place.
 static func can_share(a: String, b: String) -> bool:
+	var here: Array = _where.get(a, [])
+	var there: Array = _where.get(b, [])
+	if not here.is_empty() and not there.is_empty() and not here.any(func(w): return there.has(w)):
+		return true
 	for slot in [KEYS, PAD]:
 		for n in _defaults[a][slot]:
 			if _defaults[b][slot].has(n):
 				return true
 	return false
+
+## true when the player may put [param action] on [param called]: not one of the [member reserved] ones
+## or those [member kept_in] where it's used. its own defaults always are.
+static func can_pick(action: String, called: String) -> bool:
+	if _defaults[action][KEYS].has(called) or _defaults[action][PAD].has(called):
+		return true
+	return not reserved.has(called) and not (_where.get(action, []) as Array).any(func(w): return kept_in.get(w, []).has(called))
 
 ## true when nothing [param action] can't share with has [param called].
 static func _is_free(called: String, slot: String, action: String) -> bool:
@@ -267,7 +296,7 @@ static func shown(called: String) -> String:
 ## all of [param action]'s inputs in [param slot], like "Space / Enter", or a dash for none.
 static func shown_inputs(action: String, slot: String) -> String:
 	var names := get_inputs(action, slot)
-	return "–" if names.is_empty() else " / ".join(names.map(func(n): return shown(str(n))))
+	return "-" if names.is_empty() else " / ".join(names.map(func(n): return shown(str(n))))
 
 ## the key [param action] is on, or its button while a controller's being played with, for a prompt
 ## or a tooltip. "" for none, and for keys on a phone.
@@ -287,14 +316,36 @@ static func hint_suffix(action: String) -> String:
 #region Input
 
 ## the actions [param event] just pressed. a trigger sends an event for every bit it moves, this only
-## has its actions the first time, until it's let go.
-static func pressed(event: InputEvent) -> Array[String]:
+## has its actions the first time, until it's let go. [param place] leaves out the ones that aren't used
+## there.
+static func pressed(event: InputEvent, place := "") -> Array[String]:
 	var out: Array[String] = []
 	for action: String in _defaults:
-		if not _held.has(action) and event.is_action_pressed(action):
-			_held[action] = true
+		var its: Array = _where.get(action, [])
+		if (place.is_empty() or its.is_empty() or its.has(place)) and just_pressed(event, action):
 			out.append(action)
 	return out
+
+## true when [param event] just pressed [param action], one of yours or of [constant MENU_ACTIONS]. asking
+## again with the same event says the same.
+static func just_pressed(event: InputEvent, action: StringName) -> bool:
+	if not InputMap.has_action(action):
+		if not MENU_ACTIONS.has(action):
+			return false
+		_follow_input()
+		_bind(MENU_ACTIONS[action], action)
+	if not event.is_action_pressed(action):
+		return false
+	# a key says it once by itself
+	if event is InputEventJoypadMotion:
+		if _held.has(action) and not is_same(_held[action], event):
+			return false
+		_held[action] = event
+	return true
+
+## -1 when [param event] just pressed [param last], 1 for [param next], 0 for neither.
+static func step(event: InputEvent, last: StringName, next: StringName) -> int:
+	return int(just_pressed(event, next)) - int(just_pressed(event, last))
 
 ## the window hears every event before any node can take it, so nothing's missed there.
 static func _follow_input() -> void:
@@ -313,13 +364,15 @@ static func _on_input(event: InputEvent) -> void:
 
 ## waits for the player to press something for [param slot], then calls [param done] with its name.
 ## with "" when they backed out: escape, start, a click or a tap, or something from the other slot.
-## nothing else hears those presses. [param mouse] lets them pick a mouse button. free what it gives
+## nothing else hears those presses. [param mouse] lets them pick a mouse button, and [param action] is
+## who it's for ([method can_pick]). free what it gives
 ## back to stop waiting (then [param done] isn't called).
-static func listen(slot: String, done: Callable, mouse := false) -> Node:
+static func listen(slot: String, done: Callable, mouse := false, action := "") -> Node:
 	var listener := Listener.new()
 	listener.slot = slot
 	listener.done = done
 	listener.mouse = mouse
+	listener.action = action
 	# last under the root, so it hears input before any other node
 	(Engine.get_main_loop() as SceneTree).root.add_child(listener)
 	return listener
@@ -329,6 +382,7 @@ class Listener extends Node:
 	var slot := KEYS
 	var done: Callable
 	var mouse := false
+	var action := ""
 	## the input that ended it: nobody hears that let go either.
 	var _taken := ""
 	## the stick ways already pushed when it started, till they're let go.
@@ -367,7 +421,7 @@ class Listener extends Node:
 					if PAD_AXES[way][0] == event.axis:
 						_pushed.erase(way)
 			elif not called.is_empty() and not _pushed.has(called):
-				_finish(called, called if slot == PAD else "")
+				_finish(called, called if slot == PAD and _may(called) else "")
 			return
 		if not (event is InputEventKey or event is InputEventMouseButton or event is InputEventJoypadButton):
 			return
@@ -382,7 +436,10 @@ class Listener extends Node:
 		var fits: bool = (event is InputEventJoypadButton) == (slot == PAD)
 		if event is InputEventMouseButton and not mouse:
 			fits = false
-		_finish(called, called if fits and not OmniControls.reserved.has(called) else "")
+		_finish(called, called if fits and _may(called) else "")
+
+	func _may(called: String) -> bool:
+		return not OmniControls.reserved.has(called) if action.is_empty() else OmniControls.can_pick(action, called)
 
 	func _finish(called: String, picked: String) -> void:
 		_taken = called
