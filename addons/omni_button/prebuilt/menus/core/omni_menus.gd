@@ -62,6 +62,8 @@ func press_back() -> void:
 		key.keycode = KEY_ESCAPE
 		key.physical_keycode = KEY_ESCAPE
 		key.pressed = down
+		# not a real keyboard, so it doesn't look like one's being played with (OmniControls.using_touch)
+		key.device = InputEvent.DEVICE_ID_EMULATION
 		Input.parse_input_event(key)
 
 func _exit_tree() -> void:

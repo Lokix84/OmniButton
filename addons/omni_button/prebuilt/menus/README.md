@@ -267,6 +267,7 @@ In your game:
 | `OmniControls.hint_suffix("jump")` | the same in brackets for the end of a tooltip, `" (Space)"`, or `""` |
 | `OmniControls.pressed(event)` | the actions an event just pressed, once each, however many events a trigger sends |
 | `OmniControls.using_pad` | whether a controller was touched last |
+| `OmniControls.using_touch` | whether a phone is being played with fingers, so there are no keys to show |
 | `OmniControls.rebind("jump", "keys", "J")` | changes one from code, swaps included |
 | `OmniControls.listen("keys", callback)` | waits for a key, for a screen of your own |
 

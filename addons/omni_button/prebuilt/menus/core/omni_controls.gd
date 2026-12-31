@@ -73,6 +73,11 @@ const MENU_ACTIONS := {
 }
 ## true while a controller's what was touched last, so the game can name its buttons and not the keys.
 static var using_pad := false
+## true on a phone or tablet while it's played with fingers. a keyboard or a controller hooked up to one
+## turns it off as soon as it's used, and the next touch turns it back on. always false on a computer.
+static var using_touch := OS.has_feature("mobile")
+## what a phone's own buttons (Back, the volume) come in as: that's no keyboard.
+const PHONE_KEYS := [KEY_NONE, KEY_BACK, KEY_MENU, KEY_VOLUMEUP, KEY_VOLUMEDOWN, KEY_VOLUMEMUTE]
 
 ## action -> its default [code]{"keys": [...], "pad": [...]}[/code].
 static var _defaults := {}
@@ -299,9 +304,9 @@ static func shown_inputs(action: String, slot: String) -> String:
 	return "-" if names.is_empty() else " / ".join(names.map(func(n): return shown(str(n))))
 
 ## the key [param action] is on, or its button while a controller's being played with, for a prompt
-## or a tooltip. "" for none, and for keys on a phone.
+## or a tooltip. "" for none, and while it's played with touch.
 static func hint(action: String) -> String:
-	if not using_pad and OS.has_feature("mobile"):
+	if using_touch:
 		return ""
 	var names := get_inputs(action, PAD if using_pad else KEYS)
 	return "" if names.is_empty() else shown(str(names[0]))
@@ -356,8 +361,14 @@ static func _follow_input() -> void:
 static func _on_input(event: InputEvent) -> void:
 	if event is InputEventJoypadButton or (event is InputEventJoypadMotion and absf(event.axis_value) > 0.5):
 		using_pad = true
-	elif event is InputEventKey or event is InputEventMouseButton or event is InputEventScreenTouch:
+		using_touch = false
+	# the controller cursor's clicks are mouse buttons too, but it's still the controller
+	elif event.device != OmniVirtualCursor.DEVICE_ID and (event is InputEventKey or event is InputEventMouseButton or event is InputEventScreenTouch):
 		using_pad = false
+		if event is InputEventScreenTouch or event.device == InputEvent.DEVICE_ID_EMULATION:
+			using_touch = OS.has_feature("mobile")
+		elif not (event is InputEventKey and event.keycode in PHONE_KEYS):
+			using_touch = false
 	for action in _held.keys():
 		if event.is_action_released(action):
 			_held.erase(action)
